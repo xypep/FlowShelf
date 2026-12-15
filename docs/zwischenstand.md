@@ -62,6 +62,7 @@ z. B. `Games → Minecraft → Schematics`, `Games → Factorio → Blueprints`,
 | Felder pro Kategorie | Feste, vom Admin definierte Felder zum **Filtern** (z. B. Minecraft: MC-Version, Build-Größe; Serien: Serie, Staffel, Episode; Musik: Künstler, Album) |
 | Verifizierung | Nur Admin/Moderator markieren Einträge als **verifiziert**; danach filterbar |
 | Medien | **Videos** (z. B. einzelne Episoden) und **Musik** nur zum **Speichern/Herunterladen**. **Kein Player.** Vorschaubilder lädt man selbst hoch. |
+| YouTube | Einträge können **YouTube-Videos verlinken** (z. B. Showcase oder Tutorial zu einem Build) |
 | Upload-Grenzen | Global in der Docker-Config, Standard **5 GB**; **pro Kategorie** und **pro Rolle** (Kontingent) überschreibbar. Fortsetzbare Up- und Downloads. |
 
 ### Sync mit Repos
@@ -123,6 +124,7 @@ z. B. `Games → Minecraft → Schematics`, `Games → Factorio → Blueprints`,
 ## 3. Offene Fragen
 
 - [ ] **Sichtbarkeit pro Kategorie:** Einstellung an der Kategorie, die für alle Einträge darin gilt (z. B. `Medien` immer nur intern, auch im öffentlichen Modus)? Wichtig, wenn Episoden/Musik und öffentlicher Modus zusammenkommen.
+- [ ] **YouTube-Darstellung:** nur Link mit Vorschaubild (Klick öffnet YouTube), oder eingebetteter Player, der erst **nach einem Klick** lädt (`youtube-nocookie`, kein Google-Skript beim Seitenaufruf)?
 - [ ] Format für Spezifikation/Decision Log festlegen (`docs/*.md` im Repo oder Doc)
 - [ ] Hosting für den öffentlichen Modus (Cloudflare Tunnel vs. VPS), später
 - [ ] Größenordnung noch nicht einschätzbar (Start: 1 Nutzer, später Dutzende bis Hunderte)
