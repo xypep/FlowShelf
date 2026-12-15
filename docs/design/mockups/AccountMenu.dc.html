@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account menu – FlowShelf</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F7F3EA}
+a{color:#1C1B19;text-decoration:none}a:hover{background:#F3EEE3}
+</style>
+</helmet>
+<div style="width: 320px; height: 480px; box-sizing: border-box; padding: 16px; background: #F7F3EA; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1C1B19">
+<div role="menu" aria-label="Account" style="background: #FFFDF8; border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 1px 2px rgba(28,27,25,0.08), 0 12px 32px rgba(28,27,25,0.14)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 10px 14px; border-bottom: 1px solid rgba(28,27,25,0.08); margin-bottom: 6px">
+<span style="width: 40px; height: 40px; border-radius: 999px; background: #E3DCCC; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: #4A463E">A</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Alec</span><span style="font-size: 13px; color: #6B665C">@xypep · Admin</span></span>
+</div>
+<a role="menuitem" href="Profile.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px">Profile</a>
+<a role="menuitem" href="Library.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px">My uploads</a>
+<a role="menuitem" href="#" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px">Moderation queue<span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #1C1B19; color: #FFFDF8; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span></a>
+<a role="menuitem" href="Settings.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px">Settings</a>
+<a role="menuitem" href="#" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px">Theme<span style="font-size: 14px; color: #6B665C">Light</span></a>
+<div style="height: 1px; background: rgba(28,27,25,0.08); margin: 6px 4px"></div>
+<a role="menuitem" href="#" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; color: #A33A2E">Sign out</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

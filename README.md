@@ -4,4 +4,4 @@ Selbst gehostetes, ressourcensparendes Archiv für Inhalte aller Art (Builds, Bl
 
 **Status:** Konzeptphase, noch kein Code.
 
-Aktueller Entscheidungsstand: [`docs/zwischenstand.md`](docs/zwischenstand.md)
+Aktueller Entscheidungsstand: [`docs/zwischenstand.md`](docs/zwischenstand.md) · Design: [`docs/design-guide.md`](docs/design-guide.md)

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings – FlowShelf</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F7F3EA}
+a{color:#1C1B19;text-decoration:none}a:hover{color:#4A463E}
+.fs-in{font:inherit;font-size:15px;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid rgba(28,27,25,0.14);background:#FFFDF8;color:#1C1B19;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height: 1400px; background: #F7F3EA; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1C1B19; padding: 24px 24px 80px; box-sizing: border-box">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+<dc-import name="Nav" active="Settings" hint-size="100%,60px"></dc-import>
+
+<h1 style="margin: 0; padding-top: 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Settings</h1>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<nav aria-label="Settings sections" style="flex: 1 1 220px; max-width: 100%; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="8">
+<a href="#" aria-current="{{s.current}}" style="{{s.style}}">{{s.label}}</a>
+</sc-for>
+</nav>
+
+<form style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section style="background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Instance</h2>
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 420px">
+<label for="iname" style="font-size: 14px; font-weight: 600">Instance name</label>
+<input id="iname" class="fs-in" value="FlowShelf">
+</div>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="font-size: 14px; font-weight: 600; padding-bottom: 10px">Access mode</legend>
+<label style="display: flex; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 2px solid #1C1B19; cursor: pointer"><input type="radio" name="mode" checked style="width: 18px; height: 18px; margin-top: 2px; accent-color: #1C1B19"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Private</span><span style="font-size: 14px; color: #6B665C">Only signed-in members can see entries.</span></span></label>
+<label style="display: flex; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(28,27,25,0.14); cursor: pointer"><input type="radio" name="mode" style="width: 18px; height: 18px; margin-top: 2px; accent-color: #1C1B19"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Public</span><span style="font-size: 14px; color: #6B665C">Anyone can browse and view. Uploading still needs an account.</span></span></label>
+</fieldset>
+</section>
+
+<section style="background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Registration</h2>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<span style="display: flex; flex-direction: column; gap: 2px"><span id="ap-l" style="font-size: 15px; font-weight: 600">Admin approval for new accounts</span><span style="font-size: 14px; color: #6B665C">People who join with an invite link wait until you approve them.</span></span>
+<button type="button" role="switch" aria-checked="true" aria-labelledby="ap-l" style="width: 48px; height: 28px; flex-shrink: 0; border: 0; border-radius: 999px; background: #1C1B19; padding: 3px; display: flex; justify-content: flex-end; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFDF8"></span></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="inv" style="font-size: 14px; font-weight: 600">Invite link</label>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<input id="inv" class="fs-in" readonly value="http://msi-server:8080/join/7f3k-q9xa" style="flex: 1 1 280px; color: #4A463E">
+<button type="button" style="height: 44px; padding: 0 16px; border: 1px solid rgba(28,27,25,0.14); border-radius: 12px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Copy link</button>
+<button type="button" style="height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: #4A463E; font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">New link</button>
+</div>
+<span style="font-size: 13px; color: #6B665C">Expires in 7 days · used 2 times</span>
+</div>
+</section>
+
+<section style="background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Uploads and appearance</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 220px">
+<label for="lim" style="font-size: 14px; font-weight: 600">Default upload limit</label>
+<div style="display: flex; align-items: center; gap: 8px"><input id="lim" class="fs-in" value="5" inputmode="numeric" style="width: 96px"><span style="font-size: 15px; color: #4A463E">GB per file</span></div>
+<span style="font-size: 13px; color: #6B665C">Override per category or role.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 220px">
+<span style="font-size: 14px; font-weight: 600">Theme</span>
+<div role="radiogroup" aria-label="Theme" style="display: flex; padding: 4px; gap: 4px; background: #EFE9DC; border-radius: 12px; align-self: flex-start">
+<button type="button" role="radio" aria-checked="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,25,0.08); cursor: pointer">Light</button>
+<button type="button" role="radio" aria-checked="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; cursor: pointer">Dark</button>
+<button type="button" role="radio" aria-checked="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; cursor: pointer">System</button>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Updates</h2>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<span style="display: flex; flex-direction: column; gap: 2px"><span id="up-l" style="font-size: 15px; font-weight: 600">Check GitHub for new FlowShelf versions</span><span style="font-size: 14px; color: #6B665C">Repository xypep/FlowShelf · you decide when to install.</span></span>
+<button type="button" role="switch" aria-checked="true" aria-labelledby="up-l" style="width: 48px; height: 28px; flex-shrink: 0; border: 0; border-radius: 999px; background: #1C1B19; padding: 3px; display: flex; justify-content: flex-end; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFDF8"></span></button>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: 12px; background: #F3EEE3">
+<span style="font-size: 15px"><strong>v0.1.0</strong> <span style="color: #4A463E">is installed · checked today, 09:12</span></span>
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid rgba(28,27,25,0.14); border-radius: 10px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Check now</button>
+</div>
+</section>
+
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button type="reset" style="height: 44px; padding: 0 18px; border: 1px solid rgba(28,27,25,0.14); border-radius: 12px; background: transparent; color: #1C1B19; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Discard</button>
+<button type="submit" style="height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #1C1B19; color: #FFFDF8; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Save changes</button>
+</div>
+</form>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['General', 'Storage & compression', 'Sync sources', 'Users & roles', 'Categories', 'Moderation', 'Import & export', 'Add-ons'];
+    const base = 'display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 15px;';
+    return {
+      sections: labels.map((label, i) => ({
+        label,
+        current: i === 0 ? 'page' : undefined,
+        style: base + (i === 0 ? ' background: #FFFDF8; font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,25,0.06);' : ' color: #4A463E;')
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

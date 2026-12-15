@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stats – FlowShelf</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F7F3EA}
+a{color:#1C1B19;text-decoration:none}a:hover{color:#4A463E}
+.st{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.st th,.st td{padding:12px 4px;border-bottom:1px solid rgba(28,27,25,0.08);text-align:left}
+.st thead th{font-size:13px;font-weight:600;color:#6B665C}
+.st tbody tr:last-child td,.st tbody tr:last-child th{border-bottom:0}
+.bar:hover{background:#1C1B19 !important}
+</style>
+</helmet>
+<div style="min-height: 1300px; background: #F7F3EA; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1C1B19; padding: 24px 24px 80px; box-sizing: border-box; font-variant-numeric: tabular-nums">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+<dc-import name="Nav" active="Stats" hint-size="100%,60px"></dc-import>
+
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Stats</h1>
+<div role="group" aria-label="Time range" style="display: flex; padding: 4px; gap: 4px; background: #EFE9DC; border-radius: 12px">
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; cursor: pointer">7 days</button>
+<button type="button" aria-pressed="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,25,0.08); cursor: pointer">14 days</button>
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; cursor: pointer">90 days</button>
+</div>
+</div>
+
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 20px">
+<div style="background: #FFFDF8; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)"><dt style="font-size: 14px; color: #6B665C">Entries</dt><dd style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">2,030</dd><span style="font-size: 13px; color: #6B665C">+46 in 14 days</span></div>
+<div style="background: #FFFDF8; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)"><dt style="font-size: 14px; color: #6B665C">Views</dt><dd style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">24.9k</dd><span style="font-size: 13px; color: #6B665C">last 14 days</span></div>
+<div style="background: #FFFDF8; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)"><dt style="font-size: 14px; color: #6B665C">Downloads</dt><dd style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">5,312</dd><span style="font-size: 13px; color: #6B665C">last 14 days</span></div>
+<div style="background: #FFFDF8; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)"><dt style="font-size: 14px; color: #6B665C">Storage</dt><dd style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">38.4 GB</dd><span style="font-size: 13px; color: #6B665C">of 500 GB on msi-server</span></div>
+</dl>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+
+<!-- Views per day -->
+<section style="flex: 3 1 560px; min-width: 0; background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Views per day</h2>
+<span style="font-size: 13px; color: #6B665C">Dec 2 – Dec 15 · hover a bar for the value</span>
+</div>
+<div style="display: flex; gap: 10px">
+<div aria-hidden="true" style="display: flex; flex-direction: column; justify-content: space-between; height: 240px; font-size: 12px; color: #6B665C; text-align: right; width: 32px; transform: translateY(-7px)"><span>3k</span><span>2k</span><span>1k</span><span>0</span></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div role="img" aria-label="Views per day from Dec 2 to Dec 15, between 1.2k and 2.6k, peaking on Dec 13" style="position: relative; height: 240px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid rgba(28,27,25,0.25); background: linear-gradient(to bottom, rgba(28,27,25,0.07) 1px, transparent 1px) 0 0 / 100% 80px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+<div class="bar" title="{{d.tip}}" style="{{d.style}}"></div>
+</sc-for>
+</div>
+<div aria-hidden="true" style="display: flex; justify-content: space-between; font-size: 12px; color: #6B665C"><span>Dec 2</span><span>Dec 8</span><span>Dec 15</span></div>
+</div>
+</div>
+</section>
+
+<!-- Storage -->
+<section style="flex: 2 1 340px; min-width: 0; background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Storage by category</h2>
+<span style="font-size: 13px; color: #6B665C">After compression</span>
+</div>
+<sc-for list="{{storage}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">{{s.name}}</span><span style="color: #4A463E">{{s.size}}</span></div>
+<div style="height: 10px; border-radius: 999px; background: #EFE9DC; overflow: hidden"><div style="{{s.style}}"></div></div>
+</div>
+</sc-for>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #6B665C; padding-top: 4px">Images saved 61 % through lossy compression.</p>
+</section>
+</div>
+
+<section style="background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09); overflow-x: auto">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Top entries</h2>
+<table class="st" style="font-size: 15px; min-width: 560px">
+<thead><tr>
+<th scope="col" style="width: 46%">Entry</th>
+<th scope="col" style="width: 22%">Category</th>
+<th scope="col" style="width: 16%; text-align: right">Views</th>
+<th scope="col" style="width: 16%; text-align: right">Downloads</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="font-weight: 600"><a href="Entry.dc.html">Medieval Watchtower</a></th><td style="color: #4A463E">Minecraft</td><td style="text-align: right">2,140</td><td style="text-align: right">612</td></tr>
+<tr><th scope="row" style="font-weight: 600"><a href="Entry.dc.html">Kompakte Weizenfarm 4×4</a></th><td style="color: #4A463E">Minecraft</td><td style="text-align: right">1,780</td><td style="text-align: right">455</td></tr>
+<tr><th scope="row" style="font-weight: 600"><a href="Entry.dc.html">Main Bus 40/s Green Circuits</a></th><td style="color: #4A463E">Factorio</td><td style="text-align: right">1,320</td><td style="text-align: right">371</td></tr>
+<tr><th scope="row" style="font-weight: 600"><a href="Entry.dc.html">Modular Train Station</a></th><td style="color: #4A463E">Satisfactory</td><td style="text-align: right">960</td><td style="text-align: right">248</td></tr>
+<tr><th scope="row" style="font-weight: 600"><a href="Entry.dc.html">Jellyfin Batch Renamer</a></th><td style="color: #4A463E">Software</td><td style="text-align: right">710</td><td style="text-align: right">193</td></tr>
+</tbody>
+</table>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = [1240, 1410, 1380, 1620, 1890, 2210, 1960, 1530, 1480, 1700, 1820, 2350, 2580, 1730];
+    const days = v.map((n, i) => ({
+      tip: 'Dec ' + (i + 2) + ': ' + n.toLocaleString('en-US') + ' views',
+      style: 'flex: 1; height: ' + (n / 3000 * 100).toFixed(1) + '%; background: #4A463E; border-radius: 4px 4px 0 0; cursor: default;'
+    }));
+    const st = [['Media', 21.4], ['Games', 9.8], ['Software', 4.6], ['3D Printing', 2.6]];
+    const storage = st.map(([name, gb]) => ({
+      name, size: gb + ' GB',
+      style: 'height: 100%; width: ' + (gb / 21.4 * 100).toFixed(1) + '%; background: #4A463E; border-radius: 999px;'
+    }));
+    return { days, storage };
+  }
+}
+</script>
+</body>
+</html>

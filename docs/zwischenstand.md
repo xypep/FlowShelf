@@ -4,7 +4,7 @@
 > Diese Datei sammelt die bisher getroffenen Entscheidungen, offene Fragen und Ideen.
 > Wird bei neuen Einfällen ergänzt. Spezifikation, Decision Log und Phasenplan folgen später.
 
-Stand: 2026-12-15
+Stand: 2026-12-15 (inkl. Design)
 
 ---
 
@@ -84,12 +84,34 @@ z. B. `Games → Minecraft → Schematics`, `Games → Factorio → Blueprints`,
 | Weitere Import-Quellen | URL (OpenGraph/schema.org, **ohne** Headless-Chromium), Seitentext, Spezialformate (Factorio-Blueprint-String, `.litematic`), Repo-URL. **Am Anfang nicht wichtig.** |
 | Ordner-Sync | **Add-on**: einzelner Eintrag → lokaler Ordner/USB-Stick über die File System Access API, **nur eine Richtung** (FlowShelf → Ordner, überschreibt). Nur Chromium-Browser + HTTPS. Andere Browser fallen auf ZIP-Download zurück. |
 
-### UI (Referenz: Figma „Frame 1“)
-- Navigationsleiste als Pille oben: **Home**, **Library**, rechts **„+“-Button = Upload**, Avatar
-- Darunter großer Inhaltsbereich mit abgerundeten Ecken
-- **Home:** oben **Kategorie-Viewer**, darunter **Featured** (wie Abfielder), dazu ein **Random-Button** (zufälliger Eintrag)
-- **Library:** eigene Uploads + Favoriten
-- **Detailseite** orientiert an Abfielder: Bildergalerie, Badges, Statistiken (Views/Downloads/Datum), Downloads mit Version und Größe, Beschreibung, Felder (z. B. Build Dimensions), Tags, ähnliche Einträge, Kommentare
+### Design
+
+Steht seit 2026-12-15. Details: [`design-guide.md`](design-guide.md), Mockups: [`design/mockups/`](design/mockups/), Canvas: [FlowShelf Design](https://claude.ai/artifact/FzXnbqDbbbtxvye9h8b62z).
+
+| Entscheidung | Warum |
+|---|---|
+| Stimmung ruhig und aufgeräumt | Inhalte im Vordergrund, nicht die Oberfläche |
+| Hell als Standard, zusätzlich Dark Mode | Beide Modi sollen möglich sein |
+| Grundton warmes Beige (`#F7F3EA`) | Weiß mit einem Hauch Gelb, wärmer als reines Weiß |
+| Akzent fast Schwarz statt Farbe | Grün, Terrakotta, Blau ausgeschlossen; Dunkel wirkt zeitlos |
+| Verified in klassischem Hellblau | Mit nur Schwarz als Akzent würde das Badge untergehen |
+| Gedecktes Gold für Pinned; Rot, Bernstein, Grün als Status | Sonderfälle brauchen eigene, klar getrennte Farben |
+| Ecken moderat abgerundet, Pillenform nur für die Navbar | Weder eckig noch extrem rund |
+| System-Font (Platzhalter) | Apple-artig, keine Ladezeit; bis die gesuchte Schrift gefunden ist |
+| Karten-Stil B: schwebend mit Schatten, ohne Rahmen | Im Vergleich von 5 Varianten am besten |
+| Dichte wie Abfielder (4 Spalten bei voller Breite) | Statt dichtem Raster wie Factorio Prints |
+| Erst Views, dann Downloads | Ausdrücklicher Wunsch |
+| Home B2 statt B | B wirkte nach KI, B2 bricht das gleichförmige Raster auf |
+| Kategorie-Viewer: Liste links, Unterkategorien rechts | Echter Viewer für verschachtelte Kategorien statt Deko-Kacheln |
+| Angepinnter Eintrag groß (Hero-Karte) | Ein Element sticht heraus, Raster wirkt nicht generisch |
+| Kleine Karten zeigen nur Views | Weniger Zahlen pro Karte; Hero und Detailseite zeigen beides |
+| Navbar: Home, Library, Favorites, Collections, Stats, Settings + Upload-Button + Avatar | Mehr als nur Home und Library |
+| Library zeigt **nur eigene Uploads** | Favorites hat einen eigenen Punkt, sonst doppelt |
+| UI-Texte auf Englisch | Vorgabe für UI-Labels |
+| Random-Button „Roll the dice“ mit Würfel-Icon | Witzig, aber klar, was er tut |
+| Upload standardmäßig privat | Folgt „standardmäßig privat, optional öffentlich“ |
+| Smart Import als eigener Tab neben dem Formular | Text und Formular gleichzeitig sichtbar, Markieren-und-Zuweisen funktioniert |
+| Kein Player; YouTube nur als Galerie-Thumbnail mit externem Link | „Nur Archiv und Download“, Seite bleibt leicht |
 
 ### Featured
 - Automatisch nach **Beliebtheit + Trending**, **verifizierte Einträge bevorzugt**
@@ -111,7 +133,7 @@ z. B. `Games → Minecraft → Schematics`, `Games → Factorio → Blueprints`,
 - Benachrichtigungen, Creatorn folgen
 - REST-API mit API-Tokens (z. B. für n8n/Nova)
 - Link-Vorschau (OpenGraph), RSS pro Kategorie
-- Audit-Log, 2FA, Hell-/Dunkelmodus
+- Audit-Log, 2FA
 - Virenscanner (ClamAV) als **optionales Add-on**
 
 ### Umsetzung
@@ -124,7 +146,8 @@ z. B. `Games → Minecraft → Schematics`, `Games → Factorio → Blueprints`,
 ## 3. Offene Fragen
 
 - [ ] **Sichtbarkeit pro Kategorie:** Einstellung an der Kategorie, die für alle Einträge darin gilt (z. B. `Medien` immer nur intern, auch im öffentlichen Modus)? Wichtig, wenn Episoden/Musik und öffentlicher Modus zusammenkommen.
-- [ ] **YouTube-Darstellung:** nur Link mit Vorschaubild (Klick öffnet YouTube), oder eingebetteter Player, der erst **nach einem Klick** lädt (`youtube-nocookie`, kein Google-Skript beim Seitenaufruf)?
+- [x] ~~YouTube-Darstellung~~ → entschieden: Galerie-Thumbnail mit externem Link, kein eingebetteter Player
+- [ ] **Offene Design-Fragen** (Schrift, Dark Mode prüfen, fehlende Screens, Mobile, Navbar-Overflow/Sticky, globale Suche, Bildformat für Musik, Icon-Set, viele Hauptkategorien): siehe [`design-guide.md`](design-guide.md#offene-design-fragen)
 - [ ] Format für Spezifikation/Decision Log festlegen (`docs/*.md` im Repo oder Doc)
 - [ ] Hosting für den öffentlichen Modus (Cloudflare Tunnel vs. VPS), später
 - [ ] Größenordnung noch nicht einschätzbar (Start: 1 Nutzer, später Dutzende bis Hunderte)

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Minecraft – FlowShelf</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F7F3EA}
+a{color:#1C1B19;text-decoration:none}a:hover{color:#4A463E}
+</style>
+</helmet>
+<div style="min-height: 1500px; background: #F7F3EA; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1C1B19; padding: 24px 24px 80px; box-sizing: border-box; font-variant-numeric: tabular-nums">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+<dc-import name="Nav" active="Home" hint-size="100%,60px"></dc-import>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 8px">
+<nav aria-label="Breadcrumb" style="display: flex; gap: 8px; font-size: 14px; color: #6B665C"><a href="Home-B2.dc.html" style="color: #6B665C">Games</a><span aria-hidden="true">/</span><span style="color: #1C1B19">Minecraft</span></nav>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">Minecraft</h1>
+<span style="font-size: 15px; color: #6B665C">642 entries</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="#" aria-current="page" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #1C1B19; color: #FFFDF8; font-size: 14px; font-weight: 600">All</a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #FFFDF8; color: #1C1B19; font-size: 14px; font-weight: 500; box-shadow: 0 1px 2px rgba(28,27,25,0.06)">Schematics <span style="color: #6B665C">512</span></a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #FFFDF8; color: #1C1B19; font-size: 14px; font-weight: 500; box-shadow: 0 1px 2px rgba(28,27,25,0.06)">Datapacks <span style="color: #6B665C">88</span></a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #FFFDF8; color: #1C1B19; font-size: 14px; font-weight: 500; box-shadow: 0 1px 2px rgba(28,27,25,0.06)">Worlds <span style="color: #6B665C">42</span></a>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<!-- Filters -->
+<form aria-label="Filters" style="flex: 1 1 240px; max-width: 100%; background: #FFFDF8; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 22px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="q" style="font-size: 14px; font-weight: 600">Search in Minecraft</label>
+<input id="q" type="search" placeholder="Name, tag or author" style="font: inherit; font-size: 15px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(28,27,25,0.14); background: #FFFDF8; box-sizing: border-box; width: 100%">
+</div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="display: inline-flex; padding: 2px 6px; border-radius: 6px; background: #DCEBFA; color: #1D5C99; font-size: 12px">Verified</span>only</span>
+<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #1C1B19">
+</label>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 4px">
+<legend style="font-size: 14px; font-weight: 600; padding-bottom: 8px">Minecraft version</legend>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #1C1B19">26.3<span style="margin-left: auto; font-size: 13px; color: #6B665C">214</span></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #1C1B19">26.1<span style="margin-left: auto; font-size: 13px; color: #6B665C">187</span></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #1C1B19">1.21<span style="margin-left: auto; font-size: 13px; color: #6B665C">241</span></label>
+</fieldset>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; font-weight: 600; padding-bottom: 8px">Build size</legend>
+<div style="display: flex; padding: 4px; gap: 4px; background: #EFE9DC; border-radius: 12px">
+<button type="button" aria-pressed="false" style="flex: 1; height: 36px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; cursor: pointer">Small</button>
+<button type="button" aria-pressed="true" style="flex: 1; height: 36px; border: 0; border-radius: 8px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,25,0.08); cursor: pointer">Medium</button>
+<button type="button" aria-pressed="false" style="flex: 1; height: 36px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; cursor: pointer">Large</button>
+</div>
+</fieldset>
+<fieldset style="margin: 0; padding: 0; border: 0">
+<legend style="font-size: 14px; font-weight: 600; padding-bottom: 10px">Tags</legend>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button type="button" aria-pressed="true" style="padding: 6px 10px; border: 0; border-radius: 8px; background: #1C1B19; color: #FFFDF8; font: inherit; font-size: 13px; cursor: pointer">farm</button>
+<button type="button" aria-pressed="false" style="padding: 6px 10px; border: 0; border-radius: 8px; background: #F3EEE3; color: #4A463E; font: inherit; font-size: 13px; cursor: pointer">redstone</button>
+<button type="button" aria-pressed="false" style="padding: 6px 10px; border: 0; border-radius: 8px; background: #F3EEE3; color: #4A463E; font: inherit; font-size: 13px; cursor: pointer">survival</button>
+<button type="button" aria-pressed="false" style="padding: 6px 10px; border: 0; border-radius: 8px; background: #F3EEE3; color: #4A463E; font: inherit; font-size: 13px; cursor: pointer">decoration</button>
+<button type="button" aria-pressed="false" style="padding: 6px 10px; border: 0; border-radius: 8px; background: #F3EEE3; color: #4A463E; font: inherit; font-size: 13px; cursor: pointer">medieval</button>
+</div>
+</fieldset>
+<button type="reset" style="align-self: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: #4A463E; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Clear filters</button>
+</form>
+
+<!-- Results -->
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<span style="font-size: 15px; color: #4A463E"><strong style="color: #1C1B19">38</strong> results · Verified · 26.3 · farm</span>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #4A463E">Sort
+<select style="font: inherit; font-size: 14px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(28,27,25,0.14); background: #FFFDF8; color: #1C1B19"><option>Most popular</option><option>Newest</option><option>Most downloaded</option></select>
+</label>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 20px">
+<sc-for list="{{items}}" as="item" hint-placeholder-count="9">
+<a href="Entry.dc.html" style="background: #FFFDF8; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<div style="aspect-ratio: 16 / 10; background: {{item.tint}}"></div>
+<div style="padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; background: #DCEBFA; color: #1D5C99; font-size: 12px; font-weight: 600"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Verified</span>
+<div style="font-size: 15px; font-weight: 600; line-height: 1.3">{{item.title}}</div>
+<div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #6B665C"><span>{{item.author}}</span><span>{{item.views}} views</span></div>
+</div>
+</a>
+</sc-for>
+</div>
+<nav aria-label="Pagination" style="display: flex; justify-content: center; gap: 6px; padding-top: 12px">
+<a href="#" aria-current="page" style="width: 40px; height: 40px; border-radius: 10px; background: #1C1B19; color: #FFFDF8; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">1</a>
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; background: #FFFDF8; display: flex; align-items: center; justify-content: center; font-size: 14px">2</a>
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; background: #FFFDF8; display: flex; align-items: center; justify-content: center; font-size: 14px">3</a>
+<a href="#" style="height: 40px; padding: 0 14px; border-radius: 10px; background: #FFFDF8; display: flex; align-items: center; font-size: 14px; font-weight: 600">Next</a>
+</nav>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      items: [
+        { title: 'Kompakte Weizenfarm 4×4', author: 'xypep', views: '4.8k', tint: '#E8E1D2' },
+        { title: 'Auto Sugarcane Tower', author: 'nora', views: '3.9k', tint: '#E3DDD0' },
+        { title: 'Iron Farm 26.3 (villager)', author: 'ferro', views: '3.2k', tint: '#EAE4D7' },
+        { title: 'Melon & Pumpkin Rows', author: 'jun', views: '2.6k', tint: '#E5DED0' },
+        { title: 'Chicken Cooker Mini', author: 'mika', views: '2.1k', tint: '#DFD8C8' },
+        { title: 'Kelp Smelter Fuel Farm', author: 'nora', views: '1.9k', tint: '#E8E1D2' },
+        { title: 'Bamboo Farm 2×12', author: 'lumen', views: '1.4k', tint: '#E3DDD0' },
+        { title: 'Wool Farm All Colors', author: 'xypep', views: '1.2k', tint: '#EAE4D7' },
+        { title: 'Honey Bottle Station', author: 'jun', views: '940', tint: '#E5DED0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

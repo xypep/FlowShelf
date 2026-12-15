@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New entry – FlowShelf</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F7F3EA}
+a{color:#1C1B19;text-decoration:none}a:hover{color:#4A463E}
+.fs-in{font:inherit;font-size:15px;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid rgba(28,27,25,0.14);background:#FFFDF8;color:#1C1B19;box-sizing:border-box;width:100%}
+</style>
+</helmet>
+<div style="min-height: 1700px; background: #F7F3EA; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1C1B19; padding: 24px 24px 80px; box-sizing: border-box">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px">
+<dc-import name="Nav" active="None" hint-size="100%,60px"></dc-import>
+
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">New entry</h1>
+<div role="tablist" aria-label="Import method" style="display: flex; padding: 4px; gap: 4px; background: #EFE9DC; border-radius: 12px; flex-wrap: wrap">
+<button type="button" role="tab" aria-selected="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,25,0.08); cursor: pointer">Smart import</button>
+<button type="button" role="tab" aria-selected="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">From repository</button>
+<button type="button" role="tab" aria-selected="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">ZIP</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<!-- Smart import -->
+<section style="flex: 1 1 440px; min-width: 0; background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Paste source text</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #6B665C">Select a part of the text, then pick the field it belongs to.</p>
+</div>
+<div style="position: relative; border: 1px solid rgba(28,27,25,0.14); border-radius: 12px; background: #FBF8F1; padding: 64px 16px 16px; font-size: 15px; line-height: 1.65; color: #2E2C28">
+<div role="toolbar" aria-label="Send selection to field" style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px; border-radius: 10px; background: #1C1B19; box-shadow: 0 8px 24px rgba(28,27,25,0.18)">
+<span style="font-size: 12px; color: #B8B1A2; padding: 0 6px">Selection to</span>
+<button type="button" style="height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Title</button>
+<button type="button" style="height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: #33312D; color: #FFFDF8; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Description</button>
+<button type="button" style="height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: #33312D; color: #FFFDF8; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Tags</button>
+<button type="button" style="height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: #33312D; color: #FFFDF8; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Game version</button>
+<button type="button" style="height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: #33312D; color: #FFFDF8; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Throughput</button>
+</div>
+<p style="margin: 0 0 12px"># <mark style="background: #DCEBFA; color: #1D5C99; border-radius: 3px; padding: 1px 2px">Main Bus 40/s Green Circuits</mark></p>
+<p style="margin: 0 0 12px"><span style="background: #EFE9DC; border-radius: 3px">A 4-lane main bus feeding 40 green circuits per second from raw ore. Iron and copper come in from the left, circuits leave on the right lane.</span></p>
+<p style="margin: 0 0 12px">Tested on Factorio <span style="background: #EFE9DC; border-radius: 3px">2.0.28</span>, no mods. Throughput: <span style="background: #EFE9DC; border-radius: 3px">40/s</span>.</p>
+<p style="margin: 0">Tags: <span style="background: #EFE9DC; border-radius: 3px">main-bus, green-circuits, early-game</span></p>
+</div>
+<div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: #6B665C">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #DCEBFA"></span>Current selection</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #EFE9DC"></span>Already assigned</span>
+</div>
+</section>
+
+<!-- Form -->
+<form style="flex: 1 1 440px; min-width: 0; background: #FFFDF8; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09)">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Entry</h2>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="cat" style="font-size: 14px; font-weight: 600">Category</label>
+<select id="cat" class="fs-in"><option>Games / Factorio / Blueprints</option></select>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><label for="title" style="font-size: 14px; font-weight: 600">Title</label><span style="font-size: 12px; color: #1D5C99">From import</span></div>
+<input id="title" class="fs-in" value="Main Bus 40/s Green Circuits" style="border-color: #9CC3EB">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><label for="desc" style="font-size: 14px; font-weight: 600">Description</label><span style="font-size: 12px; color: #6B665C">From import</span></div>
+<textarea id="desc" rows="4" class="fs-in" style="resize: vertical; line-height: 1.5">A 4-lane main bus feeding 40 green circuits per second from raw ore. Iron and copper come in from the left, circuits leave on the right lane.</textarea>
+</div>
+
+<fieldset style="margin: 0; padding: 16px; border: 1px solid rgba(28,27,25,0.08); border-radius: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 16px">
+<legend style="padding: 0 6px; font-size: 13px; font-weight: 600; color: #6B665C">Factorio fields</legend>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="gv" style="font-size: 14px; font-weight: 600">Game version</label><input id="gv" class="fs-in" value="2.0.28"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="tp" style="font-size: 14px; font-weight: 600">Throughput</label><input id="tp" class="fs-in" value="40/s"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="sa" style="font-size: 14px; font-weight: 600">Space Age required</label><select id="sa" class="fs-in"><option>No</option><option>Yes</option></select></div>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="tags" style="font-size: 14px; font-weight: 600">Tags</label>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(28,27,25,0.14); box-sizing: border-box">
+<span style="padding: 4px 10px; border-radius: 8px; background: #F3EEE3; font-size: 14px; color: #4A463E">main-bus</span>
+<span style="padding: 4px 10px; border-radius: 8px; background: #F3EEE3; font-size: 14px; color: #4A463E">green-circuits</span>
+<span style="padding: 4px 10px; border-radius: 8px; background: #F3EEE3; font-size: 14px; color: #4A463E">early-game</span>
+<input id="tags" placeholder="Add tag" style="flex: 1; min-width: 100px; border: 0; background: transparent; font: inherit; font-size: 15px; outline-offset: 2px; color: #1C1B19">
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; font-weight: 600">Files</span>
+<div style="border: 1.5px dashed rgba(28,27,25,0.22); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+<span style="font-size: 15px; font-weight: 600">Drop files here or <button type="button" style="border: 0; background: none; padding: 0; font: inherit; color: #1C1B19; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">browse</button></span>
+<span style="font-size: 13px; color: #6B665C">Up to 5 GB per file</span>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #F3EEE3; font-size: 14px"><span style="font-weight: 600">main-bus-40s.txt</span><span style="color: #6B665C">4.2 KB · v2.3</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; font-weight: 600">Preview images</span>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<span style="width: 96px; height: 60px; border-radius: 8px; background: #E3DDD0"></span>
+<span style="width: 96px; height: 60px; border-radius: 8px; background: #E8E1D2"></span>
+<button type="button" aria-label="Add image" style="width: 96px; height: 60px; border-radius: 8px; border: 1.5px dashed rgba(28,27,25,0.22); background: transparent; color: #4A463E; cursor: pointer; font-size: 22px">+</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="yt" style="font-size: 14px; font-weight: 600">YouTube link <span style="font-weight: 400; color: #6B665C">(optional)</span></label>
+<input id="yt" class="fs-in" placeholder="https://youtube.com/watch?v=…">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; font-weight: 600">Visibility</span>
+<div role="radiogroup" aria-label="Visibility" style="display: flex; padding: 4px; gap: 4px; background: #EFE9DC; border-radius: 12px; align-self: flex-start">
+<button type="button" role="radio" aria-checked="true" style="height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #FFFDF8; color: #1C1B19; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,25,0.08); cursor: pointer">Private</button>
+<button type="button" role="radio" aria-checked="false" style="height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: transparent; color: #4A463E; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Public</button>
+</div>
+</div>
+
+<div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(28,27,25,0.08)">
+<button type="button" style="height: 44px; padding: 0 18px; margin-top: 16px; border: 1px solid rgba(28,27,25,0.14); border-radius: 12px; background: transparent; color: #1C1B19; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Save draft</button>
+<button type="submit" style="height: 44px; padding: 0 18px; margin-top: 16px; border: 0; border-radius: 12px; background: #1C1B19; color: #FFFDF8; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Publish entry</button>
+</div>
+</form>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
