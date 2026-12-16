@@ -1,0 +1,23 @@
+# Build output
+/bin/
+/dist/
+
+# Local runtime data and config (never commit secrets)
+/data/
+/config/
+*.db
+*.db-shm
+*.db-wal
+.env
+*.local.toml
+
+# Go
+*.test
+*.out
+coverage.*
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

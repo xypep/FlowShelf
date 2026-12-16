@@ -1,0 +1,50 @@
+# Architektur
+
+> Wird während der Umsetzung laufend ergänzt. Stand: Phase 0.
+
+## Überblick
+
+FlowShelf ist **eine Go-Binary**, die Backend und Frontend ausliefert. Keine weiteren Laufzeit-Dienste.
+
+```
+Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──▶ Dienste (internal/…) ──▶ SQLite (WAL, FTS5)
+                      │                                              └──▶ Dateien unter DATA_DIR
+                      └──▶ statische Dateien (eingebettet, web/static)
+```
+
+- **Rendering:** serverseitig mit `templ`, Interaktion über HTMX (lokal eingebunden). Kein SPA.
+- **Daten:** SQLite-Datei unter `DATA_DIR`, Migrationen laufen beim Start automatisch.
+- **Dateien:** Content-Addressed Storage (SHA-256) unter `DATA_DIR`, große Dateien werden gestreamt.
+- **Bilder:** libvips erzeugt Vorschaubilder (AVIF + WebP).
+- **Hintergrundarbeit:** Goroutines im selben Prozess (Repo-Sync, Backups, Aufräumen).
+
+## Ordnerstruktur
+
+| Pfad | Inhalt |
+|---|---|
+| `cmd/flowshelf/` | Einstiegspunkt der Binary (Flags, Start, Shutdown) |
+| `internal/` | Gesamte Anwendungslogik, von außen nicht importierbar. Ein Paket pro Verantwortung. |
+| `internal/version/` | Versionsnummer (wird beim Build per `-ldflags` gesetzt) |
+| `web/templates/` | `templ`-Komponenten und Seiten; erzeugte `*_templ.go` werden eingecheckt |
+| `web/static/` | CSS, lokal eingebundenes HTMX, kleines Vanilla-JS, Icons (in die Binary eingebettet) |
+| `migrations/` | Versionierte SQL-Dateien (`NNNN_name.sql`), in die Binary eingebettet |
+| `deploy/` | Beispiel-Konfiguration, `docker-compose.yml` |
+| `scripts/` | Hilfsskripte (z. B. `smoke.sh`) |
+| `docs/` | Anforderungen, Design, Entscheidungen, Fortschritt |
+
+## Paketgrenzen (Regeln)
+
+- `cmd/flowshelf` verdrahtet nur; keine Fachlogik.
+- Pakete unter `internal/` hängen **nach unten**: `web` → Dienste → `db`. Dienste kennen kein HTTP.
+- Rechteprüfung passiert an **einer** Stelle (eigenes Paket), Handler fragen dort an.
+- Fehler werden mit Kontext weitergereicht (`fmt.Errorf("…: %w", err)`).
+
+## Build und Werkzeuge
+
+| Befehl | Wirkung |
+|---|---|
+| `make generate` | `templ generate` und `sqlc generate` |
+| `make build` | Binary nach `bin/flowshelf` (statisch, `CGO_ENABLED=0`) |
+| `make test` | `go test ./...` |
+| `make lint` | `go vet ./...` und `gofmt`-Prüfung |
+| `make run` | Bauen und starten |

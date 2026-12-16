@@ -29,7 +29,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 
 ## Phase 0 – Fundament
 
-- [ ] **0.1 Projektgerüst.** Go-Modul `github.com/xypep/flowshelf`, Ordnerstruktur (`cmd/flowshelf`, `internal/…`, `web/templates`, `web/static`, `migrations`), `Makefile` mit `generate`, `build`, `test`, `lint`, `run`. `.gitignore`, `.editorconfig`.
+- [x] **0.1 Projektgerüst.** Go-Modul `github.com/xypep/flowshelf`, Ordnerstruktur (`cmd/flowshelf`, `internal/…`, `web/templates`, `web/static`, `migrations`), `Makefile` mit `generate`, `build`, `test`, `lint`, `run`. `.gitignore`, `.editorconfig`.
   - DoD: `make build` erzeugt eine Binary; `go vet ./...` sauber; Struktur in `docs/architecture.md` beschrieben.
 - [ ] **0.2 Konfiguration.** Laden aus Datei (`/config/flowshelf.toml` o. ä.) + Umgebungsvariablen (Env gewinnt). Mindestens: `ACCESS_MODE` (`private`/`public`), `REGISTRATION` (`invite`, `approval`, `invite+approval`, `closed`), `DATA_DIR`, `LISTEN_ADDR`, `BASE_URL`, `UPLOAD_MAX_BYTES` (Default 5 GB), `SECRET_KEY`. Validierung mit klaren Fehlermeldungen beim Start.
   - DoD: Unit-Tests für Defaults, Overrides, ungültige Werte. Beispiel-Config `deploy/flowshelf.example.toml`.
