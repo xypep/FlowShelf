@@ -57,7 +57,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tests für jeden Modus.
 - [x] **1.6 Zugangsmodus.** `private`: alles nur für Angemeldete. `public`: öffentliche Einträge ohne Login sichtbar.
   - DoD: Tests für beide Modi.
-- [ ] **1.7 Spam-Schutz Basis.** Rate Limiting (Login, Registrierung, Kommentare, Uploads), Honeypot-Feld in Registrierung.
+- [x] **1.7 Spam-Schutz Basis.** Rate Limiting (Login, Registrierung, Kommentare, Uploads), Honeypot-Feld in Registrierung.
   - DoD: Tests, die das Limit auslösen.
 - [ ] **1.8 Seiten.** Login, Registrierung, Setup, Einladung annehmen – im Design-Stil.
 - [ ] **1.9 Phasen-Review 1.**

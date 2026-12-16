@@ -110,6 +110,10 @@ func (s *Server) roleName(r *http.Request, key string) string {
 	return role.Name
 }
 
+// honeypotField is a form field hidden from people. Whatever fills it in is
+// not a person.
+const honeypotField = "website"
+
 func (s *Server) handleRegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	if identity(r) != nil {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -136,6 +140,14 @@ func (s *Server) handleRegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	title := "Create account"
 	if form.InviteToken != "" {
 		title = "Accept invite"
+	}
+	if r.PostFormValue(honeypotField) != "" {
+		// People never see this field; a script filled it in. The answer
+		// looks like an ordinary failure and no account is created.
+		s.log.Info("registration rejected by honeypot")
+		form.Error = "That did not work. Please try again."
+		s.render(w, r, http.StatusUnprocessableEntity, templates.RegisterPage(s.page(r, title), form))
+		return
 	}
 	password := r.PostFormValue("password")
 	if password != r.PostFormValue("password_confirm") {

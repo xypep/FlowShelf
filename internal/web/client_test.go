@@ -1,12 +1,13 @@
 package web
 
 import (
-	"github.com/xypep/flowshelf/internal/auth"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/xypep/flowshelf/internal/auth"
 )
 
 // client is a tiny browser stand-in for handler tests: it keeps cookies
@@ -15,6 +16,8 @@ type client struct {
 	t       *testing.T
 	h       http.Handler
 	cookies map[string]*http.Cookie
+	// remoteAddr overrides the network address the requests come from.
+	remoteAddr string
 }
 
 func newClient(t *testing.T, h http.Handler) *client {
@@ -24,6 +27,9 @@ func newClient(t *testing.T, h http.Handler) *client {
 
 func (c *client) do(req *http.Request) *httptest.ResponseRecorder {
 	c.t.Helper()
+	if c.remoteAddr != "" {
+		req.RemoteAddr = c.remoteAddr
+	}
 	for _, cookie := range c.cookies {
 		req.AddCookie(cookie)
 	}

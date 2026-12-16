@@ -95,3 +95,25 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Gate pro Routen-Gruppe – verworfen (eine vergessene Gruppe wäre im privaten Modus offen; die Liste der offenen Pfade ist kurz und testbar).
 - **Folgen:** Neue Seiten sind im privaten Modus automatisch geschützt. Soll etwas ohne Konto erreichbar sein, muss es bewusst in `openPaths` aufgenommen werden.
 - **Annahme?** ja (Verhalten bei unbekannten Adressen, `noindex`)
+
+## D-9: Spam-Schutz – Limits, Schlüssel und Honeypot (2026-12-16)
+- **Kontext:** Rate Limiting für Login, Registrierung, Kommentare und Uploads sowie ein Honeypot-Feld sind verlangt; Zahlen und Schlüssel nicht. Kein Redis o. ä. erlaubt.
+- **Entscheidung:**
+  - Eigenes Paket `internal/ratelimit`: Token-Bucket im Speicher, exakte Zeitrechnung, höchstens 10 000 Schlüssel je Limiter (≈ 1 MB), stündliches Aufräumen. Ein Neustart vergisst die Zähler – bei einer einzelnen Instanz vertretbar.
+  - Grenzen (an einer Stelle in `internal/web/limits.go`):
+
+    | Aktion | Schlüssel | Limit |
+    |---|---|---|
+    | Login | Adresse | 20 pro 10 min |
+    | Login | Adresse + Benutzername | 5 pro 5 min, bei Erfolg zurückgesetzt |
+    | Registrierung (`POST /register`) | Adresse | 10 pro Stunde |
+    | Kommentare | Mitglied | 10 pro Minute |
+    | Uploads (gestartete) | Mitglied | 60 pro Minute |
+
+  - **Kein** Limit allein pro Benutzername: sonst könnte jeder ein Mitglied durch Falscheingaben aussperren.
+  - Adresse = Gegenstelle der Verbindung; nur mit `trust_proxy = true` der **letzte** Eintrag von `X-Forwarded-For` (den hat der eigene Proxy angehängt). IPv6 wird auf das `/64`-Netz gekürzt.
+  - Überschreitung: `429` mit `Retry-After`; das Login-Formular nennt die Wartezeit.
+  - **Honeypot:** verstecktes Feld `website` im Registrierungsformular. Ist es ausgefüllt, wird kein Konto angelegt, die Einladung nicht verbraucht und eine neutrale Fehlermeldung gezeigt (kein vorgetäuschter Erfolg – ein Mensch mit übereifrigem Autofill soll merken, dass es nicht geklappt hat).
+- **Alternativen:** Limits in der Config – verworfen (noch kein Bedarf, mehr Fehlerquellen). Captcha – verworfen (externe Dienste / JS nicht erlaubt).
+- **Folgen:** Die Limiter für Kommentare und Uploads werden an ihre Routen gehängt, sobald diese entstehen (3.2 bzw. 5.1) – jeweils mit eigenem Test.
+- **Annahme?** ja (alle Zahlen)

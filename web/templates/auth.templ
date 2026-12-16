@@ -75,6 +75,7 @@ type RegisterForm struct {
 	InviteToken string // set when the form was opened through an invite link
 	RoleName    string // role the invite grants, shown to the invitee
 	Approval    bool   // true when an admin has to approve the account
+	Error       string // problem that is not tied to one field
 	Errors      map[string]string
 }
 
@@ -93,6 +94,9 @@ templ RegisterPage(p Page, f RegisterForm) {
 			<form class="panel form" method="post" action="/register">
 				@CSRFField(p)
 				<input type="hidden" name="invite" value={ f.InviteToken }/>
+				if f.Error != "" {
+					@Notice("danger", f.Error, "")
+				}
 				if f.Approval {
 					@Notice("", "An admin has to approve new accounts.", "You can sign in once your account has been approved.")
 				}

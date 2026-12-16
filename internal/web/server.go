@@ -32,6 +32,7 @@ type Server struct {
 	users        *users.Service
 	sessions     *auth.Sessions
 	registration *registration.Service
+	limits       *limits
 	log          *slog.Logger
 
 	setupDone atomic.Bool // true once the first admin exists
@@ -50,6 +51,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		users:        userService,
 		sessions:     auth.NewSessions(conn, cfg.SessionTTL),
 		registration: registration.NewService(conn, userService, cfg.Registration),
+		limits:       newLimits(),
 		log:          logger,
 	}
 }
@@ -98,7 +100,7 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/login", s.handleLoginSubmit)
 		r.Post("/logout", s.handleLogout)
 		r.Get("/register", s.handleRegisterForm)
-		r.Post("/register", s.handleRegisterSubmit)
+		r.With(s.rateLimit(s.limits.register, s.keyByIP)).Post("/register", s.handleRegisterSubmit)
 		r.Get("/invite/{token}", s.handleInviteForm)
 		r.Get("/", s.handleHome)
 

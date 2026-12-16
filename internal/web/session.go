@@ -171,6 +171,12 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		Next:         safeNext(r.PostFormValue("next")),
 		ShowRegister: selfRegistrationOpen(s.registration.Mode()),
 	}
+	if ok, retry := s.loginAllowed(r, form.Username); !ok {
+		setRetryAfter(w, retry)
+		form.Error = "Too many sign-in attempts. Try again in " + waitText(retry) + "."
+		s.render(w, r, http.StatusTooManyRequests, templates.LoginPage(s.page(r, "Sign in"), form))
+		return
+	}
 	user, err := s.users.Authenticate(r.Context(), form.Username, r.PostFormValue("password"))
 	switch {
 	case errors.Is(err, users.ErrInvalidCredentials):
@@ -191,6 +197,8 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, "start session", err)
 		return
 	}
+	// A member who mistyped a few times starts with a clean slate.
+	s.limits.loginAccount.Reset(s.loginAccountKey(r, form.Username))
 	http.Redirect(w, r, form.Next, http.StatusSeeOther)
 }
 
