@@ -38,10 +38,12 @@ var ThemeScriptHash = func() string {
 // (injected <style>, eval) and keeps requests on this origin.
 //
 // responseHandling makes a rejected form (422) replace the page like a
-// normal answer, so its messages show up; other errors keep the page as is.
+// normal answer, so its messages show up. Any other error keeps the page
+// as it is and adds the message the server sends (ErrorToast) to the
+// toasts, whatever the request wanted to replace.
 const HTMXConfig = `{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0,` +
 	`"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},` +
-	`{"code":"[45]..","swap":false,"error":true}]}`
+	`{"code":"[45]..","swap":true,"error":true,"target":"#` + ToastsID + `","swapOverride":"beforeend","select":".toast","ignoreTitle":true}]}`
 
 // Page carries what the shared layout needs to render any page.
 type Page struct {
@@ -131,9 +133,10 @@ func (p Page) ThemeChoices() []ThemeChoice {
 	}
 }
 
-// Flash is a one-time message shown at the top of the next page.
+// Flash is a one-time message shown on the next page: a confirmation as a
+// toast at the bottom, a warning or an error as a notice at the top.
 type Flash struct {
-	Kind string // success or danger
+	Kind string // success, warning or danger
 	Text string
 }
 

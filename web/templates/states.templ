@@ -1,0 +1,36 @@
+package templates
+
+// ErrorPage renders a full-page error such as 404 or 500: what happened,
+// one sentence why, and exactly one way out.
+templ ErrorPage(p Page, v ErrorView) {
+	@Layout(messageLayout(p, v.ActionURL)) {
+		<section class="panel empty error-page">
+			<p class="error-code num">Error { v.Code() }</p>
+			<h1>{ v.Heading }</h1>
+			<p>{ v.Message }</p>
+			<p><a class="btn btn-primary" href={ templ.SafeURL(v.ActionURL) }>{ v.ActionLabel }</a></p>
+		</section>
+	}
+}
+
+// ErrorToast is what a failed HTMX request gets instead of a page: the
+// page the member is working on stays as it is, the message appears at
+// the bottom (see HTMXConfig).
+templ ErrorToast(v ErrorView) {
+	<div class="toast toast-danger" role="alert">
+		<p class="toast-title">{ v.Heading }</p>
+		<p>{ v.Message }</p>
+	</div>
+}
+
+// Toasts is the place for short messages at the bottom of the page. A
+// confirmation from the previous request shows up here and leaves by itself.
+templ Toasts(p Page) {
+	<div class="toasts" id={ ToastsID }>
+		if p.Flash != nil && p.Flash.IsToast() {
+			<div class="toast" role="status">
+				<p>{ p.Flash.Text }</p>
+			</div>
+		}
+	</div>
+}

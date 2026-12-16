@@ -7,7 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -296,13 +298,55 @@ var errorTexts = map[int][2]string{
 	http.StatusInternalServerError:   {"Something went wrong", "The server ran into a problem. Try again in a moment."},
 }
 
-// renderError writes a full error page for the given status code.
-func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int) {
+// errorView says what an error page shows and where its one button leads:
+// to the sign-in page when that is what is missing, back to the same
+// address when trying again can help, otherwise home.
+func errorView(r *http.Request, status int) templates.ErrorView {
 	texts, ok := errorTexts[status]
 	if !ok {
 		texts = [2]string{http.StatusText(status), "The request could not be completed."}
 	}
-	s.render(w, r, status, templates.ErrorPage(s.page(r, texts[0]), texts[0], texts[1]))
+	view := templates.ErrorView{
+		Status: status, Heading: texts[0], Message: texts[1], ActionLabel: "Back to home", ActionURL: "/",
+	}
+	switch status {
+	case http.StatusUnauthorized:
+		view.ActionLabel, view.ActionURL = "Sign in", "/login"
+	case http.StatusInternalServerError, http.StatusTooManyRequests:
+		view.ActionLabel, view.ActionURL = retryTarget(r)
+	}
+	return view
+}
+
+// retryTarget is where "try again" leads after a failure that may pass:
+// the address itself if it was only read, otherwise the page the form was
+// sent from (sending a form again is the member's decision, not a link's).
+func retryTarget(r *http.Request) (label, target string) {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		// A path that starts with two slashes would lead to another site.
+		if strings.HasPrefix(r.URL.Path, "/") && !strings.HasPrefix(r.URL.Path, "//") {
+			return "Try again", (&url.URL{Path: r.URL.Path, RawQuery: r.URL.RawQuery}).String()
+		}
+		return "Back to home", "/"
+	}
+	if back := cameFrom(r); back != "/" {
+		return "Go back", back
+	}
+	return "Back to home", "/"
+}
+
+// renderError answers with the error page for the given status code. A
+// request sent by HTMX gets the message alone: the page it came from stays
+// and shows it as a toast (see templates.HTMXConfig), and the address bar
+// keeps the address of what is on screen.
+func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int) {
+	view := errorView(r, status)
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Push-Url", "false")
+		s.render(w, r, status, templates.ErrorToast(view))
+		return
+	}
+	s.render(w, r, status, templates.ErrorPage(s.page(r, view.Heading), view))
 }
 
 // serverError logs an unexpected failure and shows the 500 page. The error

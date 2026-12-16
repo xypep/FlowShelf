@@ -23,12 +23,13 @@ templ Layout(p Page) {
 			<div class="page">
 				@Navbar(p)
 				<main id="main" class="stack">
-					if p.Flash != nil {
+					if p.Flash != nil && !p.Flash.IsToast() {
 						@Notice(p.Flash.Kind, p.Flash.Text, "")
 					}
 					{ children... }
 				</main>
 			</div>
+			@Toasts(p)
 		</body>
 	</html>
 }

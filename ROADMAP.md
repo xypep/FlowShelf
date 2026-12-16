@@ -101,7 +101,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 - [x] **4.5 Upload/Bearbeiten:** Formular mit Kategorie-Feldern, Tags als Chips, Dropzone mit Fortschritt, Vorschaubilder, YouTube-Link, Sichtbarkeit, „Save draft“ / „Publish entry“.
 - [x] **4.6 Library, Profil, Favorites, Collections** (Favorites/Collections zunächst als Seiten-Gerüst, Logik in Phase 5).
 - [x] **4.7 Stats & Settings** (General: Zugangsmodus-Anzeige, Registrierung, Upload-Limit, Theme; Admin-Bereiche: Users & Roles, Categories & Fields).
-- [ ] **4.8 Zustände:** leere Zustände, Skeletons, Fehlerseiten (404/403/500), Toasts, `prefers-reduced-motion`.
+- [x] **4.8 Zustände:** leere Zustände, Skeletons, Fehlerseiten (404/403/500), Toasts, `prefers-reduced-motion`.
   - DoD Phase 4 gesamt: Handler-Tests für jede Seite (Status, Rechte, wichtige Inhalte); jede Seite ohne JS benutzbar (außer Smart Import/Dropzone); kein externer Request beim Laden (Fonts, CDN, Tracker).
 - [ ] **4.9 Phasen-Review 4.**
 

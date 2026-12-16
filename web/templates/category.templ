@@ -50,6 +50,7 @@ templ CategoryPage(p Page, v CategoryView) {
 					<p><a class="btn btn-primary" href={ templ.SafeURL(NewEntryURL(v.ID)) }>Create entry</a></p>
 				} else {
 					<p>Entries filed in this category and its subcategories will appear here.</p>
+					<p><a class="btn btn-secondary" href="/">Browse categories</a></p>
 				}
 			</section>
 		} else {

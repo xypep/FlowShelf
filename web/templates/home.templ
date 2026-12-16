@@ -176,14 +176,3 @@ templ featured(v HomeView) {
 		}
 	</section>
 }
-
-// ErrorPage renders a full-page error such as 404 or 500.
-templ ErrorPage(p Page, heading string, message string) {
-	@Layout(p) {
-		<section class="stack-sm">
-			<h1>{ heading }</h1>
-			<p class="muted">{ message }</p>
-			<p><a href="/">Back to home</a></p>
-		</section>
-	}
-}

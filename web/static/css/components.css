@@ -246,6 +246,11 @@ a.segment::after, button.segment::after { content: ""; position: absolute; inset
   font-weight: var(--fw-semibold);
   box-shadow: var(--shadow-xs);
 }
+/* On dark the chosen segment stands out by being lighter than its track;
+   the surface colour would make it a hole. */
+:root[data-theme="dark"] :is(.segment[aria-current="true"], .segment[aria-current="page"], .segment[aria-checked="true"], .segment[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--text) 16%, var(--tonal));
+}
 
 /* ---------- Notices ---------- */
 
@@ -642,6 +647,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
   font-weight: var(--fw-semibold);
   box-shadow: var(--shadow-xs);
 }
+:root[data-theme="dark"] .segment-option input:checked + .segment { background: color-mix(in srgb, var(--text) 16%, var(--tonal)); }
 .segment-option input:focus-visible + .segment { outline: 2px solid var(--accent); outline-offset: 2px; }
 .visibility-field .segmented { align-self: flex-start; }
 .visibility-hints { margin: 0; padding: 0; list-style: none; }
@@ -1303,11 +1309,6 @@ mark {
 .results-sort { display: flex; align-items: center; gap: var(--space-2); }
 .results-sort .label { color: var(--text-subtle); font-weight: var(--fw-regular); }
 .results-sort .select { width: auto; padding-top: 0; padding-bottom: 0; font-size: 14px; font-weight: var(--fw-semibold); }
-/* While a filter is on its way the old cards step back. */
-.browse:has(.htmx-request) .results .grid-cards { opacity: 0.55; transition: opacity var(--dur-base) var(--ease-out) 150ms; }
-@media (prefers-reduced-motion: reduce) {
-  .browse:has(.htmx-request) .results .grid-cards { transition: none; }
-}
 
 /* ---------- Entry page ---------- */
 
@@ -1636,3 +1637,93 @@ mark {
 /* ---------- Settings: general ---------- */
 
 .settings-theme { max-width: 320px; }
+
+/* ---------- Loading ---------- */
+
+/* A list that is being replaced: nothing happens for the first second,
+   then what is on its way out turns into plain placeholders of the same
+   shape. No shimmer. The wait is a transition without length, which is no
+   motion, so it stays on with reduced motion (hence !important, see the
+   rule at the end of base.css). */
+:is(.browse, #home):has(.htmx-request) .card,
+.viewer:has(.htmx-request) .viewer-sub,
+.search-form.htmx-request ~ #results .row-link,
+.library-bar:has(.htmx-request) ~ #library-results .library-table tbody tr {
+  background-color: var(--thumb);
+  box-shadow: none;
+  transition: background-color 0s linear 1s, box-shadow 0s linear 1s !important;
+}
+:is(.browse, #home):has(.htmx-request) .card > *,
+.viewer:has(.htmx-request) .viewer-sub > *,
+.search-form.htmx-request ~ #results .row-link > *,
+.library-bar:has(.htmx-request) ~ #library-results .library-table tbody td > * {
+  visibility: hidden;
+  transition: visibility 0s linear 1s !important;
+}
+.search-form.htmx-request ~ #results .row-link { border-radius: var(--radius-item); }
+
+/* A button whose request is on its way shows that it is working. Where a
+   form has several, the sign stands beside them: a style sheet cannot tell
+   which one was pressed once all of them are disabled. */
+.htmx-request .actions:has(.btn[type="submit"] ~ .btn[type="submit"])::before { align-self: center; margin-right: var(--space-1); color: var(--text-muted); }
+.htmx-request.btn::after,
+.htmx-request .btn[type="submit"]:only-of-type::after,
+.htmx-request .actions:has(.btn[type="submit"] ~ .btn[type="submit"])::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Toasts ---------- */
+
+/* Short messages at the bottom of the window. A confirmation leaves by
+   itself; pointing at it or focusing something in it keeps it. */
+.toasts {
+  position: fixed;
+  inset: auto 0 var(--space-6);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  pointer-events: none;
+}
+.toast {
+  max-width: min(440px, 100%);
+  padding: var(--space-3) var(--space-4);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-ctrl);
+  box-shadow: var(--shadow-pop);
+  font-size: 14px;
+  pointer-events: auto;
+  animation: toast-in var(--dur-base) var(--ease-out), toast-out var(--dur-base) var(--ease-out) 5s forwards;
+}
+/* An error takes longer to read and must be readable in both themes. */
+.toast-danger {
+  background: var(--surface);
+  color: var(--text-body);
+  box-shadow: var(--shadow-pop), inset 0 0 0 1px var(--danger);
+  animation-delay: 0s, 9s;
+}
+.toast-title { color: var(--danger); font-weight: var(--fw-semibold); }
+.toast:hover, .toast:focus-within { animation-play-state: paused; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes toast-out { to { opacity: 0; visibility: hidden; } }
+/* Without motion a toast is simply there and simply gone. */
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: toast-out 0s linear 5s forwards !important; }
+  .toast-danger { animation: toast-out 0s linear 9s forwards !important; }
+}
+
+/* ---------- Error pages ---------- */
+
+.error-page { max-width: 560px; margin-left: auto; margin-right: auto; }
+.error-page .error-code { color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
