@@ -737,6 +737,8 @@ mark {
 .picture picture { display: block; width: 100%; height: 100%; }
 .picture img,
 .picture-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* ROADMAP default: square pictures (music covers) are shown whole on --tonal. */
+.picture-whole { background: var(--tonal); }
 .picture-whole img { object-fit: contain; }
 .picture-thumb {
   display: block;
