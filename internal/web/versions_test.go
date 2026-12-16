@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -58,6 +59,21 @@ func checkedBoxes(page, name string) (ticked, all []string) {
 	return ticked, all
 }
 
+// versionNames lists the versions of an entry page in their order, the
+// highlighted one starred: "v2.0*,v1.0".
+func versionNames(page string) string {
+	var names []string
+	rows := regexp.MustCompile(`(?s)<details class="disclosure version-fold( version-current)?"[^>]*>.*?<span class="version-name">([^<]*)</span>`)
+	for _, m := range rows.FindAllStringSubmatch(page, -1) {
+		name := m[2]
+		if m[1] != "" {
+			name += "*"
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, ",")
+}
+
 func TestVersionsThroughTheForms(t *testing.T) {
 	srv := newTestServer(t)
 	cast(t, srv)
@@ -79,19 +95,19 @@ func TestVersionsThroughTheForms(t *testing.T) {
 
 	page := c.get(entryURL(id, "")).Body.String()
 	for _, want := range []string{
-		`<span class="badge">v1.0</span>`, "First <strong>release</strong>.",
+		`<span class="version-name">v1.0</span>`, "First <strong>release</strong>.",
 		`href="` + versionURL(id, "/new") + `"`, "Add version",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("entry page lacks %q", want)
 		}
 	}
-	if strings.Contains(page, "<script>alert") || strings.Contains(page, "Older versions") {
-		t.Error("entry page runs the changelog or shows older versions that do not exist")
+	if strings.Contains(page, "<script>alert") || versionNames(page) != "v1.0*" {
+		t.Errorf("entry page runs the changelog or lists versions that do not exist: %q", versionNames(page))
 	}
 	// Others see the version, but not the way to add one.
 	other := signedIn(t, srv, "vera").get(entryURL(id, "")).Body.String()
-	if !strings.Contains(other, `<span class="badge">v1.0</span>`) || strings.Contains(other, "Add version") {
+	if !strings.Contains(other, `<span class="version-name">v1.0</span>`) || strings.Contains(other, "Add version") {
 		t.Error("another member: version missing or \"Add version\" offered")
 	}
 
@@ -146,15 +162,15 @@ func TestVersionsThroughTheForms(t *testing.T) {
 
 	page = c.get(entryURL(id, "")).Body.String()
 	for _, want := range []string{
-		"Version added.", `<span class="badge">v2.0</span>`, "Twice the iron.",
-		"Older versions", "First <strong>release</strong>.",
+		"Version added.", `<span class="version-name">v2.0</span>`, "Twice the iron.",
+		`<span class="version-name">v1.0</span>`, "First <strong>release</strong>.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("entry page with two versions lacks %q", want)
 		}
 	}
-	if strings.Index(page, "v2.0") > strings.Index(page, "Older versions") {
-		t.Error("the current version is not shown first")
+	if got := versionNames(page); got != "v2.0*,v1.0" {
+		t.Errorf("versions on the page = %q: the current one is not shown first", got)
 	}
 
 	// Each version downloads its own content, also for another member.
@@ -428,7 +444,7 @@ func TestOlderVersionsFollowTheDownloadRule(t *testing.T) {
 		t.Errorf("visitor, older version without the switch = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	page := visitor.get(entryURL(closed.entry, "")).Body.String()
-	if !strings.Contains(page, "Older versions") || !strings.Contains(page, "Sign in to download") || strings.Contains(page, `/files/`) {
+	if len(strings.Split(versionNames(page), ",")) != 2 || !strings.Contains(page, "Sign in to download") || strings.Contains(page, `/files/`) {
 		t.Error("visitor: the page must list the versions, offer the sign-in and no download address")
 	}
 

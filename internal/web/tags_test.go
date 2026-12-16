@@ -180,10 +180,11 @@ func TestTagsFieldMarkup(t *testing.T) {
 	}
 
 	b.Reset()
-	if err := templates.TagChips([]string{"redstone", "<b>"}).Render(context.Background(), &b); err != nil {
+	tags := []templates.EntryTag{{Name: "redstone", URL: "/c/games?tag=redstone"}, {Name: "<b>", URL: "/c/games?tag=%3Cb%3E"}}
+	if err := templates.TagLinks(tags).Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
-	if html := b.String(); !strings.Contains(html, `<li class="chip">redstone</li>`) || !strings.Contains(html, "&lt;b&gt;") {
-		t.Errorf("chips = %s", html)
+	if html := b.String(); !strings.Contains(html, `<li><a class="tag-link" href="/c/games?tag=redstone">#redstone</a></li>`) || !strings.Contains(html, "#&lt;b&gt;") || strings.Contains(html, "<b>") {
+		t.Errorf("tag links = %s", html)
 	}
 }

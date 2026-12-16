@@ -566,7 +566,7 @@ func TestSavingAnEntryThroughTheForm(t *testing.T) {
 		"<dt>Game version</dt>", "1.21", "<dt>Kind</dt>", "Iron",
 		"<dt>Original author</dt>", "Ilmango", "<dt>License</dt>", "CC BY 4.0",
 		`<a href="https://www.example.com/farm?x=1" target="_blank" rel="nofollow noopener noreferrer">`, "example.com",
-		`<li class="chip">redstone</li>`, `<li class="chip">iron farm</li>`,
+		`<a class="tag-link" href="/c/games?tag=redstone">#redstone</a>`, `<a class="tag-link" href="/c/games?tag=iron+farm">#iron farm</a>`,
 		`href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"`, `aria-current="page">Iron farm</li>`, `<a href="/c/games">Games</a>`,
 	} {
 		if !strings.Contains(page, want) {

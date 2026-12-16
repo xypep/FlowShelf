@@ -1,0 +1,205 @@
+package templates
+
+import (
+	"strconv"
+	"time"
+)
+
+// EntryPictureParam names the picture the gallery of an entry page shows
+// large; 1 is the cover and needs no parameter.
+const EntryPictureParam = "picture"
+
+// EntryPictureURL is the address of an entry page with picture number
+// (starting at 1) shown large.
+func EntryPictureURL(entryID int64, number int) string {
+	if number <= 1 {
+		return EntryURL(entryID)
+	}
+	return EntryURL(entryID) + "?" + EntryPictureParam + "=" + strconv.Itoa(number)
+}
+
+// gallerySizes tells browsers how wide the large picture of the gallery
+// is: three fifths of the page beside the download box, the full width
+// below 900px.
+const gallerySizes = "(min-width: 1248px) 706px, (min-width: 900px) 58vw, 94vw"
+
+// similarSizes is the width of the cover in the list of similar entries.
+const similarSizes = "88px"
+
+// GalleryThumb is a picture in the strip below the large one.
+type GalleryThumb struct {
+	// Number counts from 1 in the order of the pictures.
+	Number  int
+	Picture Picture
+	// URL is the entry page with this picture shown large.
+	URL string
+	// Current marks the picture that is shown large right now.
+	Current bool
+}
+
+// ID names the thumbnail, so the keyboard focus finds it again after the
+// gallery was replaced.
+func (t GalleryThumb) ID() string { return "gallery-thumb-" + strconv.Itoa(t.Number) }
+
+// EntryVideo is a linked YouTube video.
+type EntryVideo struct {
+	URL string
+	// Thumbnail is the address of the locally stored picture, "" while
+	// there is none.
+	Thumbnail string
+}
+
+// EntryGallery is what an entry has to look at: its pictures and the
+// thumbnails of its linked videos.
+type EntryGallery struct {
+	// Main is the picture shown large, nil for an entry without pictures.
+	// Number is its place among the pictures, starting at 1.
+	Main   *Picture
+	Number int
+	Thumbs []GalleryThumb
+	Videos []EntryVideo
+}
+
+// Any reports whether there is anything to show.
+func (g EntryGallery) Any() bool { return g.Main != nil || len(g.Videos) > 0 }
+
+// Strip reports whether the strip of thumbnails is needed: there is more
+// to pick than the one picture that is shown large anyway.
+func (g EntryGallery) Strip() bool { return g.Main != nil && len(g.Thumbs)+len(g.Videos) > 1 }
+
+// EntryDetail is one line of the details list.
+type EntryDetail struct {
+	Label string
+	Value string
+	// URL turns the value into a link that leaves the site.
+	URL string
+}
+
+// EntryTag is a tag of an entry with the listing of everything that
+// carries it in the entry's category.
+type EntryTag struct {
+	Name string
+	URL  string
+}
+
+// EntrySync says where the files of an entry come from when a repository
+// keeps them up to date.
+type EntrySync struct {
+	// Provider is the name of the service ("GitHub"), Repository the
+	// repository there ("owner/name").
+	Provider   string
+	Repository string
+	// CheckedAt is the time of the last check; 0 before the first one.
+	CheckedAt int64
+}
+
+// Line is the hint below the versions: "Synced from GitHub · owner/name ·
+// checked 2 hours ago".
+func (s EntrySync) Line() string {
+	line := "Synced from " + s.Provider + " · " + s.Repository
+	if s.CheckedAt == 0 {
+		return line + " · not checked yet"
+	}
+	return line + " · checked " + RelativeTime(s.CheckedAt, time.Now())
+}
+
+// SimilarEntry is an entry in the list beside the description.
+type SimilarEntry struct {
+	URL       string
+	Title     string
+	OwnerName string
+	Views     int64
+	// Picture is the cover, nil for an entry without pictures.
+	Picture *Picture
+}
+
+// EntryStat is a figure in the bar of the download box.
+type EntryStat struct {
+	Label string
+	Value string
+	// Title spells out what Value shortens; "" when it is the same.
+	Title string
+}
+
+// EntryView is the data of an entry page.
+type EntryView struct {
+	ID        int64
+	Title     string
+	Crumbs    []Crumb
+	OwnerName string
+	UpdatedAt int64
+	CreatedAt int64
+	Views     int64
+	Downloads int64
+	Badges    EntryBadges
+	Gallery   EntryGallery
+	// DescriptionHTML is sanitised, see package markdown.
+	DescriptionHTML string
+	Details         []EntryDetail
+	Tags            []EntryTag
+	// Versions are the versions of the entry, newest first. The first one
+	// is the one people download.
+	Versions []EntryVersion
+	// Sync is nil for an entry that is not kept up to date from a
+	// repository.
+	Sync    *EntrySync
+	Similar []SimilarEntry
+	CanEdit bool
+	// CanDownload is false for visitors without an account on entries
+	// whose owner did not allow downloads without one.
+	CanDownload bool
+}
+
+// Current is the version people download, nil when the entry has none.
+func (v EntryView) Current() *EntryVersion {
+	if len(v.Versions) == 0 {
+		return nil
+	}
+	return &v.Versions[0]
+}
+
+// Download is the file the large button fetches: the file of the current
+// version when it has exactly one. Several files are listed with a button
+// each instead, so the button never promises more than it delivers.
+func (v EntryView) Download() *EntryFile {
+	current := v.Current()
+	if current == nil || len(current.Files) != 1 {
+		return nil
+	}
+	return &current.Files[0]
+}
+
+// HasFiles reports whether any version of the entry has a file.
+func (v EntryView) HasFiles() bool {
+	for _, version := range v.Versions {
+		if len(version.Files) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Stats are the figures of the bar in the download box.
+func (v EntryView) Stats() []EntryStat {
+	return []EntryStat{
+		{Label: "Views", Value: FormatCount(v.Views), Title: exactCount(v.Views)},
+		{Label: "Downloads", Value: FormatCount(v.Downloads), Title: exactCount(v.Downloads)},
+		{Label: "Created", Value: FormatDay(v.CreatedAt, time.Now()), Title: FormatDate(v.CreatedAt)},
+	}
+}
+
+// exactCount is the full number behind a shortened one, "" when
+// FormatCount shows it in full already.
+func exactCount(n int64) string {
+	if n < 1000 {
+		return ""
+	}
+	return strconv.FormatInt(n, 10)
+}
+
+// Open reports whether the version starts unfolded on the entry page: the
+// current one does when its files are not behind the large button.
+func (v EntryVersion) Open() bool { return v.Current && len(v.Files) > 1 }
+
+// ButtonNote describes the file under the large download button.
+func (f EntryFile) ButtonNote() string { return f.Name + " · " + FormatBytes(f.Size) }

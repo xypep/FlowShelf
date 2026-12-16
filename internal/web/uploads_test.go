@@ -337,7 +337,7 @@ func TestFilesThroughTheEntryForm(t *testing.T) {
 	id := lastEntryID(t, srv)
 
 	page := c.get(entryURL(id, "")).Body.String()
-	for _, want := range []string{`id="files-h"`, "world.zip", "notes _b_.txt", "9 B", "11 B"} {
+	for _, want := range []string{`id="versions-h"`, "world.zip", "notes _b_.txt", "9 B", "11 B"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("entry page lacks %q", want)
 		}

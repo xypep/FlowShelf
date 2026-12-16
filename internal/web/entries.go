@@ -440,7 +440,90 @@ func entryDetails(e entries.Entry) []templates.EntryDetail {
 	if e.License != "" {
 		details = append(details, templates.EntryDetail{Label: "License", Value: e.License})
 	}
-	return append(details, templates.EntryDetail{Label: "Created", Value: templates.FormatDate(e.CreatedAt)})
+	return details
+}
+
+// entryTags links each tag to what carries it in the entry's category.
+func entryTags(e entries.Entry) []templates.EntryTag {
+	tags := make([]templates.EntryTag, 0, len(e.Tags))
+	for _, name := range e.Tags {
+		query := url.Values{templates.CategoryTagParam: {name}}
+		tags = append(tags, templates.EntryTag{Name: name, URL: e.Category.URL() + "?" + query.Encode()})
+	}
+	return tags
+}
+
+// chosenPicture reads which picture of n the gallery shows large. given
+// is false for the plain address, which shows the first one; a number
+// that names no picture does the same.
+func chosenPicture(r *http.Request, n int) (number int, given bool) {
+	raw := r.URL.Query().Get(templates.EntryPictureParam)
+	if raw == "" {
+		return 1, false
+	}
+	number, err := strconv.Atoi(raw)
+	if err != nil || number < 1 || number > n {
+		return 1, true
+	}
+	return number, true
+}
+
+// entryGallery prepares the pictures and linked videos of an entry, with
+// picture number chosen shown large.
+func (s *Server) entryGallery(e entries.Entry, chosen int) templates.EntryGallery {
+	var gallery templates.EntryGallery
+	for i, image := range e.Images {
+		picture := templates.PictureOf(e.ID, image.ID, int(image.Width), int(image.Height))
+		thumb := templates.GalleryThumb{
+			Number: i + 1, Picture: picture, URL: templates.EntryPictureURL(e.ID, i+1), Current: i+1 == chosen,
+		}
+		if thumb.Current {
+			gallery.Main, gallery.Number = &picture, thumb.Number
+		}
+		gallery.Thumbs = append(gallery.Thumbs, thumb)
+	}
+	for _, id := range e.Videos {
+		video := templates.EntryVideo{URL: youtube.WatchURL(id)}
+		if s.thumbs.Has(id) {
+			video.Thumbnail = thumbnailURL(id)
+		}
+		gallery.Videos = append(gallery.Videos, video)
+	}
+	return gallery
+}
+
+// similarShown is how many entries the list beside the description holds.
+const similarShown = 4
+
+// similarEntries picks what stands beside an entry: the most popular
+// published, public entries of its category. Drafts and entries that are
+// not public stay out even for those who may see them, so the list is the
+// same for everyone.
+func (s *Server) similarEntries(ctx context.Context, who authz.Subject, e entries.Entry) ([]templates.SimilarEntry, error) {
+	// Room for the entry itself and for what is left out.
+	listing, err := s.entries.List(ctx, who, entries.ListOptions{
+		Category: e.Category, Sort: entries.SortPopular, PerPage: 3 * similarShown,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("similar entries: %w", err)
+	}
+	var similar []templates.SimilarEntry
+	for _, item := range listing.Items {
+		if item.ID == e.ID || item.Status != store.EntryPublished || item.Visibility != store.EntryPublic {
+			continue
+		}
+		entry := templates.SimilarEntry{
+			URL: templates.EntryURL(item.ID), Title: item.Title, OwnerName: item.OwnerName, Views: item.Views,
+		}
+		if item.Cover != nil {
+			picture := templates.PictureOf(item.Cover.EntryID, item.Cover.ImageID, item.Cover.Width, item.Cover.Height)
+			entry.Picture = &picture
+		}
+		if similar = append(similar, entry); len(similar) == similarShown {
+			break
+		}
+	}
+	return similar, nil
 }
 
 func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
@@ -448,37 +531,37 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if entry.Visibility != store.EntryPublic || !entry.Published() {
+	who := subject(r)
+	chosen, picked := chosenPicture(r, len(entry.Images))
+	if entry.Visibility != store.EntryPublic || !entry.Published() || picked {
 		// "Only with the link" also means: not through a search engine.
+		// The page with another picture shown large is the same page.
 		noIndex(w)
 	}
+	similar, err := s.similarEntries(r.Context(), who, entry)
+	if err != nil {
+		s.serverError(w, r, "entry page", err)
+		return
+	}
 	view := templates.EntryView{
-		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName, UpdatedAt: entry.UpdatedAt,
+		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName,
+		UpdatedAt: entry.UpdatedAt, CreatedAt: entry.CreatedAt, Views: entry.Views, Downloads: entry.Downloads,
 		Badges:          badgesOf(entry.Visibility, entry.Status),
+		Gallery:         s.entryGallery(entry, chosen),
 		DescriptionHTML: markdown.Render(entry.Description),
 		Details:         entryDetails(entry),
-		Tags:            entry.Tags,
-		CanEdit:         authz.CanOn(subject(r), authz.EditEntry, entry.OwnerID),
+		Tags:            entryTags(entry),
+		Versions:        versionViews(entry),
+		Similar:         similar,
+		CanEdit:         authz.CanOn(who, authz.EditEntry, entry.OwnerID),
 		CanDownload:     entry.CanDownload,
 	}
 	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
 		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
 	}
-	if versions := versionViews(entry); len(versions) > 0 {
-		view.Current, view.Older = &versions[0], versions[1:]
-	}
-	for _, image := range entry.Images {
-		view.Pictures = append(view.Pictures, templates.PictureOf(entry.ID, image.ID, int(image.Width), int(image.Height)))
-	}
-	for _, id := range entry.Videos {
-		video := templates.EntryVideo{URL: youtube.WatchURL(id)}
-		if s.thumbs.Has(id) {
-			video.Thumbnail = thumbnailURL(id)
-		}
-		view.Videos = append(view.Videos, video)
-	}
-	if countsAsView(r, entry) {
-		// A counter that cannot be written must not hide the page.
+	if !picked && countsAsView(r, entry) {
+		// Looking at the next picture is not another visit. A counter
+		// that cannot be written must not hide the page.
 		if err := s.entries.CountView(r.Context(), entry.ID); err != nil {
 			s.log.Error("count view", "error", err)
 		}

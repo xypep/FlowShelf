@@ -1,0 +1,115 @@
+package templates
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestFormatDay(t *testing.T) {
+	now := time.Date(2026, time.December, 16, 12, 0, 0, 0, time.UTC)
+	for unix, want := range map[int64]string{
+		0: "–",
+		time.Date(2026, time.November, 2, 9, 0, 0, 0, time.UTC).Unix():   "Nov 2",
+		time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC).Unix():    "Jan 1",
+		time.Date(2025, time.December, 31, 23, 0, 0, 0, time.UTC).Unix(): "Dec 2025",
+	} {
+		if got := FormatDay(unix, now); got != want {
+			t.Errorf("FormatDay(%d) = %q, want %q", unix, got, want)
+		}
+	}
+}
+
+func TestEntryPictureURL(t *testing.T) {
+	for number, want := range map[int]string{0: "/e/7", 1: "/e/7", 2: "/e/7?picture=2", 12: "/e/7?picture=12"} {
+		if got := EntryPictureURL(7, number); got != want {
+			t.Errorf("EntryPictureURL(7, %d) = %q, want %q", number, got, want)
+		}
+	}
+}
+
+// The large button stands for one file; several files never hide behind it.
+func TestEntryViewDownload(t *testing.T) {
+	one := EntryVersion{Label: "v2", Current: true, Files: []EntryFile{{Name: "a.zip", Size: 2048, URL: "/e/1/files/1/a.zip"}}}
+	two := EntryVersion{Label: "v1", Files: []EntryFile{{Name: "a.zip"}, {Name: "b.zip"}}}
+	empty := EntryVersion{Label: "v0"}
+
+	if got := (EntryView{Versions: []EntryVersion{one, two}}).Download(); got == nil || got.ButtonNote() != "a.zip · 2 KB" {
+		t.Errorf("one file: download = %+v", got)
+	}
+	two.Current = true
+	for name, view := range map[string]EntryView{
+		"several files": {Versions: []EntryVersion{two, one}}, "no files": {Versions: []EntryVersion{empty}}, "no version": {},
+	} {
+		if got := view.Download(); got != nil {
+			t.Errorf("%s: download = %+v, want none", name, got)
+		}
+	}
+	if !two.Open() || one.Open() || (EntryVersion{Files: two.Files}).Open() {
+		t.Error("only a current version with several files starts unfolded")
+	}
+	if (EntryView{Versions: []EntryVersion{empty}}).HasFiles() || !(EntryView{Versions: []EntryVersion{empty, one}}).HasFiles() {
+		t.Error("HasFiles should look at every version")
+	}
+}
+
+func TestEntryViewStats(t *testing.T) {
+	created := time.Now().UTC()
+	stats := EntryView{Views: 3120, Downloads: 86, CreatedAt: created.Unix()}.Stats()
+	if len(stats) != 3 {
+		t.Fatalf("stats = %+v", stats)
+	}
+	if stats[0] != (EntryStat{Label: "Views", Value: "3.1k", Title: "3120"}) || stats[1] != (EntryStat{Label: "Downloads", Value: "86"}) {
+		t.Errorf("views and downloads = %+v, %+v", stats[0], stats[1])
+	}
+	if stats[2].Label != "Created" || stats[2].Value != created.Format("Jan 2") || stats[2].Title != created.Format("Jan 2, 2006") {
+		t.Errorf("created = %+v", stats[2])
+	}
+}
+
+func TestEntryGalleryStrip(t *testing.T) {
+	picture := &Picture{}
+	thumb := GalleryThumb{Number: 1}
+	for name, c := range map[string]struct {
+		gallery    EntryGallery
+		any, strip bool
+	}{
+		"nothing":           {EntryGallery{}, false, false},
+		"one picture":       {EntryGallery{Main: picture, Thumbs: []GalleryThumb{thumb}}, true, false},
+		"two pictures":      {EntryGallery{Main: picture, Thumbs: []GalleryThumb{thumb, thumb}}, true, true},
+		"picture and video": {EntryGallery{Main: picture, Thumbs: []GalleryThumb{thumb}, Videos: []EntryVideo{{}}}, true, true},
+		"videos only":       {EntryGallery{Videos: []EntryVideo{{}, {}}}, true, false},
+	} {
+		if c.gallery.Any() != c.any || c.gallery.Strip() != c.strip {
+			t.Errorf("%s: any %v, strip %v", name, c.gallery.Any(), c.gallery.Strip())
+		}
+	}
+	if (GalleryThumb{Number: 3}).ID() != "gallery-thumb-3" {
+		t.Error("thumbnails need a stable ID")
+	}
+}
+
+// The download box says where a synced entry comes from, and nothing
+// about syncing for an entry that was uploaded by hand.
+func TestDownloadBoxSyncHint(t *testing.T) {
+	render := func(v EntryView) string {
+		t.Helper()
+		var b strings.Builder
+		if err := downloadBox(v).Render(context.Background(), &b); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	checked := time.Now().Add(-2 * time.Hour).Unix()
+	html := render(EntryView{Title: "Bus", OwnerName: "lumen", Sync: &EntrySync{Provider: "GitHub", Repository: "lumen/<b>bus", CheckedAt: checked}})
+	if !strings.Contains(html, `<p class="sync-hint">`) || !strings.Contains(html, "Synced from GitHub · lumen/&lt;b&gt;bus · checked 2 h ago") {
+		t.Errorf("sync hint = %s", html)
+	}
+	if line := (EntrySync{Provider: "Forgejo", Repository: "a/b"}).Line(); line != "Synced from Forgejo · a/b · not checked yet" {
+		t.Errorf("line before the first check = %q", line)
+	}
+	if html := render(EntryView{Title: "Bus", OwnerName: "lumen"}); strings.Contains(html, "sync-hint") || strings.Contains(html, "Synced") {
+		t.Error("an entry without a repository shows a sync hint")
+	}
+}

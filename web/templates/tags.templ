@@ -48,12 +48,12 @@ templ TagOptions(values []string) {
 	}
 }
 
-// TagChips shows the tags of an entry.
-templ TagChips(tags []string) {
+// TagLinks shows the tags of an entry. Each one leads to what carries it.
+templ TagLinks(tags []EntryTag) {
 	if len(tags) > 0 {
-		<ul class="chips" aria-label="Tags">
+		<ul class="tag-links" aria-label="Tags">
 			for _, tag := range tags {
-				<li class="chip">{ tag }</li>
+				<li><a class="tag-link" href={ templ.SafeURL(tag.URL) }>{ "#" + tag.Name }</a></li>
 			}
 		</ul>
 	}

@@ -426,58 +426,6 @@ func (p Pager) URL(page int) templ.SafeURL {
 	return templ.SafeURL(p.BaseURL + sep + "page=" + strconv.Itoa(page))
 }
 
-// EntryDetail is one line of the details list.
-type EntryDetail struct {
-	Label string
-	Value string
-	// URL turns the value into a link that leaves the site.
-	URL string
-}
-
-// EntryVideo is a linked YouTube video.
-type EntryVideo struct {
-	URL string
-	// Thumbnail is the address of the locally stored picture, "" while
-	// there is none.
-	Thumbnail string
-}
-
-// EntryView is the data of an entry page.
-type EntryView struct {
-	ID              int64
-	Title           string
-	Crumbs          []Crumb
-	OwnerName       string
-	UpdatedAt       int64
-	Badges          EntryBadges
-	DescriptionHTML string // sanitised, see package markdown
-	Details         []EntryDetail
-	Tags            []string
-	Videos          []EntryVideo
-	// Current is the version people download, nil when the entry has no
-	// version. Older are the versions before it, newest first.
-	Current  *EntryVersion
-	Older    []EntryVersion
-	Pictures []Picture
-	CanEdit  bool
-	// CanDownload is false for visitors without an account on entries
-	// whose owner did not allow downloads without one.
-	CanDownload bool
-}
-
-// HasFiles reports whether any version of the entry has a file.
-func (v EntryView) HasFiles() bool {
-	if v.Current != nil && len(v.Current.Files) > 0 {
-		return true
-	}
-	for _, version := range v.Older {
-		if len(version.Files) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // LibraryView is the data of the "your entries" page.
 type LibraryView struct {
 	Rows      []EntryRow
@@ -517,6 +465,8 @@ type Picture struct {
 	AVIF, WebP string
 	// Src is the picture for browsers that do not choose themselves.
 	Src string
+	// Thumb is the smallest cut, for thumbnails that are never wide.
+	Thumb string
 	// Full is the large, uncut picture.
 	Full string
 	// Whole pictures (square, portrait) are shown inside the box with
@@ -524,17 +474,13 @@ type Picture struct {
 	Whole bool
 }
 
-// pictureSizes tells browsers how wide a picture is shown in the grid of
-// the entry page: one column on phones, two on tablets, columns of about
-// 250px beside the details on wide screens.
-const pictureSizes = "(min-width: 1040px) 260px, (min-width: 640px) 45vw, 92vw"
-
 // PictureOf describes the picture imageID of an entry; width and height are
 // the measurements of the original.
 func PictureOf(entryID, imageID int64, width, height int) Picture {
 	info := images.Info{Width: width, Height: height}
 	p := Picture{
 		Src:   EntryImageURL(entryID, imageID, images.Card640, images.WebP),
+		Thumb: EntryImageURL(entryID, imageID, images.Card320, images.WebP),
 		Full:  EntryImageURL(entryID, imageID, images.Full1920, images.WebP),
 		Whole: images.Whole(width, height),
 	}

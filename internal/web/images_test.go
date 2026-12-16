@@ -193,7 +193,19 @@ func TestEntryFormOffersPictures(t *testing.T) {
 var (
 	sourceTag = regexp.MustCompile(`<source [^>]*>`)
 	imgTag    = regexp.MustCompile(`<img [^>]*>`)
+	thumbTag  = regexp.MustCompile(`<a class="gallery-thumb[^>]*>`)
 )
+
+// gallerySection cuts the gallery out of an entry page.
+func gallerySection(t *testing.T, page string) string {
+	t.Helper()
+	start := strings.Index(page, `id="gallery"`)
+	if start < 0 {
+		t.Fatal("the page has no gallery")
+	}
+	section := page[start:]
+	return section[:strings.Index(section, "</section>")]
+}
 
 func TestPicturesThroughTheEntryForm(t *testing.T) {
 	srv := newTestServer(t)
@@ -210,15 +222,12 @@ func TestPicturesThroughTheEntryForm(t *testing.T) {
 		t.Fatalf("pictures = %v", pictures)
 	}
 
+	// The gallery: the first picture large, both as thumbnails to pick from.
 	page := c.get(entryURL(id, "")).Body.String()
-	section := page[strings.Index(page, `id="pictures-h"`):]
-	section = section[:strings.Index(section, "</section>")]
-	if !strings.Contains(section, `<span class="count">2</span>`) {
-		t.Error("the pictures are not counted")
-	}
+	section := gallerySection(t, page)
 	sources := sourceTag.FindAllString(section, -1)
-	if len(sources) != 4 {
-		t.Fatalf("sources = %d, want AVIF and WebP for each picture", len(sources))
+	if len(sources) != 2 {
+		t.Fatalf("sources = %d, want AVIF and WebP for the large picture", len(sources))
 	}
 	base := imageURL(id, pictures[0], "")
 	wantAVIF := base + "card-320.avif 320w, " + base + "card-640.avif 640w, " + base + "card-960.avif 960w, " + base + "card-1280.avif 1280w"
@@ -228,38 +237,77 @@ func TestPicturesThroughTheEntryForm(t *testing.T) {
 	if got := attrs(sources[1]); got["type"] != "image/webp" || got["srcset"] != strings.ReplaceAll(wantAVIF, ".avif", ".webp") {
 		t.Errorf("second source = %v", got)
 	}
-	// The square picture is smaller than the larger boxes and is not cut:
-	// only the sizes that differ are offered.
-	base = imageURL(id, pictures[1], "")
-	// They are described by the width of the box they fill, not their own.
-	if got := attrs(sources[2])["srcset"]; got != base+"card-320.avif 320w, "+base+"card-640.avif 640w, "+base+"card-960.avif 800w" {
-		t.Errorf("srcset of the square picture = %q", got)
-	}
 	imgs := imgTag.FindAllString(section, -1)
-	if len(imgs) != 2 {
-		t.Fatalf("pictures on the page = %d", len(imgs))
+	if len(imgs) != 3 {
+		t.Fatalf("pictures in the gallery = %d, want the large one and two thumbnails", len(imgs))
 	}
-	first, second := attrs(imgs[0]), attrs(imgs[1])
-	if first["src"] != imageURL(id, pictures[0], "card-640.webp") || first["width"] != "640" || first["height"] != "400" {
-		t.Errorf("first picture = %v", first)
+	large, first, second := attrs(imgs[0]), attrs(imgs[1]), attrs(imgs[2])
+	if large["src"] != imageURL(id, pictures[0], "card-640.webp") || large["width"] != "640" || large["height"] != "400" {
+		t.Errorf("large picture = %v", large)
 	}
 	// The title is text in the description of the picture, never markup.
-	if first["alt"] != "Picture 1 of Castle &lt;b&gt;build&lt;/b&gt;" || second["alt"] != "Picture 2 of Castle &lt;b&gt;build&lt;/b&gt;" {
-		t.Errorf("descriptions = %q, %q", first["alt"], second["alt"])
+	if large["alt"] != "Picture 1 of Castle &lt;b&gt;build&lt;/b&gt;" {
+		t.Errorf("description = %q", large["alt"])
 	}
-	if _, lazy := first["loading"]; lazy || second["loading"] != "lazy" {
-		t.Error("the first picture should load at once, the others when they come into view")
+	if _, lazy := large["loading"]; lazy || first["loading"] != "lazy" || second["loading"] != "lazy" {
+		t.Error("the large picture should load at once, the thumbnails when they come into view")
 	}
-	if !strings.Contains(section, `class="picture picture-whole"`) || strings.Count(section, "picture-whole") != 1 {
+	if first["src"] != imageURL(id, pictures[0], "card-320.webp") || second["src"] != imageURL(id, pictures[1], "card-320.webp") {
+		t.Errorf("thumbnails = %q, %q", first["src"], second["src"])
+	}
+	thumbs := thumbTag.FindAllString(section, -1)
+	if len(thumbs) != 2 {
+		t.Fatalf("thumbnail links = %d, want one for each picture", len(thumbs))
+	}
+	one, two := attrs(thumbs[0]), attrs(thumbs[1])
+	if one["href"] != entryURL(id, "")+"#gallery" || two["href"] != entryURL(id, "")+"?picture=2#gallery" || two["hx-get"] != entryURL(id, "")+"?picture=2" {
+		t.Errorf("thumbnails lead to %q and %q (%q)", one["href"], two["href"], two["hx-get"])
+	}
+	if !strings.Contains(thumbs[0], `aria-current="true"`) || strings.Contains(thumbs[1], "aria-current") {
+		t.Error("the first thumbnail is not the marked one")
+	}
+	if two["class"] != "gallery-thumb picture-whole" || strings.Count(section, "picture-whole") != 1 {
 		t.Error("only the square picture is shown whole")
 	}
 	if !strings.Contains(section, `href="`+imageURL(id, pictures[0], "full-1920.webp")+`"`) {
 		t.Error("the picture does not link to its full size")
 	}
+
+	// Picking the second one shows it large, on the same page.
+	second2 := c.get(entryURL(id, "") + "?picture=2")
+	if second2.Code != http.StatusOK || !strings.Contains(second2.Header().Get("X-Robots-Tag"), "noindex") {
+		t.Fatalf("second picture = %d, robots %q", second2.Code, second2.Header().Get("X-Robots-Tag"))
+	}
+	section = gallerySection(t, second2.Body.String())
+	sources = sourceTag.FindAllString(section, -1)
+	// The square picture is smaller than the larger boxes and is not cut:
+	// only the sizes that differ are offered.
+	base = imageURL(id, pictures[1], "")
+	// They are described by the width of the box they fill, not their own.
+	if got := attrs(sources[0])["srcset"]; got != base+"card-320.avif 320w, "+base+"card-640.avif 640w, "+base+"card-960.avif 800w" {
+		t.Errorf("srcset of the square picture = %q", got)
+	}
+	if large := attrs(imgTag.FindString(section)); large["alt"] != "Picture 2 of Castle &lt;b&gt;build&lt;/b&gt;" {
+		t.Errorf("description of the second picture = %q", large["alt"])
+	}
+	if !strings.Contains(section, `class="picture gallery-main picture-whole"`) || !strings.Contains(section, `href="`+imageURL(id, pictures[1], "full-1920.webp")+`"`) {
+		t.Error("the square picture is not shown whole or does not link to its full size")
+	}
+	thumbs = thumbTag.FindAllString(section, -1)
+	if strings.Contains(thumbs[0], "aria-current") || !strings.Contains(thumbs[1], `aria-current="true"`) {
+		t.Error("the second thumbnail is not the marked one")
+	}
+	// A number that names no picture shows the first one.
+	for _, wrong := range []string{"0", "3", "-1", "x", "2x"} {
+		rec := c.get(entryURL(id, "") + "?picture=" + wrong)
+		if rec.Code != http.StatusOK || !strings.Contains(gallerySection(t, rec.Body.String()), `alt="Picture 1 of `) {
+			t.Errorf("picture=%s: %d, not the first picture", wrong, rec.Code)
+		}
+	}
 	if strings.Contains(page, "wide.jpg") || strings.Contains(page, "square.jpg") {
 		t.Error("file names of pictures are shown")
 	}
-	if strings.Contains(page, `id="files-h"`) {
+	if strings.Contains(page, `id="versions-h"`) {
 		t.Error("pictures are listed as files")
 	}
 

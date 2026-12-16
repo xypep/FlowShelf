@@ -16,6 +16,19 @@ func FormatDate(unix int64) string {
 	return time.Unix(unix, 0).UTC().Format("Jan 2, 2006")
 }
 
+// FormatDay renders a date as short as it stays clear: "Nov 2" within the
+// year of now, "Nov 2024" before it.
+func FormatDay(unix int64, now time.Time) string {
+	if unix == 0 {
+		return "–"
+	}
+	day := time.Unix(unix, 0).UTC()
+	if day.Year() == now.UTC().Year() {
+		return day.Format("Jan 2")
+	}
+	return day.Format("Jan 2006")
+}
+
 // FormatDateTime renders a Unix timestamp with time of day (UTC).
 func FormatDateTime(unix int64) string {
 	if unix == 0 {
