@@ -4,8 +4,28 @@
 
 package store
 
+type Role struct {
+	Key      string
+	Name     string
+	Level    RoleLevel
+	IsCustom bool
+	Sort     int64
+}
+
 type Setting struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type User struct {
+	ID           int64
+	Username     string
+	Email        *string
+	PasswordHash string
+	Status       UserStatus
+	Role         string
+	CreatedAt    int64
+	UpdatedAt    int64
+	LastLoginAt  *int64
 }

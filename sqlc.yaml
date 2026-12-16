@@ -9,3 +9,10 @@ sql:
         out: internal/store
         emit_empty_slices: true
         emit_pointers_for_null_types: true
+        overrides:
+          - column: users.status
+            go_type:
+              type: UserStatus
+          - column: roles.level
+            go_type:
+              type: RoleLevel
