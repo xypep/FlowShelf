@@ -18,16 +18,22 @@ type FeaturedOrder string
 const (
 	// Popular ranks by everything an entry has collected so far.
 	Popular FeaturedOrder = "popular"
-	// Trending ranks by the last TrendingDays days.
+	// Trending ranks by what an entry collected lately: the older a day,
+	// the less it counts.
 	Trending FeaturedOrder = "trending"
 )
 
 // How the ranking weighs things. A download says more than a look at the
 // page, and an entry a moderator has confirmed gets a head start.
+//
+// For Trending a day counts half as much every TrendingHalfLife days:
+// today in full, three days ago half, six days ago a quarter. Days older
+// than TrendingDays are left out; they would add less than a twentieth.
 const (
-	TrendingDays   = 7
-	downloadWeight = "3"
-	verifiedBonus  = "1.5"
+	TrendingHalfLife = 3
+	TrendingDays     = 14
+	downloadWeight   = "3"
+	verifiedBonus    = "1.5"
 )
 
 // Cover is the first picture of an entry.
@@ -94,21 +100,24 @@ func idsWithin(tree *categories.Tree, subject authz.Subject, root *categories.No
 // published public entries in categories the subject may see take part,
 // so own drafts never show up here.
 //
-// The score is views plus weighted downloads – of all time for Popular, of
-// the last TrendingDays days for Trending – times a bonus for verified
-// entries. Entries nobody has looked at yet follow, newest first, so a
-// young archive shows what it has.
+// The score is views plus weighted downloads – of all time for Popular,
+// of the last days with a decay over time for Trending – times a bonus
+// for verified entries. Entries nobody has looked at yet follow, newest
+// first, so a young archive shows what it has.
 func (s *Service) Featured(ctx context.Context, tree *categories.Tree, subject authz.Subject, order FeaturedOrder, limit int) ([]Card, error) {
 	condition, args := authz.PublicScope().ListedSQL("e", idsWithin(tree, subject, nil))
 	join, score := "", popularScore
 	if order == Trending {
-		// Days are written as text (UTC), so they compare like dates.
-		since := s.now().UTC().AddDate(0, 0, -(TrendingDays - 1)).Format(dayLayout)
+		// Days are written as text (UTC), so they compare like dates. A
+		// day in the future (a clock that was set back) counts like today.
+		today := s.now().UTC()
+		since := today.AddDate(0, 0, -(TrendingDays - 1)).Format(dayLayout)
 		join = `LEFT JOIN (
-			SELECT entry_id, SUM(views) AS views, SUM(downloads) AS downloads
+			SELECT entry_id, SUM((views + ` + downloadWeight + ` * downloads)
+			       * pow(0.5, MAX(julianday(?) - julianday(day), 0) / ?)) AS heat
 			FROM entry_daily_stats WHERE day >= ? GROUP BY entry_id) t ON t.entry_id = e.id`
-		args = append([]any{since}, args...)
-		score = "(COALESCE(t.views, 0) + " + downloadWeight + " * COALESCE(t.downloads, 0)) * " + verifiedFactor + " DESC, " + popularScore
+		args = append([]any{today.Format(dayLayout), float64(TrendingHalfLife), since}, args...)
+		score = "COALESCE(t.heat, 0) * " + verifiedFactor + " DESC, " + popularScore
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT e.id, e.title, e.category_id, u.username, e.views, e.downloads,

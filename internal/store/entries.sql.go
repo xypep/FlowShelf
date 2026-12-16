@@ -225,6 +225,21 @@ func (q *Queries) ListVideoIDs(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const setEntryPinned = `-- name: SetEntryPinned :exec
+UPDATE entries SET pinned_at = ?1 WHERE id = ?2
+`
+
+type SetEntryPinnedParams struct {
+	PinnedAt *int64
+	ID       int64
+}
+
+// Pins the entry on the home page, or takes the pin away (NULL).
+func (q *Queries) SetEntryPinned(ctx context.Context, arg SetEntryPinnedParams) error {
+	_, err := q.db.ExecContext(ctx, setEntryPinned, arg.PinnedAt, arg.ID)
+	return err
+}
+
 const setEntryVerified = `-- name: SetEntryVerified :exec
 UPDATE entries
 SET verified_at = ?1,

@@ -3,6 +3,8 @@ package templates
 import (
 	"strconv"
 	"time"
+
+	"github.com/a-h/templ"
 )
 
 // EntryPictureParam names the picture the gallery of an entry page shows
@@ -152,30 +154,59 @@ type EntryView struct {
 	Comments CommentsView
 	// Keep is nil for someone who cannot keep entries (no account).
 	Keep *EntryKeep
-	// Verify is nil for someone who may not verify this entry.
-	Verify  *EntryVerify
+	// Verify is nil for someone who may not verify this entry, Pin for
+	// someone who may not pin it.
+	Verify  *EntrySwitch
+	Pin     *EntrySwitch
 	CanEdit bool
 	// CanDownload is false for visitors without an account on entries
 	// whose owner did not allow downloads without one.
 	CanDownload bool
 }
 
-// EntryVerify is the control a moderator sets the verified mark with.
-type EntryVerify struct {
+// EntrySwitch is a mark of an entry that staff sets and removes with
+// one button: verified (moderators) and pinned (admins).
+type EntrySwitch struct {
+	// ID names the button, so the focus finds it again after the page
+	// was swapped.
+	ID  string
+	URL string
 	// On says whether the entry carries the mark now.
 	On bool
+	// Set and Remove name what the button does in either state.
+	Set, Remove string
+	Icon        templ.Component
 }
 
 // Label names what the button does.
-func (v EntryVerify) Label() string {
-	if v.On {
-		return "Remove verified mark"
+func (s EntrySwitch) Label() string {
+	if s.On {
+		return s.Remove
 	}
-	return "Mark as verified"
+	return s.Set
 }
 
 // VerifyURL is where the verified mark of an entry is set and removed.
 func VerifyURL(entryID int64) string { return EntryURL(entryID) + "/verify" }
+
+// PinURL is where an entry is pinned to the home page and taken down.
+func PinURL(entryID int64) string { return EntryURL(entryID) + "/pin" }
+
+// VerifySwitch is the moderator's switch for the verified mark.
+func VerifySwitch(entryID int64, on bool) *EntrySwitch {
+	return &EntrySwitch{
+		ID: "verify-button", URL: VerifyURL(entryID), On: on,
+		Set: "Mark as verified", Remove: "Remove verified mark", Icon: IconVerified(),
+	}
+}
+
+// PinSwitch is the admin's switch for the pin on the home page.
+func PinSwitch(entryID int64, on bool) *EntrySwitch {
+	return &EntrySwitch{
+		ID: "pin-button", URL: PinURL(entryID), On: on,
+		Set: "Pin to home page", Remove: "Unpin from home page", Icon: IconPin(),
+	}
+}
 
 // Current is the version people download, nil when the entry has none.
 func (v EntryView) Current() *EntryVersion {

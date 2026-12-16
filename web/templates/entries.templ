@@ -520,6 +520,9 @@ templ entryDelete(p Page, f EntryForm) {
 
 // EntryBadgeList shows the state of an entry. Status is never colour alone.
 templ EntryBadgeList(b EntryBadges) {
+	if b.Pinned {
+		@badgePinned()
+	}
 	if b.Verified {
 		@badgeVerified()
 	}

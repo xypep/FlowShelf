@@ -68,14 +68,14 @@ func TestOnlyModeratorsVerify(t *testing.T) {
 	}
 
 	for _, name := range []string{"mona", adminName} {
-		form := tagWith(s.page(name, entryURL(s.open, "")), `class="verify-form"`)
+		form := tagWith(s.page(name, entryURL(s.open, "")), `class="switch-form"`)
 		if form["method"] != "post" || form["action"] != target || form["hx-sync"] != "this:drop" {
 			t.Errorf("%q: verify form = %v", name, form)
 		}
 	}
 
 	// A draft has no switch, and the address refuses it with a reason.
-	if page := s.page("mona", entryURL(s.sketch, "")); strings.Contains(page, "verify-form") {
+	if page := s.page("mona", entryURL(s.sketch, "")); strings.Contains(page, "switch-form") {
 		t.Error("a draft offers to be verified")
 	}
 	rec := s.as("mona").post(entryURL(s.sketch, "verify"), url.Values{"on": {"1"}})

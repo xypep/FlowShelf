@@ -231,6 +231,7 @@ func (s *Server) Handler() http.Handler {
 		})
 
 		r.With(s.requirePermission(authz.VerifyEntry)).Post("/e/{id}/verify", s.handleEntryVerify)
+		r.With(s.requirePermission(authz.PinEntry)).Post("/e/{id}/pin", s.handleEntryPin)
 		r.With(s.requirePermission(authz.ViewInstanceStat)).Get(templates.StatsPath, s.handleStats)
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageUsers))

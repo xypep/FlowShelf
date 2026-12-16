@@ -39,6 +39,10 @@ INSERT INTO entry_videos (entry_id, position, video_id) VALUES (?, ?, ?);
 -- name: ListVideoIDs :many
 SELECT DISTINCT video_id FROM entry_videos ORDER BY video_id;
 
+-- name: SetEntryPinned :exec
+-- Pins the entry on the home page, or takes the pin away (NULL).
+UPDATE entries SET pinned_at = sqlc.narg(pinned_at) WHERE id = sqlc.arg(id);
+
 -- name: SetEntryVerified :exec
 -- Sets the verified mark, or removes it (both arguments NULL).
 UPDATE entries

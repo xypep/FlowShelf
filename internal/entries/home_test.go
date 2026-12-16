@@ -100,17 +100,34 @@ func TestFeaturedRanking(t *testing.T) {
 	}
 	f.exec("UPDATE entries SET pinned_at = NULL")
 
-	// Trending looks at the last seven days only.
+	// Trending counts what happened lately, and a day half as much every
+	// three days. Plain sums would rank Fresh (40) before Old (9) and
+	// Loaded (8).
 	day := func(ago int) string { return f.clock.UTC().AddDate(0, 0, -ago).Format(dayLayout) }
-	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 50, 0)", ids["Seen"], day(7))  // too old
-	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 3, 0)", ids["Fresh"], day(6))  // 3
+	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 50, 0)", ids["Seen"], day(14)) // too old
+	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 40, 0)", ids["Fresh"], day(9)) // 40 / 8 = 5
 	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 0, 2)", ids["Loaded"], day(0)) // 6
-	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 2, 0)", ids["Loaded"], day(3)) // +2
-	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 6, 0)", ids["Old"], day(1))    // 6 × 1.5 = 9
-	// Checked and Seen had no visits this week: they follow by their all-time score.
-	if got := f.featured(f.viewer, Trending, 10); got != "Old,Loaded,Fresh,Checked,Seen" {
+	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 2, 0)", ids["Loaded"], day(3)) // + 2 / 2 = 7
+	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 6, 0)", ids["Old"], day(3))    // 6 / 2 × 1.5 = 4.5
+	// Checked and Seen had no visits lately: they follow by their all-time score.
+	if got := f.featured(f.viewer, Trending, 10); got != "Loaded,Fresh,Old,Checked,Seen" {
 		t.Errorf("trending: %q", got)
 	}
+	// Six days on everything counts a quarter, and Fresh's day is out of
+	// reach: it falls behind what was looked at at all.
+	now := f.clock
+	f.clock = f.clock.AddDate(0, 0, 6)
+	if got := f.featured(f.viewer, Trending, 10); got != "Loaded,Old,Checked,Seen,Fresh" {
+		t.Errorf("trending six days later: %q", got)
+	}
+	// A day ahead of the clock (it was set back) counts like today, not more.
+	f.clock = now.AddDate(0, 0, -1)
+	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 7, 0)", ids["Checked"], day(-3)) // 7 × 1.5 = 10.5
+	f.exec("INSERT INTO entry_daily_stats (entry_id, day, views, downloads) VALUES (?, ?, 11, 0)", ids["Seen"], day(0))    // 11
+	if got := f.featured(f.viewer, Trending, 2); got != "Seen,Checked" {
+		t.Errorf("trending with a day ahead of the clock: %q", got)
+	}
+	f.clock = now
 	cards, err := f.svc.Featured(ctx, f.tree(), f.viewer, Popular, 10)
 	if err != nil {
 		t.Fatal(err)

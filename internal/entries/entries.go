@@ -75,6 +75,9 @@ type Entry struct {
 	Verifier *Verifier
 }
 
+// Pinned reports whether an admin put the entry on top of the home page.
+func (e Entry) Pinned() bool { return e.PinnedAt != nil }
+
 // Verified reports whether a moderator has confirmed the entry.
 func (e Entry) Verified() bool { return e.VerifiedAt != nil }
 
@@ -253,6 +256,9 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 			return err
 		}
 		if err := dropStaleMark(ctx, q, subject, current, before, !in.Publish); err != nil {
+			return err
+		}
+		if err := dropLostPin(ctx, q, current, featurable(status(in.Publish), checked.visibility)); err != nil {
 			return err
 		}
 		return indexEntry(ctx, tx, q, id)

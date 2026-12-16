@@ -1423,9 +1423,9 @@ mark {
 .download-manage .btn { flex: 1 1 140px; }
 /* Marks and states of the entry, above its title on every width. */
 .download-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-/* The moderator's switch for the verified mark: a line of its own, so it
-   is not pressed in passing for "Edit entry". */
-.verify-form { flex: 1 1 100%; margin: 0; }
+/* The switches of staff (verified, pinned): each a line of its own, so
+   none is pressed in passing for "Edit entry". */
+.switch-form { flex: 1 1 100%; margin: 0; }
 
 /* Details: the fields of the category as a calm grid, tags below. */
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); margin-bottom: 0; }

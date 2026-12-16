@@ -346,13 +346,16 @@ var visibilityChoices = []struct{ Value, Label, Hint string }{
 type EntryBadges struct {
 	Draft      bool
 	Visibility string // public, unlisted or private
-	// Verified is set where the list of badges shows the mark itself.
-	// Cards show it from their own field, beside the pin.
+	// Verified and Pinned are set where the list of badges shows the
+	// marks itself. Cards show them from their own fields.
 	Verified bool
+	Pinned   bool
 }
 
 // Any reports whether there is anything to show.
-func (b EntryBadges) Any() bool { return b.Verified || b.Draft || b.Visibility != "public" }
+func (b EntryBadges) Any() bool {
+	return b.Pinned || b.Verified || b.Draft || b.Visibility != "public"
+}
 
 // Marked reports whether a card has a state to show. Unlike Any, the zero
 // value counts as nothing: cards of public listings do not set badges.

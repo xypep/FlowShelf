@@ -441,6 +441,21 @@ func markedBadges(visibility store.EntryVisibility, status store.EntryStatus, ve
 	return badges
 }
 
+// entrySwitches are the marks the reader may set on an entry. A switch
+// is only offered where pressing it works: a draft is not verified, and
+// only what the home page shows is pinned. A mark that is there can
+// always be taken away.
+func entrySwitches(who authz.Subject, entry entries.Entry) (verify, pin *templates.EntrySwitch) {
+	if authz.Can(who, authz.VerifyEntry) && (entry.Published() || entry.Verified()) {
+		verify = templates.VerifySwitch(entry.ID, entry.Verified())
+	}
+	shown := entry.Published() && entry.Visibility == store.EntryPublic
+	if authz.Can(who, authz.PinEntry) && (shown || entry.Pinned()) {
+		pin = templates.PinSwitch(entry.ID, entry.Pinned())
+	}
+	return verify, pin
+}
+
 // sourceLabel shortens a web address to its host for display.
 func sourceLabel(link string) string {
 	if u, err := url.Parse(link); err == nil && u.Host != "" {
@@ -621,9 +636,8 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		CanEdit:         authz.CanOn(who, authz.EditEntry, entry.OwnerID),
 		CanDownload:     entry.CanDownload,
 	}
-	if authz.Can(who, authz.VerifyEntry) && entry.Published() {
-		view.Verify = &templates.EntryVerify{On: entry.Verified()}
-	}
+	view.Badges.Pinned = entry.Pinned()
+	view.Verify, view.Pin = entrySwitches(who, entry)
 	view.Crumbs = entryCrumbs(entry)
 	if status == http.StatusOK && !samePage && countsAsView(r, entry) {
 		// Looking at the next picture is not another visit. A counter

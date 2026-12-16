@@ -167,24 +167,25 @@ templ videoLink(video EntryVideo, number int) {
 
 // downloadBox is the panel beside the gallery: what the entry is called,
 // who uploaded it, its figures, the download and its versions.
-// verifyForm is the moderator's switch for the verified mark. One press
-// sends one request: further ones are dropped while it is on its way. The
-// button is not disabled for that, it would lose the keyboard focus; its
-// id lets HTMX put the focus back after the page is swapped.
-templ verifyForm(p Page, entryID int64, v EntryVerify) {
+// switchForm is a button of staff that sets or removes a mark of the
+// entry. One press sends one request: further ones are dropped while it
+// is on its way. The button is not disabled for that, it would lose the
+// keyboard focus; its id lets HTMX put the focus back after the page is
+// swapped.
+templ switchForm(p Page, s EntrySwitch) {
 	<form
-		class="verify-form"
+		class="switch-form"
 		method="post"
-		action={ templ.SafeURL(VerifyURL(entryID)) }
+		action={ templ.SafeURL(s.URL) }
 		hx-boost="true"
 		hx-push-url="false"
 		hx-sync="this:drop"
 	>
 		@CSRFField(p)
-		<input type="hidden" name="on" value={ onValue(!v.On) }/>
-		<button class="btn btn-secondary btn-block" id="verify-button" type="submit">
-			@IconVerified()
-			{ v.Label() }
+		<input type="hidden" name="on" value={ onValue(!s.On) }/>
+		<button class="btn btn-secondary btn-block" id={ s.ID } type="submit">
+			@s.Icon
+			{ s.Label() }
 		</button>
 	</form>
 }
@@ -292,14 +293,17 @@ templ downloadBox(p Page, v EntryView) {
 				<span>{ v.Sync.Line() }</span>
 			</p>
 		}
-		if v.CanEdit || v.Verify != nil {
+		if v.CanEdit || v.Verify != nil || v.Pin != nil {
 			<div class="download-manage">
 				if v.CanEdit {
 					<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
 					<a class="btn btn-secondary" href={ templ.SafeURL(NewVersionURL(v.ID)) }>Add version</a>
 				}
 				if v.Verify != nil {
-					@verifyForm(p, v.ID, *v.Verify)
+					@switchForm(p, *v.Verify)
+				}
+				if v.Pin != nil {
+					@switchForm(p, *v.Pin)
 				}
 			</div>
 		}
