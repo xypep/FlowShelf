@@ -187,16 +187,6 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
 .stack-sm > * + * { margin-top: var(--space-3); }
 .stack-lg > * + * { margin-top: var(--space-10); }
 
-/* Two-column pages: sidebar wraps under the main column on small screens */
-.split {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-6);
-}
-.split-side { flex: 1 1 230px; min-width: 0; }
-.split-main { flex: 999 1 540px; min-width: 0; }
-
 .grid-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
