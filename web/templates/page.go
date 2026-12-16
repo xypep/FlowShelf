@@ -8,6 +8,13 @@ import (
 	"strings"
 )
 
+// Addresses the navbar links to.
+const (
+	SettingsPath = "/settings/users"
+	ThemePath    = "/theme"
+	LogoutPath   = "/logout"
+)
+
 // Theme preference values stored in the theme cookie.
 const (
 	ThemeSystem = "system"
@@ -68,6 +75,52 @@ func (p Page) In(section string) Page {
 func (p Page) WithoutSignIn() Page {
 	p.HideSignIn = true
 	return p
+}
+
+// NavItem is one link of the navbar.
+type NavItem struct {
+	Href    string
+	Label   string
+	Current bool
+}
+
+// NavItems lists the navbar links the viewer may follow. A page only joins
+// the list once it exists; visitors without an account get the wordmark.
+func (p Page) NavItems() []NavItem {
+	if p.User == nil {
+		return nil
+	}
+	items := []NavItem{{Href: "/", Label: "Home", Current: p.Section == "home"}}
+	if p.User.CanCreateEntry {
+		items = append(items, NavItem{Href: LibraryPath, Label: "Library", Current: p.Section == "library"})
+	}
+	if p.User.CanManageUsers {
+		items = append(items, NavItem{Href: SettingsPath, Label: "Settings", Current: p.Section == "settings"})
+	}
+	return items
+}
+
+// FoldsNav reports whether the navbar links move into a menu on narrow
+// screens. A single link stays where it is: the wordmark leads home anyway.
+func (p Page) FoldsNav() bool {
+	return len(p.NavItems()) > 1
+}
+
+// ThemeChoice is one segment of the theme switch.
+type ThemeChoice struct {
+	Value   string
+	Label   string
+	Current bool
+}
+
+// ThemeChoices lists the three theme settings, the stored one marked.
+func (p Page) ThemeChoices() []ThemeChoice {
+	pref := p.ThemePref()
+	return []ThemeChoice{
+		{Value: ThemeSystem, Label: "System", Current: pref == ThemeSystem},
+		{Value: ThemeLight, Label: "Light", Current: pref == ThemeLight},
+		{Value: ThemeDark, Label: "Dark", Current: pref == ThemeDark},
+	}
 }
 
 // Flash is a one-time message shown at the top of the next page.

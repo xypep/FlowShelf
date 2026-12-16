@@ -215,6 +215,7 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
 /* ---------- Navbar (pill, in the content flow, not sticky) ---------- */
 
 .navbar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -251,8 +252,14 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .nav-item[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: var(--fw-semibold); }
-.nav-user { padding: 0 var(--space-2); color: var(--text-muted); font-size: 14px; }
-/* Icon-only navbar link (search): a full-size round tap target */
+/* Search, upload and account sit at the right end */
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+/* Icon-only navbar control (search, menu): a full-size round tap target */
 .nav-icon {
   display: inline-flex;
   align-items: center;
@@ -265,12 +272,136 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .nav-icon[aria-current] { background: var(--accent); color: var(--on-accent); }
-/* The one pill-shaped button: the navbar's "New entry" */
+/* The one pill-shaped button: the navbar's "Upload" */
 .btn.nav-new { border-radius: var(--radius-pill); }
 @media (hover: hover) and (pointer: fine) {
   .nav-item:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
   .nav-item[aria-current]:hover { color: var(--on-accent); }
   .nav-icon:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
+}
+
+/* ---------- Navbar menus: <details>, so they open without a script ---------- */
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-pill);
+  background: var(--thumb);
+  color: var(--text-muted);
+  font-weight: var(--fw-bold);
+  user-select: none;
+}
+.avatar-sm { width: 40px; height: 40px; }
+
+.account { position: relative; }
+.account > summary, .nav-toggle > summary { list-style: none; cursor: pointer; }
+.account > summary::-webkit-details-marker, .nav-toggle > summary::-webkit-details-marker { display: none; }
+.account > summary { transition: box-shadow var(--dur-fast) var(--ease-out); }
+.account[open] > summary { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* While a menu is open its button reaches over the whole page: a click
+   anywhere outside the menu lands on it and closes the menu again. */
+.account[open] > summary::before, .nav-toggle[open] > summary::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  cursor: default;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-3));
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-2);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+}
+/* On dark pages a shadow alone does not lift the menu off a panel of the
+   same colour; a hairline does. */
+:root[data-theme="dark"] .menu { box-shadow: var(--shadow-pop), 0 0 0 1px var(--border-strong); }
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 10px 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.menu-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.menu-name { color: var(--text); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.menu-role { color: var(--text-subtle); font-size: var(--fs-sm); }
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-item);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.menu-item-danger { color: var(--danger); }
+.menu-rule { height: 1px; margin: 6px var(--space-1); border: 0; background: var(--border); }
+.menu-theme { padding: var(--space-2) var(--space-3) var(--space-3); }
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover { background: var(--tonal-soft); }
+}
+
+/* Theme switch: label above, three segments of equal width */
+.theme-switch { display: flex; flex-direction: column; gap: var(--space-2); }
+.theme-switch-label { color: var(--text-subtle); font-size: var(--fs-sm); }
+.theme-switch .segmented { display: flex; flex-wrap: nowrap; }
+.theme-switch .segment { flex: 1 1 0; justify-content: center; padding: 0 var(--space-2); }
+
+/* Menu button of the folded navbar: hidden while the links fit */
+.nav-toggle { display: none; }
+.nav-toggle .icon-close, .nav-toggle[open] .icon-menu { display: none; }
+.nav-toggle[open] .icon-close { display: block; }
+.nav-toggle[open] > summary { background: var(--tonal); color: var(--text); }
+
+/* Below --bp-md the links leave the bar and open as a menu under it. */
+@media (max-width: 899px) {
+  .navbar { padding-left: var(--space-2); }
+  .navbar > .wordmark:first-child { margin-left: var(--space-3); }
+  .nav-toggle { display: block; }
+  .nav-items-fold { display: none; }
+  .nav-toggle[open] ~ .nav-items-fold {
+    position: absolute;
+    top: calc(100% + var(--space-3));
+    left: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    width: 240px;
+    max-width: 100%;
+    padding: var(--space-2);
+    background: var(--surface);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-pop);
+  }
+  :root[data-theme="dark"] .nav-toggle[open] ~ .nav-items-fold { box-shadow: var(--shadow-pop), 0 0 0 1px var(--border-strong); }
+  .nav-items-fold .nav-item { padding: 0 var(--space-3); border-radius: var(--radius-item); color: var(--text); }
+  .nav-items-fold .nav-item[aria-current] { color: var(--on-accent); }
 }
 
 /* ---------- Settings: section list on the left, panels on the right ---------- */
@@ -329,14 +460,11 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
 @media (max-width: 640px) {
   :root { --panel-pad: var(--space-5); }
   .page { padding-left: var(--space-4); padding-right: var(--space-4); }
-  .navbar { border-radius: var(--radius-panel); padding-left: var(--space-4); }
-  /* The wordmark already leads home; the name returns with the account menu. */
-  .wordmark { margin-right: var(--space-1); }
-  .nav-item-home, .nav-user { display: none; }
-  /* "New entry" shrinks to its plus icon; the link keeps its name. */
+  /* The wordmark already leads home. */
+  .wordmark { margin-right: 0; }
+  .nav-items:not(.nav-items-fold) { display: none; }
+  /* "Upload" shrinks to its plus icon; the link keeps its name. */
   .btn.nav-new { width: var(--tap-min); padding: 0; }
-  /* Two tidy rows instead of a random wrap: actions stay on the first. */
-  .nav-items { order: 3; flex-basis: 100%; }
   .nav-new-label {
     position: absolute;
     width: 1px; height: 1px;
@@ -344,6 +472,13 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* The narrowest phones: everything still has to fit on one line. */
+@media (max-width: 359px) {
+  .navbar { gap: var(--space-1); padding: var(--space-2) var(--space-1); }
+  .nav-actions { gap: var(--space-1); }
+  .wordmark { font-size: var(--fs-md); }
 }
 
 /* ---------- Reduced motion ---------- */

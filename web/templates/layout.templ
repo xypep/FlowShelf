@@ -34,62 +34,122 @@ templ Layout(p Page) {
 }
 
 // Navbar is the pill-shaped navigation bar at the top of every page.
+// Below 900px its links fold into a menu; both menus are <details>, so they
+// work without a script.
 templ Navbar(p Page) {
 	<header>
 		<nav class="navbar" aria-label="Main">
+			if p.FoldsNav() {
+				<details class="nav-toggle" name="navbar-menu">
+					<summary class="nav-icon">
+						@IconMenu()
+						@IconClose()
+						<span class="visually-hidden">Menu</span>
+					</summary>
+				</details>
+			}
 			<a class="wordmark" href="/">FlowShelf</a>
-			if p.User != nil {
-				<div class="nav-items">
-					@navItem("/", "Home", p.Section == "home")
-					if p.User.CanCreateEntry {
-						@navItem(LibraryPath, "Library", p.Section == "library")
-					}
-					if p.User.CanManageUsers {
-						@navItem("/settings/users", "Settings", p.Section == "settings")
+			if len(p.NavItems()) > 0 {
+				<div class={ "nav-items", templ.KV("nav-items-fold", p.FoldsNav()) }>
+					for _, item := range p.NavItems() {
+						@navItem(item)
 					}
 				</div>
 			}
-			<span class="grow"></span>
-			if p.CanSearch {
-				<a
-					class="nav-icon"
-					href={ SearchPath }
-					aria-label="Search"
-					title="Search"
-					if p.Section == "search" {
-						aria-current="page"
-					}
-				>
-					@IconSearch()
-				</a>
-			}
-			if p.User != nil {
-				if p.User.CanCreateEntry {
-					<a class="btn btn-primary nav-new" href={ NewEntryPath }>
-						@IconPlus()
-						<span class="nav-new-label">New entry</span>
+			<div class="nav-actions">
+				if p.CanSearch {
+					<a
+						class="nav-icon"
+						href={ SearchPath }
+						aria-label="Search"
+						title="Search"
+						if p.Section == "search" {
+							aria-current="page"
+						}
+					>
+						@IconSearch()
 					</a>
 				}
-				<span class="nav-user">{ p.User.Username }</span>
-				<form method="post" action="/logout">
-					@CSRFField(p)
-					<button class="btn btn-secondary btn-sm" type="submit">Sign out</button>
-				</form>
-			} else if !p.HideSignIn {
-				<a class="btn btn-secondary btn-sm" href="/login">Sign in</a>
-			}
+				if p.User != nil {
+					if p.User.CanCreateEntry {
+						<a class="btn btn-primary nav-new" href={ NewEntryPath }>
+							@IconPlus()
+							<span class="nav-new-label">Upload</span>
+						</a>
+					}
+					@accountMenu(p)
+				} else if !p.HideSignIn {
+					<a class="btn btn-secondary btn-sm" href="/login">Sign in</a>
+				}
+			</div>
 		</nav>
 	</header>
 }
 
 // navItem marks the current section with aria-current="true": the page
 // itself is marked by the more specific navigation further down.
-templ navItem(href string, label string, current bool) {
+templ navItem(item NavItem) {
 	<a
-		class={ "nav-item", templ.KV("nav-item-home", href == "/") }
-		href={ templ.SafeURL(href) }
-		if current {
+		class={ "nav-item", templ.KV("nav-item-home", item.Href == "/") }
+		href={ templ.SafeURL(item.Href) }
+		if item.Current {
 			aria-current="true"
 		}
-	>{ label }</a>
+	>{ item.Label }</a>
+}
+
+// accountMenu is the avatar and the menu it opens: who is signed in, the
+// viewer's own pages, the theme switch and, set apart, signing out.
+templ accountMenu(p Page) {
+	<details class="account" name="navbar-menu">
+		<summary class="avatar" title="Account menu">
+			<span aria-hidden="true">{ p.User.Initial() }</span>
+			<span class="visually-hidden">Account menu</span>
+		</summary>
+		<div class="menu">
+			<div class="menu-head">
+				<span class="avatar avatar-sm" aria-hidden="true">{ p.User.Initial() }</span>
+				<span class="menu-who">
+					<span class="menu-name">{ p.User.Username }</span>
+					<span class="menu-role">{ p.User.RoleName }</span>
+				</span>
+			</div>
+			if p.User.CanCreateEntry {
+				<a class="menu-item" href={ LibraryPath }>My uploads</a>
+			}
+			if p.User.CanManageUsers {
+				<a class="menu-item" href={ SettingsPath }>Settings</a>
+			}
+			@themeSwitch(p, "menu-theme")
+			<hr class="menu-rule"/>
+			<form method="post" action={ LogoutPath }>
+				@CSRFField(p)
+				<button class="menu-item menu-item-danger" type="submit">Sign out</button>
+			</form>
+		</div>
+	</details>
+}
+
+// themeSwitch is the segmented control System / Light / Dark. Each segment
+// is a submit button, so choosing one needs no script.
+templ themeSwitch(p Page, class string) {
+	<form class={ "theme-switch", class } method="post" action={ ThemePath }>
+		@CSRFField(p)
+		<span class="theme-switch-label" id={ class + "-label" }>Theme</span>
+		<div class="segmented" role="group" aria-labelledby={ class + "-label" }>
+			for _, choice := range p.ThemeChoices() {
+				<button
+					class="segment"
+					type="submit"
+					name="theme"
+					value={ choice.Value }
+					if choice.Current {
+						aria-pressed="true"
+					} else {
+						aria-pressed="false"
+					}
+				>{ choice.Label }</button>
+			}
+		</div>
+	</form>
 }

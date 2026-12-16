@@ -94,7 +94,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 
 Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, barrierearm (Labels, Fokus, 44px-Klickflächen, Kontrast), HTMX statt SPA, JS nur wo der Guide es erlaubt.
 
-- [ ] **4.1 Navbar + Account-Menü** (inkl. Theme-Umschalter, Overflow-Menü auf schmalen Screens, Such-Icon).
+- [x] **4.1 Navbar + Account-Menü** (inkl. Theme-Umschalter, Overflow-Menü auf schmalen Screens, Such-Icon).
 - [ ] **4.2 Home:** Kategorie-Viewer, Featured (Popular/Trending, verifizierte bevorzugt, angepinnte als Hero), „Roll the dice“, „Load more“.
 - [ ] **4.3 Kategorie-Ansicht:** Breadcrumb, Unterkategorie-Chips, Filter (Felder, Tags, Verified), Sortierung, Raster, Seitenwechsel – Filter per HTMX mit URL-Zustand.
 - [ ] **4.4 Detailseite:** Galerie, Download-Box, Versionen, Sync-Status-Platzhalter, Beschreibung, Felder, Tags, Kommentare-Platzhalter, ähnliche Einträge.

@@ -236,6 +236,10 @@
   text-decoration: none;
   cursor: pointer;
 }
+/* A segment that is a button of its own reaches over the track's padding,
+   so it is a full-size tap target. */
+button.segment { position: relative; font-family: inherit; }
+button.segment::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)) 0; }
 .segment[aria-current="true"], .segment[aria-current="page"], .segment[aria-checked="true"], .segment[aria-pressed="true"] {
   background: var(--surface);
   color: var(--text);
