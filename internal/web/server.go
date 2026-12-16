@@ -164,6 +164,9 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/e/{id}/versions/{version}/delete", s.handleVersionDelete)
 		r.Get(thumbnailPrefix+"{file}", s.handleThumbnail)
 		r.With(s.requireLogin).Get(templates.LibraryPath, s.handleLibrary)
+		r.With(s.requireLogin).Get(templates.FavoritesPath, s.handleFavorites)
+		r.With(s.requireLogin).Get(templates.CollectionsPath, s.handleCollections)
+		r.Get("/u/{username}", s.handleProfile)
 		r.Get(templates.SearchPath, s.handleSearch)
 
 		// Everything needed to fill in an entry form.

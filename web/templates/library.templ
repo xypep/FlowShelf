@@ -1,0 +1,164 @@
+package templates
+
+import (
+	"strconv"
+	"time"
+)
+
+// LibraryPage lists the viewer's own entries, drafts included: shelves by
+// visibility, a search, and one row per entry.
+//
+// Shelves are links, the search is a plain GET form; with HTMX the search
+// follows the typing and only the list below is replaced.
+templ LibraryPage(p Page, v LibraryView) {
+	@Layout(p.In("library")) {
+		<div class="page-head">
+			<h1>Library</h1>
+			if v.CanCreate && v.Owned > 0 {
+				<a class="btn btn-primary" href={ NewEntryPath }>New entry</a>
+			}
+		</div>
+		if v.Owned == 0 {
+			<section class="panel empty">
+				<h2>No entries yet</h2>
+				if v.CanCreate {
+					<p>Everything you add to the archive is listed here, drafts included.</p>
+					<p><a class="btn btn-primary" href={ NewEntryPath }>Upload your first entry</a></p>
+				} else {
+					<p>Your role can browse and download, but not add entries.</p>
+					<p><a class="btn btn-primary" href="/">Browse categories</a></p>
+				}
+			</section>
+		} else {
+			<div class="library-bar">
+				@libraryShelves(v)
+				<form
+					class="library-search"
+					method="get"
+					action={ LibraryPath }
+					role="search"
+					hx-get={ LibraryPath }
+					hx-trigger="submit, input changed delay:300ms from:#library-q"
+					hx-target="#library-results"
+					hx-select="#library-results"
+					hx-select-oob="#library-shelves"
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					hx-sync="this:replace"
+				>
+					if v.Shelf != "" {
+						<input type="hidden" name={ LibraryShelfParam } value={ v.Shelf }/>
+					}
+					<label class="visually-hidden" for="library-q">Search your uploads</label>
+					<input
+						class="input"
+						type="search"
+						id="library-q"
+						name={ LibrarySearchParam }
+						value={ v.Query }
+						maxlength="100"
+						placeholder="Search your uploads"
+						autocomplete="off"
+						autocapitalize="none"
+						spellcheck="false"
+						enterkeyhint="search"
+					/>
+					<noscript>
+						<button class="btn btn-secondary" type="submit">Search uploads</button>
+					</noscript>
+				</form>
+			</div>
+			<div id="library-results" class="stack">
+				if len(v.Rows) == 0 {
+					<section class="panel empty">
+						<h2>{ v.EmptyHeading() }</h2>
+						<p>{ v.EmptyReason() }</p>
+						<p><a class="btn btn-secondary" href={ templ.SafeURL(v.ResetURL()) }>{ v.ResetLabel() }</a></p>
+					</section>
+				} else {
+					<section class="panel panel-flush" aria-label="Your entries">
+						<div class="table-scroll table-scroll-top">
+							<table class="table table-stack library-table">
+								<thead>
+									<tr>
+										<th scope="col">Entry</th>
+										<th scope="col">Visibility</th>
+										<th scope="col" class="num">Views</th>
+										<th scope="col" class="num">Downloads</th>
+										<th scope="col">Updated</th>
+										<th scope="col"><span class="visually-hidden">Actions</span></th>
+									</tr>
+								</thead>
+								<tbody>
+									for _, row := range v.Rows {
+										@libraryRow(row)
+									}
+								</tbody>
+							</table>
+						</div>
+					</section>
+					<p class="library-summary num">{ v.Summary() }</p>
+					@PagerNav(v.Pager)
+				}
+			</div>
+		}
+	}
+}
+
+// libraryShelves is the segmented filter. The numbers count all of the
+// viewer's entries on a shelf, whatever is typed into the search.
+templ libraryShelves(v LibraryView) {
+	<nav class="segmented library-shelves" id="library-shelves" aria-label="Filter by visibility">
+		for _, shelf := range v.Shelves {
+			<a
+				class="segment"
+				href={ templ.SafeURL(shelf.URL) }
+				if shelf.Current {
+					aria-current="page"
+				}
+			>
+				{ shelf.Label }
+				<span class="segment-count num">{ strconv.Itoa(shelf.Count) }</span>
+			</a>
+		}
+	</nav>
+}
+
+templ libraryRow(row LibraryRow) {
+	<tr>
+		<td>
+			<a class="library-entry" href={ templ.SafeURL(EntryURL(row.ID)) }>
+				if row.Picture != nil {
+					<span class={ "library-thumb", templ.KV("picture-whole", row.Picture.Whole) }>
+						<img src={ row.Picture.Thumb } alt="" width="320" height="200" loading="lazy" decoding="async"/>
+					</span>
+				} else {
+					<span class="library-thumb"></span>
+				}
+				<span class="library-entry-text">
+					<span class="cell-title">{ row.Title }</span>
+					<span class="cell-sub">{ row.Category }</span>
+				</span>
+			</a>
+		</td>
+		<td data-label="Visibility">
+			<span class="row row-tight">
+				if row.Badges.Any() {
+					@EntryBadgeList(row.Badges)
+				} else {
+					<span class="badge">Public</span>
+				}
+			</span>
+		</td>
+		<td class="cell-fit num" data-label="Views">{ row.ViewsText() }</td>
+		<td class="cell-fit num" data-label="Downloads">{ row.DownloadsText() }</td>
+		<td class="cell-fit" data-label="Updated">
+			<time datetime={ ISOTime(row.UpdatedAt) } title={ FormatDateTime(row.UpdatedAt) }>{ FormatDay(row.UpdatedAt, time.Now()) }</time>
+		</td>
+		<td class="cell-fit">
+			<div class="table-actions">
+				<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(EntryEditURL(row.ID)) } aria-label={ "Edit " + row.Title }>Edit</a>
+			</div>
+		</td>
+	</tr>
+}

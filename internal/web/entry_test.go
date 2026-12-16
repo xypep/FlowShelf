@@ -39,6 +39,17 @@ func primaryButtons(page string) []string {
 	return regexp.MustCompile(`<a class="btn btn-primary[^>]*>`).FindAllString(page[start:], -1)
 }
 
+// entryArticle cuts the entry itself out of its page; the navbar around it
+// links to pages (Favorites, Collections) the entry must not pretend to have
+// buttons for.
+func entryArticle(page string) string {
+	start, end := strings.Index(page, `<article class="entry`), strings.Index(page, "</article>")
+	if start < 0 || end < start {
+		return ""
+	}
+	return page[start:end]
+}
+
 // The download box: title, uploader, figures, one large button for the
 // file of the current version, owner actions only for the owner.
 func TestEntryPageDownloadBox(t *testing.T) {
@@ -73,7 +84,7 @@ func TestEntryPageDownloadBox(t *testing.T) {
 	}
 	// Nothing is offered that does not exist yet.
 	for _, bad := range []string{"Favorites", "Add to collection", "Export as ZIP", "Synced from", "Similar entries", `id="gallery"`} {
-		if strings.Contains(page, bad) {
+		if strings.Contains(entryArticle(page), bad) {
 			t.Errorf("entry page shows %q", bad)
 		}
 	}

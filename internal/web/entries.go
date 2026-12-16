@@ -517,16 +517,16 @@ const similarShown = 4
 // not public stay out even for those who may see them, so the list is the
 // same for everyone.
 func (s *Server) similarEntries(ctx context.Context, who authz.Subject, e entries.Entry) ([]templates.SimilarEntry, error) {
-	// Room for the entry itself and for what is left out.
+	// One more than shown: the entry itself may be among them.
 	listing, err := s.entries.List(ctx, who, entries.ListOptions{
-		Category: e.Category, Sort: entries.SortPopular, PerPage: 3 * similarShown,
+		Category: e.Category, State: entries.StatePublic, Sort: entries.SortPopular, PerPage: similarShown + 1,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("similar entries: %w", err)
 	}
 	var similar []templates.SimilarEntry
 	for _, item := range listing.Items {
-		if item.ID == e.ID || item.Status != store.EntryPublished || item.Visibility != store.EntryPublic {
+		if item.ID == e.ID {
 			continue
 		}
 		entry := templates.SimilarEntry{
@@ -684,21 +684,6 @@ func entryRows(listing entries.Listing, who authz.Subject) []templates.EntryRow 
 
 func pagerOf(listing entries.Listing, baseURL string) templates.Pager {
 	return templates.Pager{Page: listing.Page, Pages: listing.Pages(), Total: listing.Total, BaseURL: baseURL}
-}
-
-func (s *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
-	who := subject(r)
-	listing, err := s.entries.List(r.Context(), who, entries.ListOptions{OwnerID: who.UserID, Page: pageParam(r)})
-	if err != nil {
-		s.serverError(w, r, "list own entries", err)
-		return
-	}
-	view := templates.LibraryView{
-		Rows:      entryRows(listing, who),
-		Pager:     pagerOf(listing, templates.LibraryPath),
-		CanCreate: authz.Can(who, authz.CreateEntry),
-	}
-	s.render(w, r, http.StatusOK, templates.LibraryPage(s.pageWithFlash(w, r, "Library"), view))
 }
 
 // ---- Video thumbnails --------------------------------------------------------

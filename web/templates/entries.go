@@ -441,13 +441,6 @@ func (p Pager) URL(page int) templ.SafeURL {
 	return templ.SafeURL(p.BaseURL + sep + "page=" + strconv.Itoa(page))
 }
 
-// LibraryView is the data of the "your entries" page.
-type LibraryView struct {
-	Rows      []EntryRow
-	Pager     Pager
-	CanCreate bool
-}
-
 // updatedLabel is the "Updated 3 days ago" line.
 func updatedLabel(unix int64) string {
 	return "Updated " + RelativeTime(unix, time.Now())

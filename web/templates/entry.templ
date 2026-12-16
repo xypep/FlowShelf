@@ -180,10 +180,10 @@ templ downloadBox(v EntryView) {
 		<div class="download-head">
 			<h1>{ v.Title }</h1>
 			<p class="byline">
-				<span class="byline-who">
+				<a class="byline-who" href={ templ.SafeURL(ProfileURL(v.OwnerName)) }>
 					<span class="avatar avatar-byline" aria-hidden="true">{ initialOf(v.OwnerName) }</span>
 					<span class="byline-name">{ v.OwnerName }</span>
-				</span>
+				</a>
 				<time class="subtle" datetime={ ISOTime(v.UpdatedAt) } title={ FormatDateTime(v.UpdatedAt) }>{ updatedLabel(v.UpdatedAt) }</time>
 			</p>
 		</div>

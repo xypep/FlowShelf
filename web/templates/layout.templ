@@ -114,6 +114,7 @@ templ accountMenu(p Page) {
 					<span class="menu-role">{ p.User.RoleName }</span>
 				</span>
 			</div>
+			<a class="menu-item" href={ templ.SafeURL(ProfileURL(p.User.Username)) }>Profile</a>
 			if p.User.CanCreateEntry {
 				<a class="menu-item" href={ LibraryPath }>My uploads</a>
 			}

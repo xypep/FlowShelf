@@ -59,7 +59,7 @@ type Page struct {
 	// lead nowhere new (the sign-in page itself, first-run setup).
 	HideSignIn bool
 	// Section is the navbar item the page belongs to: "home", "library",
-	// "search", "settings" or "".
+	// "favorites", "collections", "search", "settings" or "".
 	Section string
 	// CanSearch shows the navbar's search link.
 	CanSearch bool
@@ -94,6 +94,10 @@ func (p Page) NavItems() []NavItem {
 	if p.User.CanCreateEntry {
 		items = append(items, NavItem{Href: LibraryPath, Label: "Library", Current: p.Section == "library"})
 	}
+	items = append(items,
+		NavItem{Href: FavoritesPath, Label: "Favorites", Current: p.Section == "favorites"},
+		NavItem{Href: CollectionsPath, Label: "Collections", Current: p.Section == "collections"},
+	)
 	if p.User.CanManageUsers {
 		items = append(items, NavItem{Href: SettingsPath, Label: "Settings", Current: p.Section == "settings"})
 	}
@@ -101,7 +105,8 @@ func (p Page) NavItems() []NavItem {
 }
 
 // FoldsNav reports whether the navbar links move into a menu on narrow
-// screens. A single link stays where it is: the wordmark leads home anyway.
+// screens. A single link would stay where it is: the wordmark leads home
+// anyway.
 func (p Page) FoldsNav() bool {
 	return len(p.NavItems()) > 1
 }

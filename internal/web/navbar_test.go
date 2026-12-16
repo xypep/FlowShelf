@@ -64,11 +64,13 @@ func TestAccountMenuShowsWhoIsSignedInAndWhatTheyMayOpen(t *testing.T) {
 }
 
 // The links fold into a menu on narrow screens only when there is more
-// than one of them; the menu is plain HTML.
+// than one of them; the menu is plain HTML. Every member has more than
+// one since Favorites and Collections exist; a visitor has none (see
+// TestVisitorsGetNoAccountMenu).
 func TestNavbarFoldsItsLinksIntoAMenu(t *testing.T) {
 	srv := newTestServer(t)
 	cast(t, srv)
-	for name, folds := range map[string]bool{"vera": false, "ulli": true, adminName: true} {
+	for name, folds := range map[string]bool{"vera": true, "ulli": true, adminName: true} {
 		nav := navbarOf(t, signedIn(t, srv, name).get("/").Body.String())
 		toggle := strings.Contains(nav, `<details class="nav-toggle"`) && strings.Contains(nav, `<span class="visually-hidden">Menu</span>`)
 		if toggle != folds || strings.Contains(nav, `nav-items-fold`) != folds {

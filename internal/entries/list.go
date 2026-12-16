@@ -35,6 +35,9 @@ type ListOptions struct {
 	// Tags keeps the entries that carry every one of these tags
 	// (normalised names).
 	Tags []string
+	// State keeps one shelf: public, unlisted, private or drafts. It only
+	// narrows what the subject gets listed anyway.
+	State State
 	// Sort is the order; see the Sort constants.
 	Sort Sort
 	// Page starts at 1.
@@ -137,6 +140,7 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 	if opts.VerifiedOnly {
 		condition += " AND e.verified_at IS NOT NULL"
 	}
+	condition += opts.State.conditionSQL("e")
 	for _, tag := range opts.Tags {
 		condition += " AND EXISTS (SELECT 1 FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id = e.id AND t.name = ?)"
 		args = append(args, tag)
