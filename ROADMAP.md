@@ -41,7 +41,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: `docker build` erfolgreich (falls Docker in der Umgebung fehlt: im PROGRESS-Log vermerken und Dockerfile sorgfältig gegen die Doku prüfen). `/healthz` getestet.
 - [x] **0.6 CI.** GitHub Actions: `go vet`, `go test ./...`, `templ generate` + Diff-Check, Build.
   - DoD: Workflow-Datei vorhanden und syntaktisch valide.
-- [ ] **0.7 Phasen-Review 0.** Alle Tests grün, `PROGRESS.md` aktualisiert, offene Probleme behoben oder im Log dokumentiert.
+- [x] **0.7 Phasen-Review 0.** Alle Tests grün, `PROGRESS.md` aktualisiert, offene Probleme behoben oder im Log dokumentiert.
 
 ## Phase 1 – Konten, Rollen, Zugang
 

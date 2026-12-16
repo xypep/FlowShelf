@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 0.7 Phasen-Review 0
+- **Gemacht:** Phase 0 komplett durchgesehen: Gerüst, Konfiguration, Datenbank, HTTP-/Frontend-Basis, Docker, CI. Keine `TODO`/Platzhalter im Code. `docs/architecture.md` und `docs/decisions.md` (D-1 bis D-5) aktuell.
+- **Geprüft:** `go vet ./...` sauber; `go test -count=1 -race ./...` ok (5 Pakete mit Tests); `make lint`, `make build` ok; Docker-Image gebaut und als Container geprüft; **GitHub-Actions-Lauf für `7b503f9` auf `dev`: success** (alle Schritte inkl. Generate-Diff-Check).
+- **Auffälligkeiten:** Offen für den Nutzer (nicht blockierend): Basis-Image Ubuntu statt Alpine (D-5), Präfix `FLOWSHELF_` für Umgebungsvariablen (D-2).
+
 ### 2026-12-16 – 0.6 CI
 - **Gemacht:** GitHub-Actions-Workflow `.github/workflows/ci.yml` (Push auf `main`/`dev`, Pull Requests): Go aus `go.mod`, libvips installieren, `make generate` (templ + sqlc) mit `git diff --exit-code`, `make lint` (`go vet`, `gofmt`), `go test ./...`, `make build`. `templ` ist als `tool` in `go.mod` gepinnt (`go tool templ`), damit Generator und Laufzeit-Bibliothek dieselbe Version haben.
 - **Geprüft:** Workflow mit `actionlint 1.7.7` geprüft (keine Befunde) und als YAML geladen; alle Schritte lokal in derselben Reihenfolge ausgeführt: `make generate` ohne Diff, `make lint` ok, `go test ./...` ok, `make build` ok.
