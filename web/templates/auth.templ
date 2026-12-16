@@ -16,6 +16,7 @@ templ SetupPage(p Page, f SetupForm) {
 				<p class="muted">Create the first admin account. It manages users, categories and settings.</p>
 			</div>
 			<form class="panel form" method="post" action="/setup">
+				@CSRFField(p)
 				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username, Error: f.Errors["username"],
 					Hint: "3 to 32 characters: letters, digits, dot, dash or underscore.",
 					Autocomplete: "username", Required: true, Autofocus: true, MinLength: 3, MaxLength: 32})
@@ -26,6 +27,34 @@ templ SetupPage(p Page, f SetupForm) {
 				@Field(FieldProps{Label: "Repeat password", Name: "password_confirm", Type: "password", Error: f.Errors["password_confirm"],
 					Autocomplete: "new-password", Required: true})
 				<button class="btn btn-primary btn-block" type="submit">Create admin account</button>
+			</form>
+		</div>
+	}
+}
+
+// LoginForm carries the sign-in form state.
+type LoginForm struct {
+	Username string
+	Next     string // local path to return to after signing in
+	Error    string
+}
+
+// LoginPage is the sign-in page.
+templ LoginPage(p Page, f LoginForm) {
+	@Layout(p) {
+		<div class="narrow">
+			<h1>Sign in</h1>
+			<form class="panel form" method="post" action="/login">
+				@CSRFField(p)
+				<input type="hidden" name="next" value={ f.Next }/>
+				if f.Error != "" {
+					@Notice("danger", f.Error, "")
+				}
+				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username,
+					Autocomplete: "username", Required: true, Autofocus: true})
+				@Field(FieldProps{Label: "Password", Name: "password", Type: "password",
+					Autocomplete: "current-password", Required: true})
+				<button class="btn btn-primary btn-block" type="submit">Sign in</button>
 			</form>
 		</div>
 	}

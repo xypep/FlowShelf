@@ -86,6 +86,7 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 
 	// Check-and-create in one write transaction: two simultaneous submissions
 	// cannot both become the first admin.
+	var admin users.User
 	err := db.InTx(r.Context(), s.db, func(tx *sql.Tx) error {
 		admins, err := s.queries.WithTx(tx).CountAdmins(r.Context())
 		if err != nil {
@@ -94,7 +95,7 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		if admins > 0 {
 			return errSetupAlreadyDone
 		}
-		_, err = s.users.CreateTx(r.Context(), tx, users.CreateParams{
+		admin, err = s.users.CreateTx(r.Context(), tx, users.CreateParams{
 			Username: form.Username, Email: form.Email, Password: password,
 			Role: store.RoleAdmin, Status: store.UserActive,
 		})
@@ -115,6 +116,10 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setupDone.Store(true)
-	s.log.Info("setup completed", "admin", form.Username)
+	s.log.Info("setup completed", "admin", admin.Username)
+	if err := s.signIn(w, r, admin.ID); err != nil {
+		s.serverError(w, r, "start session after setup", err)
+		return
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

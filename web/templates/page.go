@@ -4,6 +4,8 @@ package templates
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
+	"strings"
 )
 
 // Theme preference values stored in the theme cookie.
@@ -35,6 +37,32 @@ type Page struct {
 	Title string
 	// Theme is the visitor's preference: system, light or dark.
 	Theme string
+	// CSRF is the token every state-changing request has to send back.
+	CSRF string
+	// User is the signed-in account, nil for anonymous visitors.
+	User *Viewer
+}
+
+// Viewer is what templates may know about the signed-in account.
+type Viewer struct {
+	ID       int64
+	Username string
+	RoleName string
+}
+
+// Initial is the letter shown in the avatar.
+func (v Viewer) Initial() string {
+	for _, r := range v.Username {
+		return strings.ToUpper(string(r))
+	}
+	return "?"
+}
+
+// HXHeaders is the hx-headers attribute value that makes every HTMX request
+// carry the CSRF token.
+func (p Page) HXHeaders() string {
+	data, _ := json.Marshal(map[string]string{"X-CSRF-Token": p.CSRF})
+	return string(data)
 }
 
 // ThemePref normalises the stored preference.

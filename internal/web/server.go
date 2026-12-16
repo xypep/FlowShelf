@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/xypep/flowshelf/internal/auth"
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/users"
@@ -23,11 +24,12 @@ import (
 
 // Server wires configuration, database and handlers together.
 type Server struct {
-	cfg     config.Config
-	db      *sql.DB
-	queries *store.Queries
-	users   *users.Service
-	log     *slog.Logger
+	cfg      config.Config
+	db       *sql.DB
+	queries  *store.Queries
+	users    *users.Service
+	sessions *auth.Sessions
+	log      *slog.Logger
 
 	setupDone atomic.Bool // true once the first admin exists
 }
@@ -37,7 +39,14 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	return &Server{cfg: cfg, db: conn, queries: store.New(conn), users: users.NewService(conn), log: logger}
+	return &Server{
+		cfg:      cfg,
+		db:       conn,
+		queries:  store.New(conn),
+		users:    users.NewService(conn),
+		sessions: auth.NewSessions(conn, cfg.SessionTTL),
+		log:      logger,
+	}
 }
 
 // compressibleTypes are the response types worth compressing. Downloads are
@@ -61,6 +70,9 @@ func (s *Server) Handler() http.Handler {
 	r.Use(s.recoverer)
 	r.Use(s.requestLogger)
 	r.Use(s.securityHeaders)
+	r.Use(limitBody(maxFormBytes))
+	r.Use(s.csrfProtect)
+	r.Use(s.loadSession)
 	r.Use(s.setupGate)
 
 	r.NotFound(s.handleNotFound)
@@ -74,19 +86,23 @@ func (s *Server) Handler() http.Handler {
 		r.Use(newCompressor().Handler)
 		r.Handle(static.Prefix+"*", static.Handler())
 
-		r.Group(func(r chi.Router) {
-			r.Use(limitBody(maxFormBytes))
-			r.Get("/setup", s.handleSetupForm)
-			r.Post("/setup", s.handleSetupSubmit)
-			r.Get("/", s.handleHome)
-		})
+		r.Get("/setup", s.handleSetupForm)
+		r.Post("/setup", s.handleSetupSubmit)
+		r.Get("/login", s.handleLoginForm)
+		r.Post("/login", s.handleLoginSubmit)
+		r.Post("/logout", s.handleLogout)
+		r.Get("/", s.handleHome)
 	})
 	return r
 }
 
 // page builds the layout data shared by every page for this request.
 func (s *Server) page(r *http.Request, title string) templates.Page {
-	return templates.Page{Title: title, Theme: themeFromRequest(r)}
+	p := templates.Page{Title: title, Theme: themeFromRequest(r), CSRF: csrfToken(r)}
+	if id := identity(r); id != nil {
+		p.User = &templates.Viewer{ID: id.User.ID, Username: id.User.Username, RoleName: id.Role.Name}
+	}
+	return p
 }
 
 // render writes a templ component as an HTML response.

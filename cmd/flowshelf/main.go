@@ -99,8 +99,10 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.ListenAddr, err)
 	}
+	app := web.New(cfg, conn, logger)
+	go app.RunBackground(ctx)
 	server := &http.Server{
-		Handler:           web.New(cfg, conn, logger).Handler(),
+		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		// No overall read/write timeout: uploads and downloads of large files

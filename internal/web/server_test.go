@@ -21,6 +21,7 @@ import (
 )
 
 const (
+	testSecret    = "ssssssssssssssssssssssssssssssss"
 	adminName     = "root"
 	adminPassword = "correct-horse-battery"
 )
@@ -30,7 +31,7 @@ func newFreshServer(t *testing.T, mutate ...func(*config.Config)) *Server {
 	t.Helper()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
-	cfg.SecretKey = strings.Repeat("s", 32)
+	cfg.SecretKey = testSecret
 	for _, fn := range mutate {
 		fn(&cfg)
 	}
@@ -258,11 +259,10 @@ func TestNotFoundPage(t *testing.T) {
 }
 
 func TestMethodNotAllowed(t *testing.T) {
-	h := newTestServer(t).Handler()
+	c := newClient(t, newTestServer(t).Handler())
 	req := httptest.NewRequest(http.MethodDelete, "/", nil)
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusMethodNotAllowed {
+	req.Header.Set(csrfHeader, c.csrf()) // a valid token, so the request reaches the router
+	if rec := c.do(req); rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want 405", rec.Code)
 	}
 }

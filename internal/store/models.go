@@ -12,6 +12,15 @@ type Role struct {
 	Sort     int64
 }
 
+type Session struct {
+	ID         int64
+	TokenHash  string
+	UserID     int64
+	CreatedAt  int64
+	LastSeenAt int64
+	ExpiresAt  int64
+}
+
 type Setting struct {
 	Key       string
 	Value     string

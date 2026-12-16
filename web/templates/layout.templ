@@ -17,7 +17,7 @@ templ Layout(p Page) {
 			<link rel="stylesheet" href={ static.URL("css/components.css") }/>
 			<script src={ static.URL("js/htmx.min.js") } defer></script>
 		</head>
-		<body>
+		<body hx-headers={ p.HXHeaders() }>
 			<a class="skip-link" href="#main">Skip to content</a>
 			<div class="page">
 				@Navbar(p)
@@ -34,6 +34,16 @@ templ Navbar(p Page) {
 	<header>
 		<nav class="navbar" aria-label="Main">
 			<a class="wordmark" href="/">FlowShelf</a>
+			<span class="grow"></span>
+			if p.User != nil {
+				<span class="muted small">{ p.User.Username }</span>
+				<form method="post" action="/logout">
+					@CSRFField(p)
+					<button class="btn btn-secondary btn-sm" type="submit">Sign out</button>
+				</form>
+			} else {
+				<a class="btn btn-secondary btn-sm" href="/login">Sign in</a>
+			}
 		</nav>
 	</header>
 }

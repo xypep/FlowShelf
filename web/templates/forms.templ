@@ -56,3 +56,8 @@ templ Notice(kind string, title string, text string) {
 		}
 	</div>
 }
+
+// CSRFField is the hidden token input every POST form must contain.
+templ CSRFField(p Page) {
+	<input type="hidden" name="csrf_token" value={ p.CSRF }/>
+}

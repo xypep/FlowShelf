@@ -49,7 +49,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tests für Hashing, Validierung, Statuswechsel.
 - [x] **1.2 Ersteinrichtung.** Ist kein Admin vorhanden, führt jede Anfrage auf `/setup` → ersten Admin anlegen. Danach ist `/setup` gesperrt.
   - DoD: Integrationstest des kompletten Ablaufs.
-- [ ] **1.3 Sessions & CSRF.** Login/Logout, sichere Session-Cookies (HttpOnly, SameSite=Lax, Secure wenn HTTPS), Session-Ablauf, CSRF-Schutz für alle schreibenden Requests (auch HTMX).
+- [x] **1.3 Sessions & CSRF.** Login/Logout, sichere Session-Cookies (HttpOnly, SameSite=Lax, Secure wenn HTTPS), Session-Ablauf, CSRF-Schutz für alle schreibenden Requests (auch HTMX).
   - DoD: Tests für Login, falsches Passwort, abgelaufene Session, fehlendes CSRF-Token → 403.
 - [ ] **1.4 Rollen & Rechte.** Rollen `Admin`, `Moderator`, `Uploader`, `Viewer` + 2 umbenennbare Platzhalter-Rollen (Mitgliedsrechte). Zentrale Rechteprüfung (eine Stelle, kein Streuen von `if role ==`).
   - DoD: Tabellengetriebene Tests: jede Rolle × jede Aktion.

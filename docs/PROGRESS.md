@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 1.3 Sessions & CSRF
+- **Gemacht:** Migration `0003_sessions` (nur SHA-256-Hash des Tokens gespeichert). `auth.Sessions`: Anlegen, Nachschlagen mit gleitendem Ablauf (`session_ttl`), Abmelden, „überall abmelden“, Aufräumen (stündlich im Hintergrund). Cookies `HttpOnly`, `SameSite=Lax`, `Secure` bei https. CSRF: signiertes Double-Submit (Cookie + HMAC-Token mit `secret_key`), Token per Formularfeld oder Header `X-CSRF-Token` (HTMX über `hx-headers` am `<body>`), zusätzlich Origin-/`Sec-Fetch-Site`-Prüfung – gilt für **alle** schreibenden Methoden auf allen Routen. Login/Logout mit sicherem `next`-Ziel; Setup meldet den Admin direkt an.
+- **Geprüft:** `go vet ./...` sauber; `go test ./...` ok. Abgedeckt: Login + Cookie-Flags + Logout, 6 Fehlfälle (falsches Passwort, unbekannt, pending, disabled … → 401, keine Session), abgelaufene Session (mit gestellter Uhr), deaktivierter Benutzer verliert Session, gefälschtes Cookie, fehlendes/falsches/fremdes CSRF-Token → 403, Cross-Site-Origin → 403, HTMX-Header-Token ok, PUT/PATCH/DELETE ohne Token → 403, Setup-Formular CSRF-geschützt, Open-Redirect-Schutz (9 Fälle), keine Cookies auf `/healthz` und `/static/`.
+- **Auffälligkeiten:** keine
+
 ### 2026-12-16 – 1.2 Ersteinrichtung
 - **Gemacht:** Solange kein Admin existiert, leitet eine Middleware **jede** Anfrage (auch unbekannte Pfade) auf `/setup` um; nur `/healthz` und `/static/` bleiben frei. Das Formular legt den ersten Admin (aktiv) an – Prüfung und Anlegen in einer Schreib-Transaktion. Danach liefert `/setup` für GET und POST 404. Dazu: Formular-Komponenten (`Field`, `Notice`), `components.css` (Panels, Buttons, Formulare, Badges, Tabellen …), Größenlimit für Formular-Requests (1 MB).
 - **Geprüft:** `go vet ./...` sauber; `go test ./...` ok. Integrationstest des kompletten Ablaufs (`TestSetupFlow`): Umleitung vorher, Formular, ungültige Eingaben (422, Meldungen, Passwort wird nicht zurückgegeben, nichts angelegt), gültige Eingabe → Admin aktiv, danach 404 für GET/POST. Zusätzlich: Zustand nach Neustart, 6 gleichzeitige Submits → genau 1 Admin, übergroßes Formular abgelehnt. Seite im Browser hell (1280 px) und dunkel (420 px) angesehen, keine Konsolenfehler.

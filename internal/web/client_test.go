@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/xypep/flowshelf/internal/auth"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -47,8 +48,34 @@ func (c *client) get(target string, headers ...string) *httptest.ResponseRecorde
 	return c.do(req)
 }
 
-// post submits a urlencoded form.
+// csrf returns the token a real page would embed for this visitor. Like a
+// browser, the client first has to load a page to receive the CSRF cookie.
+func (c *client) csrf() string {
+	c.t.Helper()
+	if _, ok := c.cookies[csrfCookie]; !ok {
+		c.get("/login")
+	}
+	cookie, ok := c.cookies[csrfCookie]
+	if !ok {
+		c.t.Fatal("server did not set a CSRF cookie")
+	}
+	return auth.CSRFToken(testSecret, cookie.Value)
+}
+
+// post submits a urlencoded form including the CSRF token, like a form
+// rendered by the server would.
 func (c *client) post(target string, form url.Values, headers ...string) *httptest.ResponseRecorder {
+	c.t.Helper()
+	withToken := url.Values{}
+	for k, v := range form {
+		withToken[k] = v
+	}
+	withToken.Set(csrfField, c.csrf())
+	return c.postRaw(target, withToken, headers...)
+}
+
+// postRaw submits exactly the given form, without adding a CSRF token.
+func (c *client) postRaw(target string, form url.Values, headers ...string) *httptest.ResponseRecorder {
 	c.t.Helper()
 	req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -56,4 +83,13 @@ func (c *client) post(target string, form url.Values, headers ...string) *httpte
 		req.Header.Set(headers[i], headers[i+1])
 	}
 	return c.do(req)
+}
+
+// login signs the client in and fails the test if that does not work.
+func (c *client) login(username, password string) {
+	c.t.Helper()
+	rec := c.post("/login", url.Values{"username": {username}, "password": {password}})
+	if rec.Code != http.StatusSeeOther {
+		c.t.Fatalf("login as %s failed: status %d", username, rec.Code)
+	}
 }
