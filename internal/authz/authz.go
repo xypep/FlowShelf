@@ -177,6 +177,21 @@ var policy = map[Action]rule{
 	ViewMemberContent: {min: Viewer},
 }
 
+// AccessMode is the instance-wide switch that decides whether visitors
+// without an account may look around at all.
+type AccessMode int
+
+const (
+	Private AccessMode = iota // everything is for signed-in members only
+	Public                    // anonymous visitors may see public content
+)
+
+// CanBrowse reports whether the subject may open content pages at all. It
+// is the outermost check; what exactly they may see is decided per object.
+func CanBrowse(s Subject, mode AccessMode) bool {
+	return mode == Public || s.SignedIn()
+}
+
 // Actions returns every action the policy knows, for exhaustive tests.
 func Actions() []Action {
 	out := make([]Action, 0, len(policy))

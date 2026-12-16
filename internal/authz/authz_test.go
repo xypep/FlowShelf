@@ -183,3 +183,29 @@ func TestSubjectOf(t *testing.T) {
 		t.Errorf("SubjectOf = %+v", s)
 	}
 }
+
+func TestCanBrowse(t *testing.T) {
+	member := Subject{UserID: 7, RoleKey: store.RoleViewer, Level: Viewer}
+	admin := Subject{UserID: 1, RoleKey: store.RoleAdmin, Level: Admin}
+	// A subject without a tier (e.g. a role with an unknown level) is treated like a visitor.
+	broken := Subject{UserID: 9}
+	cases := []struct {
+		name    string
+		subject Subject
+		mode    AccessMode
+		want    bool
+	}{
+		{"private, anonymous", Subject{}, Private, false},
+		{"private, member", member, Private, true},
+		{"private, admin", admin, Private, true},
+		{"private, no tier", broken, Private, false},
+		{"public, anonymous", Subject{}, Public, true},
+		{"public, member", member, Public, true},
+		{"public, no tier", broken, Public, true},
+	}
+	for _, tc := range cases {
+		if got := CanBrowse(tc.subject, tc.mode); got != tc.want {
+			t.Errorf("%s: CanBrowse = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

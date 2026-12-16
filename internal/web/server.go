@@ -79,6 +79,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(s.csrfProtect)
 	r.Use(s.loadSession)
 	r.Use(s.setupGate)
+	r.Use(s.accessGate)
 
 	r.NotFound(s.handleNotFound)
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {

@@ -85,3 +85,13 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Mehrfach nutzbare Links – verworfen (ROADMAP verlangt Einmal-Nutzung). E-Mail-Bestätigung – verworfen (kein Mailversand im Kern).
 - **Folgen:** Ein verlorener Link kann nicht erneut angezeigt werden – widerrufen und neu anlegen.
 - **Annahme?** ja (Verhalten von `closed` gegenüber offenen Links, Fristen)
+
+## D-8: Zugangsmodus – was `private` und `public` genau bedeuten (2026-12-16)
+- **Kontext:** `access_mode` steht nur in der Config. „Alles nur für Angemeldete“ lässt offen, was mit Login-Seite, Einladungslinks und nicht vorhandenen Adressen passiert.
+- **Entscheidung:**
+  - Die Regel steht in `authz.CanBrowse(subject, mode)`; die Middleware `accessGate` setzt sie für **jede** Anfrage durch (nach Setup-Prüfung, vor dem Routing).
+  - `private`: Ohne Anmeldung sind nur `/login`, `/logout`, `/register`, `/invite/<token>`, `/setup`, `/healthz` und `/static/` erreichbar. **Jede** andere Adresse – auch eine, die es nicht gibt – führt zur Anmeldung (GET: Weiterleitung mit `next`, sonst 401; HTMX: `HX-Redirect`). So verrät die Instanz nicht, welche Seiten existieren. Zusätzlich `X-Robots-Tag: noindex, nofollow`.
+  - `public`: Besucher dürfen stöbern. Was sie sehen, entscheidet die Sichtbarkeit des einzelnen Eintrags bzw. der Kategorie (ab Aufgabe 2.1/2.4); alles Schreibende und alle Mitglieder-/Admin-Bereiche behalten ihre eigene Rechteprüfung.
+- **Alternativen:** Gate pro Routen-Gruppe – verworfen (eine vergessene Gruppe wäre im privaten Modus offen; die Liste der offenen Pfade ist kurz und testbar).
+- **Folgen:** Neue Seiten sind im privaten Modus automatisch geschützt. Soll etwas ohne Konto erreichbar sein, muss es bewusst in `openPaths` aufgenommen werden.
+- **Annahme?** ja (Verhalten bei unbekannten Adressen, `noindex`)

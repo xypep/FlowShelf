@@ -55,7 +55,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tabellengetriebene Tests: jede Rolle × jede Aktion.
 - [x] **1.5 Registrierung.** Einladungslinks (Ablaufdatum, Einmal-Nutzung), Registrierung mit Admin-Freigabe, Admin legt Konten direkt an. Verhalten gemäß `REGISTRATION` aus der Config.
   - DoD: Tests für jeden Modus.
-- [ ] **1.6 Zugangsmodus.** `private`: alles nur für Angemeldete. `public`: öffentliche Einträge ohne Login sichtbar.
+- [x] **1.6 Zugangsmodus.** `private`: alles nur für Angemeldete. `public`: öffentliche Einträge ohne Login sichtbar.
   - DoD: Tests für beide Modi.
 - [ ] **1.7 Spam-Schutz Basis.** Rate Limiting (Login, Registrierung, Kommentare, Uploads), Honeypot-Feld in Registrierung.
   - DoD: Tests, die das Limit auslösen.

@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/web/templates"
 )
 
@@ -40,6 +41,10 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()")
 		if s.cfg.Secure() {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		if s.cfg.AccessMode != config.AccessPublic {
+			// A private instance has nothing for search engines.
+			h.Set("X-Robots-Tag", "noindex, nofollow")
 		}
 		next.ServeHTTP(w, r)
 	})

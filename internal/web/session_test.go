@@ -161,7 +161,7 @@ func TestSessionOfDisabledUserStopsWorking(t *testing.T) {
 }
 
 func TestForgedSessionCookieIsIgnored(t *testing.T) {
-	srv := newTestServer(t)
+	srv := newTestServer(t, publicAccess)
 	c := newClient(t, srv.Handler())
 	c.cookies[sessionCookie] = &http.Cookie{Name: sessionCookie, Value: "forged-token-value"}
 	rec := c.get("/")

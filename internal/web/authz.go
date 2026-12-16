@@ -3,8 +3,11 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/config"
+	"github.com/xypep/flowshelf/web/static"
 )
 
 // subject returns who is acting in this request, for permission checks.
@@ -71,4 +74,40 @@ func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+// accessMode translates the configured access_mode for permission checks.
+func (s *Server) accessMode() authz.AccessMode {
+	if s.cfg.AccessMode == config.AccessPublic {
+		return authz.Public
+	}
+	return authz.Private
+}
+
+// openPaths can be reached without an account in every access mode: they
+// are what a visitor needs to get an account or to sign in.
+var openPaths = map[string]bool{
+	"/healthz":  true,
+	"/setup":    true,
+	"/login":    true,
+	"/logout":   true,
+	"/register": true,
+}
+
+func isOpenPath(path string) bool {
+	return openPaths[path] || strings.HasPrefix(path, static.Prefix) || strings.HasPrefix(path, "/invite/")
+}
+
+// accessGate enforces the instance-wide access mode. On a private instance
+// a visitor without an account gets nothing but the sign-in pages: every
+// other address, existing or not, leads to the sign-in page, so the instance
+// does not reveal which pages exist.
+func (s *Server) accessGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isOpenPath(r.URL.Path) || authz.CanBrowse(subject(r), s.accessMode()) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		s.redirectToLogin(w, r)
+	})
 }

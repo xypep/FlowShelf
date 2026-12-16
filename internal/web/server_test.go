@@ -52,6 +52,10 @@ func newTestServer(t *testing.T, mutate ...func(*config.Config)) *Server {
 	return srv
 }
 
+// publicAccess switches the instance to access_mode "public", where pages
+// can be opened without signing in. The default is "private".
+func publicAccess(c *config.Config) { c.AccessMode = config.AccessPublic }
+
 func get(t *testing.T, h http.Handler, target string, headers ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
@@ -64,7 +68,7 @@ func get(t *testing.T, h http.Handler, target string, headers ...string) *httpte
 }
 
 func TestHomePage(t *testing.T) {
-	h := newTestServer(t).Handler()
+	h := newTestServer(t, publicAccess).Handler()
 	rec := get(t, h, "/")
 
 	if rec.Code != http.StatusOK {
@@ -128,7 +132,7 @@ func TestHSTSOnlyWhenSecure(t *testing.T) {
 // The page must not reference anything outside this origin and must not carry
 // inline scripts other than the hashed theme snippet, or inline styles.
 func TestHomePageHasNoExternalOrInlineResources(t *testing.T) {
-	h := newTestServer(t).Handler()
+	h := newTestServer(t, publicAccess).Handler()
 	body := get(t, h, "/").Body.String()
 
 	if m := regexp.MustCompile(`(?i)(src|href)="(https?:)?//[^"]*"`).FindString(body); m != "" {
@@ -147,7 +151,7 @@ func TestHomePageHasNoExternalOrInlineResources(t *testing.T) {
 }
 
 func TestThemeCookieIsRendered(t *testing.T) {
-	h := newTestServer(t).Handler()
+	h := newTestServer(t, publicAccess).Handler()
 	body := get(t, h, "/", "Cookie", "fs_theme=dark").Body.String()
 	if !strings.Contains(body, `data-theme-pref="dark"`) || !strings.Contains(body, `data-theme="dark"`) {
 		t.Error("dark theme cookie was not applied to <html>")
@@ -201,7 +205,7 @@ func TestStaticAssets(t *testing.T) {
 }
 
 func TestCompression(t *testing.T) {
-	h := newTestServer(t).Handler()
+	h := newTestServer(t, publicAccess).Handler()
 	plain := get(t, h, static.URL("css/base.css")).Body.String()
 
 	rec := get(t, h, static.URL("css/base.css"), "Accept-Encoding", "gzip")
@@ -245,7 +249,7 @@ func TestHealthz(t *testing.T) {
 }
 
 func TestNotFoundPage(t *testing.T) {
-	h := newTestServer(t).Handler()
+	h := newTestServer(t, publicAccess).Handler()
 	rec := get(t, h, "/definitely/not/here")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
@@ -259,7 +263,7 @@ func TestNotFoundPage(t *testing.T) {
 }
 
 func TestMethodNotAllowed(t *testing.T) {
-	c := newClient(t, newTestServer(t).Handler())
+	c := newClient(t, newTestServer(t, publicAccess).Handler())
 	req := httptest.NewRequest(http.MethodDelete, "/", nil)
 	req.Header.Set(csrfHeader, c.csrf()) // a valid token, so the request reaches the router
 	if rec := c.do(req); rec.Code != http.StatusMethodNotAllowed {
