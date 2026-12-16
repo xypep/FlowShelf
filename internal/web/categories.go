@@ -11,7 +11,6 @@ import (
 
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
-	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/validation"
 	"github.com/xypep/flowshelf/web/templates"
@@ -21,62 +20,20 @@ const categoriesAdminPath = "/settings/categories"
 
 // ---- Public pages ----------------------------------------------------------
 
-// categoryLinks turns the nodes the visitor may see into list rows.
-func categoryLinks(nodes []*categories.Node, s authz.Subject) []templates.CategoryLink {
-	visible := categories.Visible(nodes, s)
-	links := make([]templates.CategoryLink, 0, len(visible))
-	for _, n := range visible {
-		links = append(links, templates.CategoryLink{
-			Name: n.Name, URL: n.URL(), Description: n.Description,
-			Restricted:    n.Audience.Restricted(),
-			Subcategories: len(categories.Visible(n.Children, s)),
-		})
-	}
-	return links
-}
-
 // visibleCategory resolves the category addressed by /c/<path>. A category
 // the visitor may not see is reported exactly like one that does not exist.
-func (s *Server) visibleCategory(w http.ResponseWriter, r *http.Request) (*categories.Node, bool) {
+func (s *Server) visibleCategory(w http.ResponseWriter, r *http.Request) (*categories.Tree, *categories.Node, bool) {
 	tree, err := s.categories.Tree(r.Context())
 	if err != nil {
 		s.serverError(w, r, "load categories", err)
-		return nil, false
+		return nil, nil, false
 	}
 	node := tree.ByPath(strings.Trim(chi.URLParam(r, "*"), "/"))
 	if node == nil || !authz.CanSee(subject(r), node.Audience) {
 		s.renderError(w, r, http.StatusNotFound)
-		return nil, false
+		return nil, nil, false
 	}
-	return node, true
-}
-
-func (s *Server) handleCategoryPage(w http.ResponseWriter, r *http.Request) {
-	node, ok := s.visibleCategory(w, r)
-	if !ok {
-		return
-	}
-	who := subject(r)
-	listing, err := s.entries.List(r.Context(), who, entries.ListOptions{Category: node, Page: pageParam(r)})
-	if err != nil {
-		s.serverError(w, r, "list entries", err)
-		return
-	}
-	view := templates.CategoryView{
-		ID: node.ID, Name: node.Name, Description: node.Description,
-		Restricted: node.Audience.Restricted(),
-		Children:   categoryLinks(node.Children, who),
-		Entries:    entryRows(listing, who),
-		Pager:      pagerOf(listing, node.URL()),
-		CanCreate:  authz.CanFileIn(who, node.Audience),
-	}
-	for _, ancestor := range node.Ancestors() {
-		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: ancestor.Name, URL: ancestor.URL()})
-	}
-	if authz.Can(who, authz.ManageCategories) {
-		view.EditURL = categoriesAdminPath + "/" + strconv.FormatInt(node.ID, 10)
-	}
-	s.render(w, r, http.StatusOK, templates.CategoryPage(s.pageWithFlash(w, r, node.Name), view))
+	return tree, node, true
 }
 
 // ---- Administration --------------------------------------------------------

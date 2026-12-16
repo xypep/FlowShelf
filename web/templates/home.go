@@ -154,10 +154,14 @@ func (f HomeFeatured) Below() []EntryCard {
 type EntryCard struct {
 	URL   string
 	Title string
-	// Category is the name of the entry's category; Trail adds where that
-	// is filed and who uploaded the entry (shown on the large card).
-	Category  string
-	Trail     string
+	// Line stands under the title: where the entry is filed (home) or
+	// who uploaded it (category page). Trail adds where that category is
+	// filed and who uploaded the entry (shown on the large card).
+	Line  string
+	Trail string
+	// Badges mark what only the owner and staff get listed: drafts and
+	// entries that are not public.
+	Badges    EntryBadges
 	Views     int64
 	Downloads int64
 	Verified  bool

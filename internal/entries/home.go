@@ -26,7 +26,7 @@ const (
 // page, and an entry a moderator has confirmed gets a head start.
 const (
 	TrendingDays   = 7
-	downloadWeight = 3
+	downloadWeight = "3"
 	verifiedBonus  = "1.5"
 )
 
@@ -56,14 +56,29 @@ type Card struct {
 const coverJoin = `entry_images i ON i.id = (
 	SELECT c.id FROM entry_images c WHERE c.entry_id = e.id ORDER BY c.position, c.id LIMIT 1)`
 
+// The ranking as SQL over entries e: what an entry has collected so far,
+// times the head start of a verified entry.
+const (
+	verifiedFactor = "CASE WHEN e.verified_at IS NULL THEN 1.0 ELSE " + verifiedBonus + " END"
+	popularScore   = "(e.views + " + downloadWeight + " * e.downloads) * " + verifiedFactor
+)
+
+// resolve looks a caller's node up in this snapshot of the tree: the node
+// may stem from another one. ok is false when the category is gone.
+func resolve(tree *categories.Tree, node *categories.Node) (root *categories.Node, ok bool) {
+	if node == nil {
+		return nil, true
+	}
+	root = tree.ByID(node.ID)
+	return root, root != nil
+}
+
 // idsWithin returns the categories below root (root included) the subject
 // may see; with a nil root, all of them.
 func idsWithin(tree *categories.Tree, subject authz.Subject, root *categories.Node) []int64 {
-	if root != nil {
-		// The caller's node may stem from another snapshot of the tree.
-		if root = tree.ByID(root.ID); root == nil {
-			return nil
-		}
+	root, ok := resolve(tree, root)
+	if !ok {
+		return nil
 	}
 	var ids []int64
 	for _, id := range tree.VisibleIDs(subject) {
@@ -85,9 +100,7 @@ func idsWithin(tree *categories.Tree, subject authz.Subject, root *categories.No
 // young archive shows what it has.
 func (s *Service) Featured(ctx context.Context, tree *categories.Tree, subject authz.Subject, order FeaturedOrder, limit int) ([]Card, error) {
 	condition, args := authz.PublicScope().ListedSQL("e", idsWithin(tree, subject, nil))
-	bonus := "CASE WHEN e.verified_at IS NULL THEN 1.0 ELSE " + verifiedBonus + " END"
-	popular := fmt.Sprintf("(e.views + %d * e.downloads) * %s", downloadWeight, bonus)
-	join, score := "", popular
+	join, score := "", popularScore
 	if order == Trending {
 		// Days are written as text (UTC), so they compare like dates.
 		since := s.now().UTC().AddDate(0, 0, -(TrendingDays - 1)).Format(dayLayout)
@@ -95,7 +108,7 @@ func (s *Service) Featured(ctx context.Context, tree *categories.Tree, subject a
 			SELECT entry_id, SUM(views) AS views, SUM(downloads) AS downloads
 			FROM entry_daily_stats WHERE day >= ? GROUP BY entry_id) t ON t.entry_id = e.id`
 		args = append([]any{since}, args...)
-		score = fmt.Sprintf("(COALESCE(t.views, 0) + %d * COALESCE(t.downloads, 0)) * %s DESC, %s", downloadWeight, bonus, popular)
+		score = "(COALESCE(t.views, 0) + " + downloadWeight + " * COALESCE(t.downloads, 0)) * " + verifiedFactor + " DESC, " + popularScore
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT e.id, e.title, e.category_id, u.username, e.views, e.downloads,

@@ -575,6 +575,17 @@ templ PagerNav(p Pager) {
 			} else {
 				<span class="btn btn-secondary" aria-disabled="true">Previous page</span>
 			}
+			<ol class="pager-pages">
+				for _, link := range p.Links() {
+					if link.Gap {
+						<li class="pager-gap" aria-hidden="true">…</li>
+					} else if link.Current {
+						<li><a class="pager-page num" href={ p.URL(link.Page) } aria-label={ pageLabel(link.Page) } aria-current="page">{ strconv.Itoa(link.Page) }</a></li>
+					} else {
+						<li><a class="pager-page num" href={ p.URL(link.Page) } aria-label={ pageLabel(link.Page) }>{ strconv.Itoa(link.Page) }</a></li>
+					}
+				}
+			</ol>
 			<span class="pager-status num">Page { strconv.Itoa(p.Page) } of { strconv.Itoa(p.Pages) }</span>
 			if p.Page < p.Pages {
 				<a class="btn btn-secondary" href={ p.URL(p.Page + 1) } rel="next">Next page</a>

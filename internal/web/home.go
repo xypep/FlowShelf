@@ -183,7 +183,7 @@ func entryCard(card entries.Card) templates.EntryCard {
 	}
 	trail := make([]string, 0, 3)
 	if card.Category != nil {
-		out.Category = card.Category.Name
+		out.Line = card.Category.Name
 		trail = append(trail, card.Category.Name)
 		if card.Category.Parent != nil {
 			trail = append(trail, card.Category.Parent.Name)

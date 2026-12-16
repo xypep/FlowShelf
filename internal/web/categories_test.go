@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -329,7 +330,8 @@ func TestCategoryPagesBySlugPath(t *testing.T) {
 		t.Error("visitor sees the admin link")
 	}
 	// Parent pages list their subcategories, the home page the top level.
-	if body := anon.get("/c/games").Body.String(); !strings.Contains(body, `href="/c/games/minecraft"`) || !strings.Contains(body, "1 subcategory") {
+	if body := anon.get("/c/games").Body.String(); !strings.Contains(body, `aria-label="Subcategories"`) ||
+		!regexp.MustCompile(`<a class="chip-link" href="/c/games/minecraft">\s*Minecraft\s*<span class="chip-count num">0</span>`).MatchString(body) {
 		t.Error("parent page does not list its subcategory")
 	}
 	if body := anon.get("/").Body.String(); !strings.Contains(body, `href="/c/games"`) {

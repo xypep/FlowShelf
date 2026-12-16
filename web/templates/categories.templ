@@ -299,31 +299,6 @@ type Crumb struct {
 	URL  string
 }
 
-// CategoryLink points to a category in lists.
-type CategoryLink struct {
-	Name          string
-	URL           string
-	Description   string
-	Restricted    bool // not visible to everyone
-	Subcategories int  // visible subcategories
-}
-
-// CategoryView is the data of a public category page.
-type CategoryView struct {
-	ID          int64
-	Name        string
-	Description string
-	Restricted  bool
-	Crumbs      []Crumb
-	Children    []CategoryLink
-	EditURL     string // set for admins
-	// Entries are the entries filed here and in the subcategories.
-	Entries []EntryRow
-	Pager   Pager
-	// CanCreate lets the visitor file an entry in this category.
-	CanCreate bool
-}
-
 // Breadcrumb shows where a page sits in the category tree.
 templ Breadcrumb(crumbs []Crumb, current string) {
 	<nav class="breadcrumb" aria-label="Breadcrumb">
@@ -335,79 +310,4 @@ templ Breadcrumb(crumbs []Crumb, current string) {
 			<li aria-current="page">{ current }</li>
 		</ol>
 	</nav>
-}
-
-// CategoryLinks lists categories as rows.
-templ CategoryLinks(links []CategoryLink) {
-	<ul class="rows">
-		for _, link := range links {
-			<li>
-				<a class="row-link" href={ templ.SafeURL(link.URL) }>
-					<span class="row-link-main">
-						<span class="row-link-title">{ link.Name }</span>
-						if link.Description != "" {
-							<span class="row-link-desc">{ link.Description }</span>
-						}
-					</span>
-					if link.Restricted {
-						<span class="badge badge-dark">Restricted</span>
-					}
-					if link.Subcategories > 0 {
-						<span class="row-link-count">{ plural(link.Subcategories, "subcategory", "subcategories") }</span>
-					}
-				</a>
-			</li>
-		}
-	</ul>
-}
-
-// CategoryPage shows one category with its subcategories.
-templ CategoryPage(p Page, v CategoryView) {
-	@Layout(p) {
-		@Breadcrumb(v.Crumbs, v.Name)
-		<div class="page-head">
-			<div class="stack-sm">
-				<div class="row">
-					<h1>{ v.Name }</h1>
-					if v.Restricted {
-						<span class="badge badge-dark">Restricted</span>
-					}
-				</div>
-				if v.Description != "" {
-					<p class="muted">{ v.Description }</p>
-				}
-			</div>
-			<div class="row">
-				if v.EditURL != "" {
-					<a class="btn btn-secondary" href={ templ.SafeURL(v.EditURL) }>Edit category</a>
-				}
-				if v.CanCreate && v.Pager.Total > 0 {
-					<a class="btn btn-secondary" href={ templ.SafeURL(NewEntryURL(v.ID)) }>Add entry</a>
-				}
-			</div>
-		</div>
-		if len(v.Children) > 0 {
-			<section class="panel" aria-labelledby="sub-h">
-				<h2 class="panel-title" id="sub-h">Subcategories</h2>
-				@CategoryLinks(v.Children)
-			</section>
-		}
-		if v.Pager.Total > 0 {
-			<section class="panel" aria-labelledby="entries-h">
-				<h2 class="panel-title" id="entries-h">Entries <span class="count">{ strconv.Itoa(v.Pager.Total) }</span></h2>
-				@EntryRows(v.Entries, false)
-			</section>
-			@PagerNav(v.Pager)
-		} else {
-			<section class="panel empty">
-				<h2>No entries yet</h2>
-				if v.CanCreate {
-					<p>Entries filed in this category and its subcategories appear here.</p>
-					<p><a class="btn btn-primary" href={ templ.SafeURL(NewEntryURL(v.ID)) }>Create entry</a></p>
-				} else {
-					<p>Entries filed in this category and its subcategories will appear here.</p>
-				}
-			</section>
-		}
-	}
 }

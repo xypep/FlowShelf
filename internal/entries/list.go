@@ -30,9 +30,48 @@ type ListOptions struct {
 	// Query is a full-text search as typed (title, description, tags,
 	// author). With a query the best hits come first.
 	Query string
+	// VerifiedOnly keeps the entries a moderator has confirmed.
+	VerifiedOnly bool
+	// Tags keeps the entries that carry every one of these tags
+	// (normalised names).
+	Tags []string
+	// Sort is the order; see the Sort constants.
+	Sort Sort
 	// Page starts at 1.
 	Page    int
 	PerPage int
+}
+
+// Sort is the order of a listing.
+type Sort string
+
+const (
+	// SortDefault puts the latest change first; a search puts the best
+	// hits first.
+	SortDefault Sort = ""
+	// SortPopular ranks like the home page: views plus weighted downloads,
+	// with a bonus for verified entries.
+	SortPopular Sort = "popular"
+	// SortNewest puts what was published last first.
+	SortNewest Sort = "newest"
+	// SortDownloads puts the most downloaded entries first.
+	SortDownloads Sort = "downloads"
+)
+
+// newestFirst orders by publication; a draft counts from its last change.
+const newestFirst = "COALESCE(e.published_at, e.updated_at) DESC, e.id DESC"
+
+// orderSQL returns the ORDER BY of a sort. Only fixed SQL comes out of it.
+func (s Sort) orderSQL() string {
+	switch s {
+	case SortPopular:
+		return popularScore + " DESC, e.verified_at IS NULL, " + newestFirst
+	case SortNewest:
+		return newestFirst
+	case SortDownloads:
+		return "e.downloads DESC, " + newestFirst
+	}
+	return "e.updated_at DESC, e.id DESC"
 }
 
 // Summary is one row of a listing.
@@ -49,6 +88,11 @@ type Summary struct {
 	Visibility store.EntryVisibility
 	Status     store.EntryStatus
 	UpdatedAt  int64
+	Views      int64
+	Downloads  int64
+	Verified   bool
+	// Cover is nil for an entry without pictures.
+	Cover *Cover
 }
 
 // Listing is one page of entries.
@@ -81,24 +125,21 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 	}
 	listing.PerPage = min(listing.PerPage, MaxPerPage)
 
-	// The caller's node may stem from an older snapshot of the tree, so the
-	// category is looked up again by ID.
-	var root *categories.Node
-	if opts.Category != nil {
-		if root = tree.ByID(opts.Category.ID); root == nil {
-			return listing, nil
-		}
+	root, ok := resolve(tree, opts.Category)
+	if !ok {
+		return listing, nil
 	}
-	var categoryIDs []int64
-	for _, id := range tree.VisibleIDs(subject) {
-		if root == nil || tree.ByID(id).IsWithin(root) {
-			categoryIDs = append(categoryIDs, id)
-		}
-	}
-	condition, args := authz.EntryScopeOf(subject).ListedSQL("e", categoryIDs)
+	condition, args := authz.EntryScopeOf(subject).ListedSQL("e", idsWithin(tree, subject, root))
 	if opts.OwnerID != 0 {
 		condition += " AND e.owner_id = ?"
 		args = append(args, opts.OwnerID)
+	}
+	if opts.VerifiedOnly {
+		condition += " AND e.verified_at IS NOT NULL"
+	}
+	for _, tag := range opts.Tags {
+		condition += " AND EXISTS (SELECT 1 FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id = e.id AND t.name = ?)"
+		args = append(args, tag)
 	}
 	// Filter.Where already starts each of its conditions with " AND".
 	filterSQL, filterArgs := opts.Filter.Where("e.id")
@@ -107,7 +148,7 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 
 	// A search joins the full-text index; everything else stays the same,
 	// so a hit is never shown to someone the plain listing would not show it to.
-	from, snippet, order := "entries e", "''", "e.updated_at DESC, e.id DESC"
+	from, snippet, order := "entries e", "''", opts.Sort.orderSQL()
 	if search.Normalize(opts.Query) != "" {
 		match := search.Match(opts.Query)
 		if match == "" {
@@ -116,7 +157,10 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 		from += " JOIN " + search.Table + " ON " + search.Table + ".rowid = e.id"
 		condition = search.Table + " MATCH ? AND " + condition
 		args = append([]any{match}, args...)
-		snippet, order = search.Snippet, search.Relevance+", "+order
+		snippet = search.Snippet
+		if opts.Sort == SortDefault {
+			order = search.Relevance + ", " + order
+		}
 	}
 
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+from+" WHERE "+condition, args...).Scan(&listing.Total); err != nil {
@@ -127,8 +171,10 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT e.id, e.title, e.description, e.category_id, e.owner_id, u.username,
-		       e.visibility, e.status, e.updated_at, `+snippet+`
+		       e.visibility, e.status, e.updated_at, e.views, e.downloads, e.verified_at IS NOT NULL,
+		       COALESCE(i.id, 0), COALESCE(i.width, 0), COALESCE(i.height, 0), `+snippet+`
 		FROM `+from+` JOIN users u ON u.id = e.owner_id
+		LEFT JOIN `+coverJoin+`
 		WHERE `+condition+`
 		ORDER BY `+order+`
 		LIMIT ? OFFSET ?`,
@@ -141,9 +187,15 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 		var item Summary
 		var description, snippet string
 		var categoryID int64
+		cover := Cover{}
 		if err := rows.Scan(&item.ID, &item.Title, &description, &categoryID, &item.OwnerID, &item.OwnerName,
-			&item.Visibility, &item.Status, &item.UpdatedAt, &snippet); err != nil {
+			&item.Visibility, &item.Status, &item.UpdatedAt, &item.Views, &item.Downloads, &item.Verified,
+			&cover.ImageID, &cover.Width, &cover.Height, &snippet); err != nil {
 			return Listing{}, fmt.Errorf("read entry row: %w", err)
+		}
+		if cover.ImageID != 0 {
+			cover.EntryID = item.ID
+			item.Cover = &cover
 		}
 		item.Category = tree.ByID(categoryID)
 		item.Excerpt = markdown.Excerpt(description, excerptLength)

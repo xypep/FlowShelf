@@ -44,7 +44,7 @@ templ Card(c EntryCard, lazy bool) {
 	<a class="card" href={ templ.SafeURL(c.URL) }>
 		@cardPicture(c.Picture, cardSizes, lazy)
 		<span class="card-body">
-			if c.Verified || c.Pinned {
+			if c.Verified || c.Pinned || c.Badges.Marked() {
 				<span class="card-badges">
 					if c.Pinned {
 						@badgePinned()
@@ -52,11 +52,14 @@ templ Card(c EntryCard, lazy bool) {
 					if c.Verified {
 						@badgeVerified()
 					}
+					if c.Badges.Marked() {
+						@EntryBadgeList(c.Badges)
+					}
 				</span>
 			}
 			<span class="card-title">{ c.Title }</span>
 			<span class="card-meta">
-				<span class="card-where">{ c.Category }</span>
+				<span class="card-where">{ c.Line }</span>
 				<span class="num">{ FormatCount(c.Views) } { pluralWord(c.Views, "view", "views") }</span>
 			</span>
 		</span>

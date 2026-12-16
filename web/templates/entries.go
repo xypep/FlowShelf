@@ -336,6 +336,12 @@ type EntryBadges struct {
 // Any reports whether there is anything to show.
 func (b EntryBadges) Any() bool { return b.Draft || b.Visibility != "public" }
 
+// Marked reports whether a card has a state to show. Unlike Any, the zero
+// value counts as nothing: cards of public listings do not set badges.
+func (b EntryBadges) Marked() bool {
+	return b.Draft || b.Visibility == "private" || b.Visibility == "unlisted"
+}
+
 // EntryRow is one entry in a list.
 type EntryRow struct {
 	ID      int64

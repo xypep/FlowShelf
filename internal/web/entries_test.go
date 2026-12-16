@@ -693,7 +693,7 @@ func TestCategoryPageListsEntries(t *testing.T) {
 	addEntry(t, srv, "ulli", games, "My private", store.EntryPrivate, true)
 
 	viewer := signedIn(t, srv, "vera").get("/c/games").Body.String()
-	for _, want := range []string{"Shown to all", "From below", `Entries <span class="count">2</span>`} {
+	for _, want := range []string{"Shown to all", "From below", `<span class="category-count num">2 entries</span>`} {
 		if !strings.Contains(viewer, want) {
 			t.Errorf("viewer's list lacks %q", want)
 		}
@@ -706,7 +706,7 @@ func TestCategoryPageListsEntries(t *testing.T) {
 	owner := signedIn(t, srv, "ulli")
 	own := owner.get("/c/games").Body.String()
 	for _, want := range []string{"My draft", "My private", `<span class="badge badge-dashed">Draft</span>`, `<span class="badge badge-dark">Private</span>`,
-		`Entries <span class="count">4</span>`, `href="/entries/new?category=` + strconv.FormatInt(games, 10) + `"`} {
+		`<span class="category-count num">4 entries</span>`, `href="/entries/new?category=` + strconv.FormatInt(games, 10) + `"`} {
 		if !strings.Contains(own, want) {
 			t.Errorf("owner's list lacks %q", want)
 		}
@@ -737,7 +737,7 @@ func TestCategoryPagePaging(t *testing.T) {
 	}
 	viewer := signedIn(t, srv, "vera")
 	first := viewer.get("/c/games").Body.String()
-	if got := strings.Count(first, `class="row-link" href="/e/`); got != entries.DefaultPerPage {
+	if got := strings.Count(first, `class="card" href="/e/`); got != entries.DefaultPerPage {
 		t.Errorf("page 1 lists %d entries, want %d", got, entries.DefaultPerPage)
 	}
 	for _, want := range []string{"Page 1 of 2", `href="/c/games?page=2" rel="next"`, `aria-disabled="true">Previous page</span>`} {
@@ -746,7 +746,7 @@ func TestCategoryPagePaging(t *testing.T) {
 		}
 	}
 	second := viewer.get("/c/games?page=2").Body.String()
-	if got := strings.Count(second, `class="row-link" href="/e/`); got != 3 {
+	if got := strings.Count(second, `class="card" href="/e/`); got != 3 {
 		t.Errorf("page 2 lists %d entries, want 3", got)
 	}
 	for _, want := range []string{"Page 2 of 2", `href="/c/games" rel="prev"`, `aria-disabled="true">Next page</span>`} {

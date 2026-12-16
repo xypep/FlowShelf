@@ -96,7 +96,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 
 - [x] **4.1 Navbar + Account-Menü** (inkl. Theme-Umschalter, Overflow-Menü auf schmalen Screens, Such-Icon).
 - [x] **4.2 Home:** Kategorie-Viewer, Featured (Popular/Trending, verifizierte bevorzugt, angepinnte als Hero), „Roll the dice“, „Load more“.
-- [ ] **4.3 Kategorie-Ansicht:** Breadcrumb, Unterkategorie-Chips, Filter (Felder, Tags, Verified), Sortierung, Raster, Seitenwechsel – Filter per HTMX mit URL-Zustand.
+- [x] **4.3 Kategorie-Ansicht:** Breadcrumb, Unterkategorie-Chips, Filter (Felder, Tags, Verified), Sortierung, Raster, Seitenwechsel – Filter per HTMX mit URL-Zustand.
 - [ ] **4.4 Detailseite:** Galerie, Download-Box, Versionen, Sync-Status-Platzhalter, Beschreibung, Felder, Tags, Kommentare-Platzhalter, ähnliche Einträge.
 - [ ] **4.5 Upload/Bearbeiten:** Formular mit Kategorie-Feldern, Tags als Chips, Dropzone mit Fortschritt, Vorschaubilder, YouTube-Link, Sichtbarkeit, „Save draft“ / „Publish entry“.
 - [ ] **4.6 Library, Profil, Favorites, Collections** (Favorites/Collections zunächst als Seiten-Gerüst, Logik in Phase 5).

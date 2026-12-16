@@ -137,11 +137,14 @@ func TestCategoryRowsShowTheCountOnce(t *testing.T) {
 	minecraft := addCategory(t, srv, games, "Minecraft", store.CategoryInherit)
 	addCategory(t, srv, minecraft, "Farms", store.CategoryInherit)
 	addCategory(t, srv, minecraft, "Redstone", store.CategoryInherit)
-	// The rows of subcategories moved from the home page to the category
-	// page when the home page got its category viewer (4.2).
+	// The subcategories of a category page are chips since 4.3: each one is
+	// linked once and carries one number, the entries filed in it.
 	body := newClient(t, srv.Handler()).get("/c/games").Body.String()
-	if !strings.Contains(body, `<span class="row-link-count">2 subcategories</span>`) {
-		t.Error("the category page does not show the subcategory count exactly once")
+	if strings.Count(body, `href="/c/games/minecraft"`) != 1 || strings.Count(body, `class="chip-count num"`) != 2 {
+		t.Error("the category page does not show each subcategory with exactly one count")
+	}
+	if strings.Contains(body, "row-link-count") || strings.Contains(body, " subcategories<") {
+		t.Error("the category page counts subcategories next to the chips that name them")
 	}
 	// The viewer of the home page names the subcategories instead of counting them.
 	home := newClient(t, srv.Handler()).get("/").Body.String()

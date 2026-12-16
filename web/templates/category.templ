@@ -1,0 +1,298 @@
+package templates
+
+import "strconv"
+
+// CategoryPage lists what is filed in a category and below it: chips for
+// the subcategories, a filter, and the entries as cards.
+//
+// The filter is a plain GET form, so every state has an address and the
+// page works without scripts. With HTMX a change applies at once: only
+// the results (and the foot of the filter) are replaced, the form keeps
+// its focus, and the address follows.
+//
+// Enter in a text field is a change and, where the form has a default
+// button, a submit as well. The short delay on "change" lets the submit
+// take over (HTMX drops a pending delayed trigger when the next one
+// arrives), so one request goes out instead of two.
+templ CategoryPage(p Page, v CategoryView) {
+	@Layout(p) {
+		@Breadcrumb(v.Crumbs, v.Name)
+		<div class="page-head">
+			<div class="stack-sm">
+				<div class="category-title">
+					<h1>{ v.Name }</h1>
+					<span class="category-count num">{ plural(v.Total, "entry", "entries") }</span>
+					if v.Restricted {
+						<span class="badge badge-dark">Restricted</span>
+					}
+				</div>
+				if v.Description != "" {
+					<p class="muted">{ v.Description }</p>
+				}
+			</div>
+			<div class="row">
+				if v.EditURL != "" {
+					<a class="btn btn-secondary" href={ templ.SafeURL(v.EditURL) }>Edit category</a>
+				}
+				if v.CanCreate && v.Total > 0 {
+					<a class="btn btn-secondary" href={ templ.SafeURL(NewEntryURL(v.ID)) }>Add entry</a>
+				}
+			</div>
+		</div>
+		if len(v.Chips) > 0 {
+			@categoryChips(v.Chips)
+		}
+		if v.Total == 0 {
+			<section class="panel empty">
+				<h2>No entries yet</h2>
+				if v.CanCreate {
+					<p>Entries filed in this category and its subcategories appear here.</p>
+					<p><a class="btn btn-primary" href={ templ.SafeURL(NewEntryURL(v.ID)) }>Create entry</a></p>
+				} else {
+					<p>Entries filed in this category and its subcategories will appear here.</p>
+				}
+			</section>
+		} else {
+			<div
+				class="browse"
+				hx-target="#results"
+				hx-select="#results"
+				hx-select-oob="#filter-foot,#filter-count"
+				hx-swap="outerHTML"
+				hx-push-url="true"
+				hx-sync="this:replace"
+			>
+				@categoryFilter(v)
+				@categoryResults(v)
+			</div>
+		}
+	}
+}
+
+// categoryChips lead to the subcategories. They are navigation, not part
+// of the filter: every subcategory has its own page and fields.
+templ categoryChips(chips []CategoryChip) {
+	<nav class="chip-nav" aria-label="Subcategories">
+		<ul>
+			for _, chip := range chips {
+				<li>
+					<a
+						class="chip-link"
+						href={ templ.SafeURL(chip.URL) }
+						if chip.Current {
+							aria-current="page"
+						}
+					>
+						if chip.Restricted {
+							@IconLock()
+							<span class="visually-hidden">Restricted:</span>
+						}
+						{ chip.Name }
+						<span class="chip-count num">{ strconv.Itoa(chip.Count) }</span>
+					</a>
+				</li>
+			}
+		</ul>
+	</nav>
+}
+
+// categoryFilter is the filter card. On narrow screens it folds behind a
+// "Filters" button so the entries come first.
+templ categoryFilter(v CategoryView) {
+	<details class="filters">
+		<summary class="btn btn-secondary filters-toggle">
+			@IconFilter()
+			Filters
+			<span id="filter-count" class="filters-active num">
+				if v.Filter.Active > 0 {
+					{ strconv.Itoa(v.Filter.Active) }
+					<span class="visually-hidden">active</span>
+				}
+			</span>
+		</summary>
+		<form
+			id="filters"
+			class="panel filter"
+			method="get"
+			action={ templ.SafeURL(v.URL) }
+			aria-label="Filter entries"
+			hx-get={ v.URL }
+			hx-trigger="change delay:80ms, submit"
+		>
+			<div class="field">
+				<label class="label" for="filter-q">Search in { v.Name }</label>
+				<input
+					class="input"
+					type="search"
+					id="filter-q"
+					name={ CategoryQueryParam }
+					value={ v.Filter.Query }
+					maxlength="100"
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="search"
+				/>
+			</div>
+			<label class="filter-check filter-verified">
+				<span class="filter-check-label">Verified only</span>
+				<span class="filter-n num">{ strconv.Itoa(v.Filter.VerifiedCount) }</span>
+				<input type="checkbox" name={ CategoryVerifiedParam } value="1" checked?={ v.Filter.Verified }/>
+			</label>
+			for _, group := range v.Filter.Groups {
+				@filterGroup(group)
+			}
+			if len(v.Filter.Tags) > 0 {
+				<fieldset class="field">
+					<legend class="label">Tags</legend>
+					<div class="tag-picks">
+						for _, tag := range v.Filter.Tags {
+							<label class="tag-pick">
+								<input class="visually-hidden" type="checkbox" name={ CategoryTagParam } value={ tag.Name } checked?={ tag.Checked }/>
+								<span class="tag-pick-face">
+									{ tag.Name }
+									<span class="num">{ strconv.Itoa(tag.Count) }</span>
+								</span>
+							</label>
+						}
+					</div>
+				</fieldset>
+			}
+			<noscript>
+				<button class="btn btn-primary" type="submit">Apply filters</button>
+			</noscript>
+			@filterFoot(v)
+		</form>
+	</details>
+}
+
+// filterFoot closes the filter: the way back to everything and, on narrow
+// screens, the jump to the entries. HTMX replaces it with every change.
+templ filterFoot(v CategoryView) {
+	<div id="filter-foot" class="filter-foot">
+		<a class="btn btn-secondary filter-show" href="#results">Show { strconv.Itoa(v.Results.Pager.Total) } { v.Results.CountLabel() }</a>
+		if v.Filter.Active > 0 {
+			<a class="filter-clear" href={ templ.SafeURL(v.URL) }>Clear filters</a>
+		}
+	</div>
+}
+
+templ filterGroup(g FilterGroup) {
+	switch g.Kind {
+		case FilterKindOptions:
+			<fieldset class="field">
+				<legend class="label">{ g.Legend() }</legend>
+				<div class="filter-checks">
+					for _, option := range g.Options {
+						<label class="filter-check">
+							<input type="checkbox" name={ g.Name } value={ option.Value } checked?={ option.Checked }/>
+							<span class="filter-check-label">{ option.Label }</span>
+							<span class="filter-n num">{ strconv.Itoa(option.Count) }</span>
+						</label>
+					}
+				</div>
+			</fieldset>
+		case FilterKindYesNo:
+			<fieldset class="field">
+				<legend class="label">{ g.Legend() }</legend>
+				<div class="segmented filter-segmented">
+					@filterSegment(g, "", "Any")
+					@filterSegment(g, "yes", "Yes")
+					@filterSegment(g, "no", "No")
+				</div>
+			</fieldset>
+		case FilterKindRange:
+			<fieldset class="field">
+				<legend class="label">{ g.Legend() }</legend>
+				for _, r := range g.Ranges {
+					<div class={ "filter-range", templ.KV("filter-range-axis", r.Axis != "") }>
+						if r.Axis != "" {
+							<span class="filter-axis">{ r.Axis }</span>
+						}
+						<input
+							class="input"
+							type="text"
+							inputmode="decimal"
+							id={ r.MinName }
+							name={ r.MinName }
+							value={ r.Min }
+							placeholder="Min"
+							aria-label={ rangeLabel(g, r, "at least") }
+							autocomplete="off"
+						/>
+						<span class="filter-dash" aria-hidden="true">–</span>
+						<input
+							class="input"
+							type="text"
+							inputmode="decimal"
+							id={ r.MaxName }
+							name={ r.MaxName }
+							value={ r.Max }
+							placeholder="Max"
+							aria-label={ rangeLabel(g, r, "at most") }
+							autocomplete="off"
+						/>
+					</div>
+				}
+			</fieldset>
+		case FilterKindText:
+			<div class="field">
+				<label class="label" for={ g.Name }>{ g.Label } contains</label>
+				<input class="input" type="text" id={ g.Name } name={ g.Name } value={ g.Value } maxlength="200" autocomplete="off"/>
+			</div>
+	}
+}
+
+templ filterSegment(g FilterGroup, value, label string) {
+	<label class="segment-option">
+		<input class="visually-hidden" type="radio" name={ g.Name } value={ value } checked?={ g.Value == value }/>
+		<span class="segment">{ label }</span>
+	</label>
+}
+
+// categoryResults is the part a filter change replaces.
+templ categoryResults(v CategoryView) {
+	<section id="results" class="results" aria-label="Entries">
+		<div class="results-head">
+			<p class="results-summary">
+				<span><strong class="num">{ strconv.Itoa(v.Results.Pager.Total) }</strong> { v.Results.CountLabel() }</span>
+				for _, name := range v.Results.Applied {
+					<span class="results-applied">{ name }</span>
+				}
+			</p>
+			<div class="results-sort">
+				<label class="label" for="sort">Sort</label>
+				<select
+					class="select"
+					id="sort"
+					name={ CategorySortParam }
+					form="filters"
+					hx-get={ v.URL }
+					hx-include="#filters"
+					hx-trigger="change"
+				>
+					for _, choice := range v.Results.Sorts {
+						<option value={ choice.Value } selected?={ choice.Current }>{ choice.Label }</option>
+					}
+				</select>
+				<noscript>
+					<button class="btn btn-secondary" type="submit" form="filters">Sort entries</button>
+				</noscript>
+			</div>
+		</div>
+		if v.Results.Pager.Total == 0 {
+			<div class="panel empty">
+				<h2>No entries match</h2>
+				<p>Nothing in { v.Name } fits all of these filters. Remove one, or start over.</p>
+				<p><a class="btn btn-secondary" href={ templ.SafeURL(v.URL) }>Clear filters</a></p>
+			</div>
+		} else {
+			<div class="grid-cards">
+				for i, card := range v.Results.Cards {
+					@Card(card, i >= 6)
+				}
+			</div>
+			@PagerNav(v.Results.Pager)
+		}
+	</section>
+}
