@@ -1,0 +1,277 @@
+package templates
+
+import (
+	"github.com/xypep/flowshelf/web/static"
+	"strconv"
+)
+
+// versionFields are the two inputs that describe a version: its name and
+// what changed in it.
+templ versionFields(label, changelog, nameHint string, errs map[string]string) {
+	@Field(FieldProps{Label: "Version name", Name: "version", Value: label, Error: errs["version"],
+		Hint: nameHint, Optional: true, MaxLength: 32, Autocomplete: "off"})
+	<div class={ "field", templ.KV("has-error", errs["changelog"] != "") }>
+		<label for="f-changelog">Changes in this version <span class="optional">(optional)</span></label>
+		<textarea
+			class="textarea textarea-sm"
+			id="f-changelog"
+			name="changelog"
+			rows="3"
+			aria-invalid?={ errs["changelog"] != "" }
+			if errs["changelog"] != "" {
+				aria-describedby="f-changelog-hint f-changelog-error"
+			} else {
+				aria-describedby="f-changelog-hint"
+			}
+		>{ changelog }</textarea>
+		<span class="hint" id="f-changelog-hint">Shown next to the version. Markdown works.</span>
+		if errs["changelog"] != "" {
+			<span class="field-error" id="f-changelog-error">{ errs["changelog"] }</span>
+		}
+	</div>
+}
+
+// entryVersion is the part of the entry form about the current version,
+// the one the files of the form belong to, and about keeping older ones.
+templ entryVersion(f EntryForm) {
+	<fieldset class="fieldset">
+		<legend>Version</legend>
+		<div class="fieldset-stack">
+			@versionFields(f.VersionLabel, f.Changelog, "For example v1.2. Leave it empty to number versions automatically.", f.Errors)
+			<div class="field">
+				<input type="hidden" name="keep_versions_offered" value="1"/>
+				<label class="check">
+					<input type="checkbox" name="keep_versions" value="1" checked?={ f.KeepVersions } aria-describedby="f-keep-versions-hint"/>
+					<span>Keep older versions</span>
+				</label>
+				<span class="hint" id="f-keep-versions-hint">{ f.KeepVersionsHint() }</span>
+			</div>
+		</div>
+	</fieldset>
+}
+
+// entryVersions lists the versions of an entry on its edit page: where a
+// new version is added and old ones are deleted.
+templ entryVersions(p Page, f EntryForm) {
+	<section class="panel" aria-labelledby="versions-h">
+		<div class="panel-split">
+			<div class="panel-head">
+				<h2 class="panel-title" id="versions-h">Versions <span class="count">{ strconv.Itoa(len(f.Versions)) }</span></h2>
+				<p class="panel-desc">A new version replaces the files people download. The form above changes the current version.</p>
+			</div>
+			<a class="btn btn-secondary" href={ templ.SafeURL(NewVersionURL(f.ID)) }>Add version</a>
+		</div>
+		<ul class="version-list">
+			for _, version := range f.Versions {
+				<li class={ "version-row", templ.KV("version-current", version.Current) }>
+					<div class="version-main">
+						<span class="version-name">
+							{ version.Label }
+							if version.Current {
+								<span class="badge">Current</span>
+							}
+						</span>
+						<span class="file-note num">{ version.Summary() }</span>
+					</div>
+					<details class="disclosure version-delete">
+						<summary class="btn btn-ghost-danger btn-sm">Delete<span class="visually-hidden">{ " version " + version.Label }</span></summary>
+						<form class="version-delete-form" method="post" action={ templ.SafeURL(DeleteVersionURL(f.ID, version.ID)) }>
+							@CSRFField(p)
+							<p class="hint">{ version.DeleteNote() }</p>
+							<button class="btn btn-danger btn-sm" type="submit">Delete version { version.Label }</button>
+						</form>
+					</details>
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+// VersionFormPage is the form for a new version of an entry: which files
+// of the current version it keeps and which files are new.
+templ VersionFormPage(p Page, f VersionForm) {
+	@Layout(p.In("library")) {
+		<div class="entry-edit stack">
+			<div class="page-head">
+				<div class="panel-head">
+					<h1>New version</h1>
+					<p class="muted">of { f.EntryTitle }</p>
+				</div>
+				<a class="btn btn-ghost" href={ templ.SafeURL(EntryURL(f.EntryID)) }>View entry</a>
+			</div>
+			if len(f.Errors) > 0 {
+				@Notice("danger", "The version was not added", "Check the marked fields and try again.")
+			}
+			<form
+				class="panel form"
+				method="post"
+				action={ templ.SafeURL(VersionsURL(f.EntryID)) }
+				hx-boost="true"
+				hx-push-url="false"
+				hx-disabled-elt=".entry-actions .btn"
+			>
+				@CSRFField(p)
+				<input type="hidden" name="category" value={ strconv.FormatInt(f.CategoryID, 10) }/>
+				@versionFields(f.Label, f.Changelog, "For example v1.3. Leave it empty to use the next number.", f.Errors)
+				@versionFiles(f)
+				<div class="actions entry-actions">
+					<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(f.EntryID)) }>Discard version</a>
+					<button class="btn btn-primary" type="submit">Add version</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// versionFiles is the files part of the form for a new version: the files
+// of the current version (each with a "Keep" checkbox), finished uploads,
+// and the dropzone.
+templ versionFiles(f VersionForm) {
+	<div class={ "field", templ.KV("has-error", f.Errors["files"] != "") } role="group" aria-labelledby="f-files-label">
+		<span class="label" id="f-files-label">Files</span>
+		if len(f.Files) > 0 {
+			<span class="hint">Ticked files are carried over from { f.Current } as they are. A new file of the same name takes their place.</span>
+			<ul class="file-list">
+				for _, file := range f.Files {
+					<li class="file-row file-row-done">
+						<div class="file-row-main">
+							<span class="file-name">{ file.Name }</span>
+							<span class="file-note num">{ FormatBytes(file.Size) } · { f.Current }</span>
+						</div>
+						<label class="check">
+							<input type="checkbox" name="keep" value={ strconv.FormatInt(file.ID, 10) } checked?={ file.Keep }/>
+							<span>Keep<span class="visually-hidden">{ " " + file.Name }</span></span>
+						</label>
+					</li>
+				}
+			</ul>
+		}
+		<ul class="file-list" id="f-upload-list" hidden?={ len(f.Uploads) == 0 }>
+			for _, upload := range f.Uploads {
+				<li class="file-row file-row-done">
+					<div class="file-row-main">
+						<span class="file-name">{ upload.Name }</span>
+						<span class="file-note num">{ FormatBytes(upload.Size) } · Uploaded</span>
+					</div>
+					<input type="hidden" name="upload" value={ upload.ID }/>
+					<button class="btn btn-secondary btn-sm" type="button" data-upload-remove={ upload.ID } hidden>Remove file</button>
+				</li>
+			}
+		</ul>
+		<div
+			class="dropzone"
+			data-dropzone
+			data-endpoint={ UploadsPath }
+			data-list="f-upload-list"
+			data-status="f-files-status"
+			data-rules="f-files-hint"
+			hidden
+		>
+			<p class="dropzone-text">
+				Drop files here or
+				<label class="dropzone-browse" for="f-files">browse</label>
+			</p>
+			<input class="visually-hidden" type="file" id="f-files" multiple aria-describedby="f-files-hint"/>
+			@UploadHint(f.Upload, false)
+		</div>
+		if f.Storage != "" {
+			<p class="hint" id="f-files-storage">{ f.Storage }</p>
+		}
+		<noscript>
+			<p class="hint">Adding files needs JavaScript. Everything else on this page works without.</p>
+		</noscript>
+		<p class="hint" id="f-files-status" role="status"></p>
+		if f.Errors["files"] != "" {
+			<span class="field-error" id="f-files-error">{ f.Errors["files"] }</span>
+		}
+		if f.Fate() != "" {
+			<p class="hint">{ f.Fate() }</p>
+		}
+		<script src={ static.URL("js/upload.js") } defer></script>
+	</div>
+}
+
+// versionFileRows lists the files of a version on the entry page, each
+// with its download button.
+templ versionFileRows(version EntryVersion, canDownload bool) {
+	<ul class="file-list">
+		for _, file := range version.Files {
+			<li class="file-row file-row-done">
+				<div class="file-row-main">
+					<span class="file-name">{ file.Name }</span>
+					<span class="file-note num">{ file.Note() }</span>
+				</div>
+				if canDownload {
+					<a class="btn btn-secondary btn-sm" href={ templ.SafeURL(file.URL) } hx-boost="false" rel="nofollow" download>
+						Download
+						<span class="visually-hidden">{ file.Name + ", " + version.Label }</span>
+					</a>
+				}
+			</li>
+		}
+	</ul>
+}
+
+// entryFilesPanel shows the current version of an entry: its name, what
+// changed in it and its files. Older versions follow, folded.
+templ entryFilesPanel(v EntryView) {
+	<section class="panel" aria-labelledby="files-h">
+		<div class="panel-split">
+			<h2 class="panel-title" id="files-h">Files <span class="count">{ strconv.Itoa(len(v.Current.Files)) }</span></h2>
+			if v.CanEdit {
+				<a class="btn btn-secondary btn-sm" href={ templ.SafeURL(NewVersionURL(v.ID)) }>Add version</a>
+			}
+		</div>
+		<p class="version-line">
+			<span class="badge">{ v.Current.Label }</span>
+			<time class="subtle" datetime={ ISOTime(v.Current.CreatedAt) }>{ FormatDate(v.Current.CreatedAt) }</time>
+		</p>
+		if v.Current.ChangelogHTML != "" {
+			<div class="prose changelog">
+				@templ.Raw(v.Current.ChangelogHTML)
+			</div>
+		}
+		if len(v.Current.Files) > 0 {
+			@versionFileRows(*v.Current, v.CanDownload)
+		} else {
+			<p class="muted">This version has no files.</p>
+		}
+		if len(v.Older) > 0 {
+			<div class="version-older">
+				<h3 class="version-older-title">Older versions <span class="count">{ strconv.Itoa(len(v.Older)) }</span></h3>
+				<ul class="version-list">
+					for _, version := range v.Older {
+						<li>
+							<details class="disclosure version-fold">
+								<summary>
+									<span class="version-main">
+										<span class="version-name">{ version.Label }</span>
+										<span class="file-note num">{ version.Summary() }</span>
+									</span>
+								</summary>
+								<div class="version-body">
+									if version.ChangelogHTML != "" {
+										<div class="prose changelog">
+											@templ.Raw(version.ChangelogHTML)
+										</div>
+									}
+									if len(version.Files) > 0 {
+										@versionFileRows(version, v.CanDownload)
+									} else {
+										<p class="muted">This version has no files.</p>
+									}
+								</div>
+							</details>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+		if !v.CanDownload && v.HasFiles() {
+			<div class="file-gate">
+				<p class="muted">Downloading these files needs an account.</p>
+				<a class="btn btn-secondary" href={ templ.SafeURL(LoginURL(EntryURL(v.ID))) }>Sign in to download</a>
+			</div>
+		}
+	</section>
+}

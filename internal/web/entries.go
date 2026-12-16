@@ -49,6 +49,8 @@ func (s *Server) entryInput(r *http.Request) entries.Input {
 		Videos:         r.PostFormValue("videos"),
 		Tags:           r.PostFormValue("tags"),
 		Uploads:        r.PostForm["upload"],
+		VersionLabel:   r.PostFormValue("version"),
+		Changelog:      r.PostFormValue("changelog"),
 		Images:         r.PostForm["image"],
 		Cover:          positiveID(r.PostFormValue("cover")),
 		Form:           r.PostForm,
@@ -63,6 +65,12 @@ func (s *Server) entryInput(r *http.Request) entries.Input {
 		if id := positiveID(raw); id != 0 {
 			in.RemoveImages = append(in.RemoveImages, id)
 		}
+	}
+	// A checkbox that is not ticked sends nothing: the hidden field tells
+	// "switched off" from "not part of this form".
+	if r.PostFormValue("keep_versions_offered") != "" {
+		keep := r.PostFormValue("keep_versions") != ""
+		in.KeepVersions = &keep
 	}
 	// The switch is only part of the form on an instance open to visitors
 	// without an account. Elsewhere the stored setting is left alone.
@@ -79,15 +87,20 @@ func inputOf(e entries.Entry) entries.Input {
 	for i, id := range e.Videos {
 		links[i] = youtube.WatchURL(id)
 	}
-	return entries.Input{
+	in := entries.Input{
 		CategoryID: e.CategoryID, Title: e.Title, Description: e.Description, Visibility: e.Visibility,
 		OriginalAuthor: e.OriginalAuthor, SourceURL: e.SourceUrl, License: e.License,
 		AnonymousDownload: &e.AnonymousDownload,
+		KeepVersions:      &e.KeepVersions,
 		Videos:            strings.Join(links, "\n"),
 		Tags:              strings.Join(e.Tags, ", "),
 		Form:              fields.Encode(e.Fields, e.Values),
 		Publish:           e.Published(),
 	}
+	if len(e.Versions) > 0 {
+		in.VersionLabel, in.Changelog = e.Versions[0].Label, e.Versions[0].Changelog
+	}
+	return in
 }
 
 // ---- Building the form -------------------------------------------------------
@@ -161,10 +174,13 @@ type formTarget struct {
 	published bool
 	files     []store.EntryFile
 	images    []store.EntryImage
+	// versions are its versions, newest first; files are those of the
+	// first one.
+	versions []templates.EntryVersion
 }
 
 func targetOf(e entries.Entry) formTarget {
-	return formTarget{id: e.ID, published: e.Published(), files: e.Files, images: e.Images}
+	return formTarget{id: e.ID, published: e.Published(), files: e.Files, images: e.Images, versions: versionViews(e)}
 }
 
 // stagedUploads lists the finished uploads of one kind that a form names,
@@ -237,6 +253,14 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 		Uploads:                 s.stagedUploads(r, uploads.KindFile, in.Uploads),
 		ImageUploads:            s.stagedUploads(r, uploads.KindImage, in.Images),
 		ImageRules:              pictureHint(s.uploads.PictureRules()),
+		VersionLabel:            in.VersionLabel,
+		Changelog:               in.Changelog,
+		// Older versions are kept unless the form says otherwise.
+		KeepVersions: in.KeepVersions == nil || *in.KeepVersions,
+		Versions:     target.versions,
+	}
+	if len(target.versions) > 0 {
+		form.CurrentVersion = target.versions[0].Label
 	}
 	form.Images = formImages(target, in)
 	removing := map[int64]bool{}
@@ -440,11 +464,8 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
 		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
 	}
-	for _, file := range entry.Files {
-		view.Files = append(view.Files, templates.EntryFile{
-			Name: file.Name, Size: file.Size, Downloads: file.Downloads,
-			URL: templates.EntryFileURL(entry.ID, file.ID, file.Name),
-		})
+	if versions := versionViews(entry); len(versions) > 0 {
+		view.Current, view.Older = &versions[0], versions[1:]
 	}
 	for _, image := range entry.Images {
 		view.Pictures = append(view.Pictures, templates.PictureOf(entry.ID, image.ID, int(image.Width), int(image.Height)))

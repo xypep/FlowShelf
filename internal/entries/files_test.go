@@ -287,20 +287,26 @@ func TestFileCountIsLimited(t *testing.T) {
 	up := newUploader(f)
 	games := f.category(0, "Games", store.CategoryInherit)
 	id := f.create(f.ulli, input(games, "Full"))
+	// The files are written directly, into a version as the service makes it.
+	seeded, err := f.db.Exec(`INSERT INTO entry_versions (entry_id, label, created_at) VALUES (?, 'v1', 1)`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, _ := seeded.LastInsertId()
 	for i := range MaxFiles {
 		hash := fmt.Sprintf("%064d", i) // digits only: a well-formed hash
 		if _, err := f.db.Exec(`INSERT INTO blobs (hash, size, refs, created_at, unreferenced_since) VALUES (?, 1, 0, 1, 1)`, hash); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.db.Exec(`INSERT INTO entry_files (entry_id, blob_hash, name, size, content_type, position, created_at)
-			VALUES (?, ?, ?, 1, 'application/octet-stream', ?, 1)`, id, hash, fmt.Sprintf("file-%d", i), i); err != nil {
+		if _, err := f.db.Exec(`INSERT INTO entry_files (entry_id, version_id, blob_hash, name, size, content_type, position, created_at)
+			VALUES (?, ?, ?, ?, 1, 'application/octet-stream', ?, 1)`, id, version, hash, fmt.Sprintf("file-%d", i), i); err != nil {
 			t.Fatal(err)
 		}
 	}
 	change := input(games, "Full")
 	change.Uploads = []string{up.staged(f.ulli, "one-more.bin", "x")}
-	err := f.svc.Update(ctx, f.ulli, id, change)
-	if got := problems(t, err)["files"]; got != "An entry can hold at most 100 files." {
+	err = f.svc.Update(ctx, f.ulli, id, change)
+	if got := problems(t, err)["files"]; got != "A version can hold at most 100 files." {
 		t.Errorf("message = %q", got)
 	}
 	// Removing one in the same step makes room.

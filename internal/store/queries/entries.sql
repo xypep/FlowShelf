@@ -1,8 +1,8 @@
 -- name: CreateEntry :one
 INSERT INTO entries (category_id, owner_id, title, description, visibility, status,
-                     original_author, source_url, license, anonymous_download,
+                     original_author, source_url, license, anonymous_download, keep_versions,
                      created_at, updated_at, published_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, sqlc.arg(now), sqlc.arg(now), sqlc.narg(published_at))
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, sqlc.arg(now), sqlc.arg(now), sqlc.narg(published_at))
 RETURNING *;
 
 -- name: GetEntry :one
@@ -19,6 +19,7 @@ SET category_id        = sqlc.arg(category_id),
     source_url         = sqlc.arg(source_url),
     license            = sqlc.arg(license),
     anonymous_download = sqlc.arg(anonymous_download),
+    keep_versions      = sqlc.arg(keep_versions),
     updated_at         = sqlc.arg(now),
     published_at       = sqlc.narg(published_at)
 WHERE id = sqlc.arg(id);

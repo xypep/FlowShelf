@@ -38,6 +38,8 @@ var flashMessages = map[string]templates.Flash{
 	"entry-saved":              {Kind: "success", Text: "Entry saved."},
 	"entry-unpublished":        {Kind: "success", Text: "Entry moved to your drafts. It is no longer visible to others."},
 	"entry-deleted":            {Kind: "success", Text: "Entry deleted."},
+	"version-added":            {Kind: "success", Text: "Version added."},
+	"version-deleted":          {Kind: "success", Text: "Version deleted."},
 	"entry-delete-unconfirmed": {Kind: "danger", Text: "Tick the box to confirm that the entry should be deleted."},
 }
 

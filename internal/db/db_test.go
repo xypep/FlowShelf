@@ -3,6 +3,8 @@ package db
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -242,6 +244,120 @@ func TestEmbeddedMigrations(t *testing.T) {
 	}
 	if again, err := Migrate(ctx, conn, migrations.FS); err != nil || again != 0 {
 		t.Fatalf("second run: applied=%d err=%v", again, err)
+	}
+}
+
+// upTo returns the embedded migrations with a version of at most max.
+func upTo(t *testing.T, max string) fstest.MapFS {
+	t.Helper()
+	names, err := fs.Glob(migrations.FS, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fsys := fstest.MapFS{}
+	for _, name := range names {
+		if name[:4] > max {
+			continue
+		}
+		data, err := fs.ReadFile(migrations.FS, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fsys[name] = &fstest.MapFile{Data: data}
+	}
+	return fsys
+}
+
+// Migration 0015 rebuilds the table of files. An archive that already has
+// files keeps them, as the first version of their entry, and the reference
+// counts of the content stay right.
+func TestVersionsMigrationKeepsExistingFiles(t *testing.T) {
+	conn, _ := openTemp(t)
+	ctx := context.Background()
+	if _, err := Migrate(ctx, conn, upTo(t, "0014")); err != nil {
+		t.Fatalf("migrations up to 0014: %v", err)
+	}
+	hashA, hashB := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	seed := []string{
+		`INSERT INTO users (id, username, password_hash, status, role, created_at, updated_at) VALUES (1, 'ulli', 'x', 'active', 'uploader', 1, 1)`,
+		`INSERT INTO categories (id, slug, name, path, created_at, updated_at) VALUES (1, 'games', 'Games', 'games', 1, 1)`,
+		`INSERT INTO entries (id, category_id, owner_id, title, created_at, updated_at) VALUES (7, 1, 1, 'With files', 50, 50), (8, 1, 1, 'Without', 60, 60), (9, 1, 1, 'One file', 70, 70)`,
+		`INSERT INTO blobs (hash, size, refs, created_at, unreferenced_since) VALUES ('` + hashA + `', 3, 0, 1, 1), ('` + hashB + `', 5, 0, 1, 1)`,
+		// The triggers of 0011 count the references: A twice, B once.
+		`INSERT INTO entry_files (id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads) VALUES
+			(21, 7, '` + hashA + `', 'farm.txt', 3, 'text/plain', 0, 120, 4),
+			(22, 7, '` + hashB + `', 'readme.txt', 5, 'text/plain', 1, 100, 0),
+			(23, 9, '` + hashA + `', 'farm.txt', 3, 'text/plain', 0, 300, 9)`,
+	}
+	for _, statement := range seed {
+		if _, err := conn.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+
+	if _, err := Migrate(ctx, conn, migrations.FS); err != nil {
+		t.Fatalf("remaining migrations: %v", err)
+	}
+
+	rows, err := conn.QueryContext(ctx, `
+		SELECT f.id, f.entry_id, v.entry_id, v.label, v.created_at, f.name, f.downloads, f.position
+		FROM entry_files f JOIN entry_versions v ON v.id = f.version_id ORDER BY f.id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var id, entry, versionEntry, created, downloads, position int64
+		var label, name string
+		if err := rows.Scan(&id, &entry, &versionEntry, &label, &created, &name, &downloads, &position); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%d:%d/%d %s@%d %s dl=%d pos=%d", id, entry, versionEntry, label, created, name, downloads, position))
+	}
+	want := []string{
+		"21:7/7 v1@100 farm.txt dl=4 pos=0", // the version is as old as the oldest file
+		"22:7/7 v1@100 readme.txt dl=0 pos=1",
+		"23:9/9 v1@300 farm.txt dl=9 pos=0",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("files after the migration:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	var versions, keeping int
+	if err := conn.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM entry_versions), (SELECT COUNT(*) FROM entries WHERE keep_versions)`).Scan(&versions, &keeping); err != nil {
+		t.Fatal(err)
+	}
+	if versions != 2 || keeping != 3 {
+		t.Errorf("%d versions (want 2: none for the entry without files), %d entries keep older versions (want 3)", versions, keeping)
+	}
+
+	refs := func(hash string) (n int64) {
+		t.Helper()
+		if err := conn.QueryRowContext(ctx, `SELECT refs FROM blobs WHERE hash = ?`, hash).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if refs(hashA) != 2 || refs(hashB) != 1 {
+		t.Errorf("refs after the migration: A %d (want 2), B %d (want 1)", refs(hashA), refs(hashB))
+	}
+	// The rebuilt table counts references like the old one did.
+	if _, err := conn.ExecContext(ctx, `DELETE FROM entries WHERE id = 7`); err != nil {
+		t.Fatal(err)
+	}
+	if refs(hashA) != 1 || refs(hashB) != 0 {
+		t.Errorf("refs after deleting an entry: A %d (want 1), B %d (want 0)", refs(hashA), refs(hashB))
+	}
+	// A file name is unique within a version now, not within the entry.
+	if _, err := conn.ExecContext(ctx, `INSERT INTO entry_versions (id, entry_id, label, created_at) VALUES (90, 9, 'v2', 400)`); err != nil {
+		t.Fatal(err)
+	}
+	insert := `INSERT INTO entry_files (entry_id, version_id, blob_hash, name, size, content_type, position, created_at) VALUES (9, 90, '` + hashA + `', 'farm.txt', 3, 'text/plain', 0, 400)`
+	if _, err := conn.ExecContext(ctx, insert); err != nil {
+		t.Errorf("same name in the next version: %v", err)
+	}
+	if _, err := conn.ExecContext(ctx, insert); !IsUniqueViolation(err) {
+		t.Errorf("same name twice in one version: %v", err)
 	}
 }
 

@@ -68,6 +68,7 @@ type Entry struct {
 	UpdatedAt         int64
 	PublishedAt       *int64
 	Downloads         int64
+	KeepVersions      bool
 }
 
 type EntryDailyStat struct {
@@ -90,6 +91,7 @@ type EntryFieldValue struct {
 type EntryFile struct {
 	ID          int64
 	EntryID     int64
+	VersionID   int64
 	BlobHash    string
 	Name        string
 	Size        int64
@@ -121,6 +123,14 @@ type EntryTag struct {
 	EntryID  int64
 	TagID    int64
 	Position int64
+}
+
+type EntryVersion struct {
+	ID        int64
+	EntryID   int64
+	Label     string
+	Changelog string
+	CreatedAt int64
 }
 
 type EntryVideo struct {

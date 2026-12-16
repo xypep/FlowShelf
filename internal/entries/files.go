@@ -36,6 +36,11 @@ type fileChanges struct {
 type filePlace struct {
 	entryID int64 // 0 for an entry that does not exist yet
 	ownerID int64
+	// versionID is the current version of the entry, the one whose files
+	// the entry form changes; 0 when the entry has no version yet.
+	versionID int64
+	// keepsOlder is false when the older versions go away with this save.
+	keepsOlder bool
 	// limited is false when there are no rules to check against (no
 	// category was chosen, or the service runs without LimitFiles).
 	limited bool
@@ -78,22 +83,35 @@ func ruleProblem(name string, err error) string {
 	return name + " cannot be added."
 }
 
-// checkFiles resolves the uploads and removals named in a form and checks
-// them against the rules of the place. Problems are added to errs; only
-// database failures are returned.
-func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, place filePlace, in Input, errs validation.Errors) (fileChanges, error) {
-	var changes fileChanges
-	var broken []string // one sentence per file that breaks a rule
-	check := func(name string, size int64) {
-		if !place.limited {
-			return
-		}
-		if err := uploads.Check(place.rules, name, size); err != nil {
-			broken = append(broken, ruleProblem(name, err))
-		}
+// ruleCheck collects one sentence per file that breaks a rule of the place.
+type ruleCheck struct {
+	place  filePlace
+	broken []string
+}
+
+func (c *ruleCheck) file(name string, size int64) {
+	if !c.place.limited {
+		return
 	}
+	if err := uploads.Check(c.place.rules, name, size); err != nil {
+		c.broken = append(c.broken, ruleProblem(name, err))
+	}
+}
+
+// report adds the collected sentences to errs.
+func (c *ruleCheck) report(errs validation.Errors) {
+	if len(c.broken) > 0 {
+		errs.Add(filesField, strings.Join(c.broken, " "))
+	}
+}
+
+// checkUploads resolves the finished uploads a form names and checks them
+// against the rules of the place. Problems are added to errs or rules; only
+// database failures are returned.
+func checkUploads(ctx context.Context, q *store.Queries, subject authz.Subject, ids []string, rules *ruleCheck, errs validation.Errors) (fileChanges, error) {
+	var changes fileChanges
 	seen := map[string]bool{}
-	for _, id := range in.Uploads {
+	for _, id := range ids {
 		if id == "" || seen[id] {
 			continue
 		}
@@ -111,12 +129,24 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, pl
 		default:
 			// The upload was checked when it started, but possibly for
 			// another category, or before the rules changed.
-			check(row.Filename, row.Size)
+			rules.file(row.Filename, row.Size)
 			changes.added += row.Size
 			changes.attach = append(changes.attach, row)
 		}
 	}
+	return changes, nil
+}
 
+// checkFiles resolves the uploads and removals named in the entry form and
+// checks them against the rules of the place. The form changes the files of
+// the current version; older versions are only looked at when the entry
+// moves. Problems are added to errs; only database failures are returned.
+func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, place filePlace, in Input, errs validation.Errors) (fileChanges, error) {
+	rules := &ruleCheck{place: place}
+	changes, err := checkUploads(ctx, q, subject, in.Uploads, rules, errs)
+	if err != nil {
+		return changes, err
+	}
 	kept := 0
 	if place.entryID != 0 {
 		existing, err := q.ListEntryFiles(ctx, place.entryID)
@@ -128,50 +158,38 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, pl
 			wanted[id] = true
 		}
 		for _, file := range existing {
-			if wanted[file.ID] {
+			current := file.VersionID == place.versionID
+			switch {
+			case !current && !place.keepsOlder:
+				continue // goes away with its version
+			case current && wanted[file.ID]:
 				changes.remove = append(changes.remove, file.ID)
 				continue
+			case current:
+				kept++
 			}
-			kept++
 			if place.moved {
-				check(file.Name, file.Size)
+				rules.file(file.Name, file.Size)
 			}
 		}
 	}
-	if len(broken) > 0 {
-		errs.Add(filesField, strings.Join(broken, " "))
-	}
+	rules.report(errs)
 	if kept+len(changes.attach) > MaxFiles {
-		errs.Add(filesField, fmt.Sprintf("An entry can hold at most %d files.", MaxFiles))
+		errs.Add(filesField, fmt.Sprintf("A version can hold at most %d files.", MaxFiles))
 	}
 	return changes, nil
 }
 
-// saveFiles applies the checked changes: removals first, then the new
-// files. An attached upload stops being an upload; the content keeps its
-// reference through the new file (see the triggers of migration 0011).
-func saveFiles(ctx context.Context, q *store.Queries, entryID int64, changes fileChanges, now int64) error {
-	for _, id := range changes.remove {
-		if _, err := q.DeleteEntryFile(ctx, store.DeleteEntryFileParams{ID: id, EntryID: entryID}); err != nil {
-			return fmt.Errorf("remove entry file: %w", err)
-		}
-	}
-	if len(changes.attach) == 0 {
-		return nil
-	}
-	names, err := q.EntryFileNames(ctx, entryID)
-	if err != nil {
-		return fmt.Errorf("list entry file names: %w", err)
-	}
-	taken := make(map[string]bool, len(names))
-	for _, name := range names {
-		taken[strings.ToLower(name)] = true
-	}
-	for _, upload := range changes.attach {
+// attachFiles turns finished uploads into files of a version. taken holds
+// the lower-cased names the version already uses. An attached upload stops
+// being an upload; the content keeps its reference through the new file
+// (see the triggers of migration 0011).
+func attachFiles(ctx context.Context, q *store.Queries, entryID, versionID int64, attach []store.Upload, taken map[string]bool, now int64) error {
+	for _, upload := range attach {
 		name := freeName(upload.Filename, taken)
 		taken[strings.ToLower(name)] = true
 		_, err := q.AddEntryFile(ctx, store.AddEntryFileParams{
-			EntryID: entryID, BlobHash: *upload.BlobHash, Name: name,
+			EntryID: entryID, VersionID: versionID, BlobHash: *upload.BlobHash, Name: name,
 			Size: upload.Size, ContentType: upload.ContentType, Now: now,
 		})
 		if err != nil {
@@ -184,8 +202,21 @@ func saveFiles(ctx context.Context, q *store.Queries, entryID int64, changes fil
 	return nil
 }
 
+// takenNames lists the file names of a version, lower-cased.
+func takenNames(ctx context.Context, q *store.Queries, versionID int64) (map[string]bool, error) {
+	files, err := q.ListVersionFiles(ctx, versionID)
+	if err != nil {
+		return nil, fmt.Errorf("list version files: %w", err)
+	}
+	taken := make(map[string]bool, len(files))
+	for _, file := range files {
+		taken[strings.ToLower(file.Name)] = true
+	}
+	return taken, nil
+}
+
 // freeName returns name, or "name (2).ext", "name (3).ext", ... when the
-// entry already has a file of that name. Names differing only in case
+// version already has a file of that name. Names differing only in case
 // count as the same: they would collide on many file systems after a
 // download.
 func freeName(name string, taken map[string]bool) string {

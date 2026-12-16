@@ -10,15 +10,16 @@ import (
 )
 
 const addEntryFile = `-- name: AddEntryFile :one
-INSERT INTO entry_files (entry_id, blob_hash, name, size, content_type, position, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5,
-        (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files f WHERE f.entry_id = ?1),
-        ?6)
-RETURNING id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads
+INSERT INTO entry_files (entry_id, version_id, blob_hash, name, size, content_type, position, created_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+        (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files f WHERE f.version_id = ?2),
+        ?7)
+RETURNING id, entry_id, version_id, blob_hash, name, size, content_type, position, created_at, downloads
 `
 
 type AddEntryFileParams struct {
 	EntryID     int64
+	VersionID   int64
 	BlobHash    string
 	Name        string
 	Size        int64
@@ -29,6 +30,7 @@ type AddEntryFileParams struct {
 func (q *Queries) AddEntryFile(ctx context.Context, arg AddEntryFileParams) (EntryFile, error) {
 	row := q.db.QueryRowContext(ctx, addEntryFile,
 		arg.EntryID,
+		arg.VersionID,
 		arg.BlobHash,
 		arg.Name,
 		arg.Size,
@@ -39,6 +41,7 @@ func (q *Queries) AddEntryFile(ctx context.Context, arg AddEntryFileParams) (Ent
 	err := row.Scan(
 		&i.ID,
 		&i.EntryID,
+		&i.VersionID,
 		&i.BlobHash,
 		&i.Name,
 		&i.Size,
@@ -119,6 +122,38 @@ func (q *Queries) CompleteUpload(ctx context.Context, arg CompleteUploadParams) 
 	return err
 }
 
+const copyFileToVersion = `-- name: CopyFileToVersion :execrows
+INSERT INTO entry_files (entry_id, version_id, blob_hash, name, size, content_type, position, created_at)
+SELECT f.entry_id, ?1, f.blob_hash, f.name, f.size, f.content_type,
+       (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files t WHERE t.version_id = ?1),
+       ?2
+FROM entry_files f
+WHERE f.id = ?3 AND f.version_id = ?4
+`
+
+type CopyFileToVersionParams struct {
+	ToVersion   int64
+	Now         int64
+	ID          int64
+	FromVersion int64
+}
+
+// Carries a file of one version over to another version of the same entry.
+// It is the same content under the same name; its download count starts
+// anew. Like a new file it goes to the end of the version it joins.
+func (q *Queries) CopyFileToVersion(ctx context.Context, arg CopyFileToVersionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, copyFileToVersion,
+		arg.ToVersion,
+		arg.Now,
+		arg.ID,
+		arg.FromVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countDailyDownload = `-- name: CountDailyDownload :exec
 INSERT INTO entry_daily_stats (entry_id, day, downloads) VALUES (?1, ?2, 1)
 ON CONFLICT (entry_id, day) DO UPDATE SET downloads = downloads + 1
@@ -142,17 +177,6 @@ UPDATE entries SET downloads = downloads + 1 WHERE id = ?
 func (q *Queries) CountEntryDownload(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, countEntryDownload, id)
 	return err
-}
-
-const countEntryFiles = `-- name: CountEntryFiles :one
-SELECT COUNT(*) FROM entry_files WHERE entry_id = ?
-`
-
-func (q *Queries) CountEntryFiles(ctx context.Context, entryID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countEntryFiles, entryID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
 
 const countFileDownload = `-- name: CountFileDownload :execrows
@@ -254,16 +278,16 @@ func (q *Queries) DailyDownloads(ctx context.Context, entryID int64) ([]DailyDow
 }
 
 const deleteEntryFile = `-- name: DeleteEntryFile :execrows
-DELETE FROM entry_files WHERE id = ?1 AND entry_id = ?2
+DELETE FROM entry_files WHERE id = ?1 AND version_id = ?2
 `
 
 type DeleteEntryFileParams struct {
-	ID      int64
-	EntryID int64
+	ID        int64
+	VersionID int64
 }
 
 func (q *Queries) DeleteEntryFile(ctx context.Context, arg DeleteEntryFileParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteEntryFile, arg.ID, arg.EntryID)
+	result, err := q.db.ExecContext(ctx, deleteEntryFile, arg.ID, arg.VersionID)
 	if err != nil {
 		return 0, err
 	}
@@ -299,54 +323,6 @@ func (q *Queries) DeleteUpload(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected()
 }
 
-const entryFileNames = `-- name: EntryFileNames :many
-SELECT name FROM entry_files WHERE entry_id = ?
-`
-
-func (q *Queries) EntryFileNames(ctx context.Context, entryID int64) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, entryFileNames, entryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		items = append(items, name)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getEntryFile = `-- name: GetEntryFile :one
-SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE id = ?
-`
-
-func (q *Queries) GetEntryFile(ctx context.Context, id int64) (EntryFile, error) {
-	row := q.db.QueryRowContext(ctx, getEntryFile, id)
-	var i EntryFile
-	err := row.Scan(
-		&i.ID,
-		&i.EntryID,
-		&i.BlobHash,
-		&i.Name,
-		&i.Size,
-		&i.ContentType,
-		&i.Position,
-		&i.CreatedAt,
-		&i.Downloads,
-	)
-	return i, err
-}
-
 const getEntryImage = `-- name: GetEntryImage :one
 SELECT id, entry_id, blob_hash, size, width, height, position, created_at FROM entry_images WHERE id = ?1 AND entry_id = ?2
 `
@@ -373,7 +349,7 @@ func (q *Queries) GetEntryImage(ctx context.Context, arg GetEntryImageParams) (E
 }
 
 const getFileOfEntry = `-- name: GetFileOfEntry :one
-SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE id = ?1 AND entry_id = ?2
+SELECT id, entry_id, version_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE id = ?1 AND entry_id = ?2
 `
 
 type GetFileOfEntryParams struct {
@@ -387,6 +363,7 @@ func (q *Queries) GetFileOfEntry(ctx context.Context, arg GetFileOfEntryParams) 
 	err := row.Scan(
 		&i.ID,
 		&i.EntryID,
+		&i.VersionID,
 		&i.BlobHash,
 		&i.Name,
 		&i.Size,
@@ -424,9 +401,10 @@ func (q *Queries) GetUpload(ctx context.Context, id string) (Upload, error) {
 }
 
 const listEntryFiles = `-- name: ListEntryFiles :many
-SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE entry_id = ? ORDER BY position, id
+SELECT id, entry_id, version_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE entry_id = ? ORDER BY version_id, position, id
 `
 
+// The files of all versions of an entry.
 func (q *Queries) ListEntryFiles(ctx context.Context, entryID int64) ([]EntryFile, error) {
 	rows, err := q.db.QueryContext(ctx, listEntryFiles, entryID)
 	if err != nil {
@@ -439,6 +417,7 @@ func (q *Queries) ListEntryFiles(ctx context.Context, entryID int64) ([]EntryFil
 		if err := rows.Scan(
 			&i.ID,
 			&i.EntryID,
+			&i.VersionID,
 			&i.BlobHash,
 			&i.Name,
 			&i.Size,
@@ -528,6 +507,44 @@ func (q *Queries) ListIdleUploads(ctx context.Context, arg ListIdleUploadsParams
 	return items, nil
 }
 
+const listVersionFiles = `-- name: ListVersionFiles :many
+SELECT id, entry_id, version_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE version_id = ? ORDER BY position, id
+`
+
+func (q *Queries) ListVersionFiles(ctx context.Context, versionID int64) ([]EntryFile, error) {
+	rows, err := q.db.QueryContext(ctx, listVersionFiles, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EntryFile{}
+	for rows.Next() {
+		var i EntryFile
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.VersionID,
+			&i.BlobHash,
+			&i.Name,
+			&i.Size,
+			&i.ContentType,
+			&i.Position,
+			&i.CreatedAt,
+			&i.Downloads,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveEntryImageFirst = `-- name: MoveEntryImageFirst :exec
 UPDATE entry_images
 SET position = (SELECT MIN(position) - 1 FROM entry_images i WHERE i.entry_id = ?1)
@@ -570,7 +587,10 @@ func (q *Queries) SaveUploadProgress(ctx context.Context, arg SaveUploadProgress
 
 const storageUsedByUser = `-- name: StorageUsedByUser :one
 SELECT CAST(
-    COALESCE((SELECT SUM(f.size) FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE e.owner_id = ?1), 0)
+    COALESCE((SELECT SUM(d.size) FROM (
+        SELECT DISTINCT f.entry_id, f.blob_hash, f.size
+        FROM entry_files f JOIN entries e ON e.id = f.entry_id
+        WHERE e.owner_id = ?1) d), 0)
   + COALESCE((SELECT SUM(i.size) FROM entry_images i JOIN entries e ON e.id = i.entry_id WHERE e.owner_id = ?1), 0)
   + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = ?1), 0)
 AS INTEGER) AS used
@@ -578,6 +598,8 @@ AS INTEGER) AS used
 
 // What counts against a member's quota: the files and pictures of their
 // entries and their uploads, finished or not, at their full declared size.
+// Files of all versions count; the same content counts once per entry, so
+// a file carried over to the next version does not count again.
 func (q *Queries) StorageUsedByUser(ctx context.Context, userID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, storageUsedByUser, userID)
 	var used int64

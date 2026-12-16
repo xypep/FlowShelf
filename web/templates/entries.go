@@ -102,6 +102,16 @@ type EntryForm struct {
 	Uploads []EntryFormUpload
 	// Upload are the rules for files in the chosen category.
 	Upload UploadHintData
+	// VersionLabel and Changelog describe the current version, the one
+	// the files of the form belong to. CurrentVersion is the name it is
+	// stored under; "" when the entry has no version yet.
+	VersionLabel   string
+	Changelog      string
+	CurrentVersion string
+	// KeepVersions is the state of the "Keep older versions" switch.
+	KeepVersions bool
+	// Versions are the versions of the entry, newest first.
+	Versions []EntryVersion
 	// Images are the pictures the entry already shows, ImageUploads
 	// finished picture uploads that are added when the form is saved.
 	Images       []EntryFormImage
@@ -148,6 +158,118 @@ type EntryFormUpload struct {
 	ID   string
 	Name string
 	Size int64
+}
+
+// OlderVersions counts the versions behind the current one.
+func (f EntryForm) OlderVersions() int {
+	if len(f.Versions) == 0 {
+		return 0
+	}
+	return len(f.Versions) - 1
+}
+
+// KeepVersionsHint explains the "Keep older versions" switch, and what
+// switching it off would remove.
+func (f EntryForm) KeepVersionsHint() string {
+	hint := "When you add a new version, the one before it stays available for download."
+	switch older := f.OlderVersions(); {
+	case older == 1:
+		hint += " Switching this off removes the older version and its files when you save."
+	case older > 1:
+		hint += " Switching this off removes the " + strconv.Itoa(older) + " older versions and their files when you save."
+	}
+	return hint
+}
+
+// EntryVersion is a version of an entry with its files.
+type EntryVersion struct {
+	ID        int64
+	Label     string
+	CreatedAt int64
+	// ChangelogHTML is sanitised, see package markdown.
+	ChangelogHTML string
+	Files         []EntryFile
+	// Size is what the files weigh together.
+	Size int64
+	// Current marks the newest version, the one people download.
+	Current bool
+}
+
+// Summary describes the version in one line: "Dec 12, 2026 · 2 files · 4.2 KB".
+func (v EntryVersion) Summary() string {
+	if len(v.Files) == 0 {
+		return FormatDate(v.CreatedAt) + " · No files"
+	}
+	return FormatDate(v.CreatedAt) + " · " + plural(len(v.Files), "file", "files") + " · " + FormatBytes(v.Size)
+}
+
+// DeleteNote says what deleting the version removes.
+func (v EntryVersion) DeleteNote() string {
+	what := v.Label
+	if len(v.Files) > 0 {
+		what += " and its " + plural(len(v.Files), "file", "files")
+	}
+	if v.Current {
+		return "Deletes " + what + " for good. The version before it becomes the current one."
+	}
+	return "Deletes " + what + " for good."
+}
+
+// NewVersionURL is the form for a new version of an entry.
+func NewVersionURL(entryID int64) string { return EntryURL(entryID) + "/versions/new" }
+
+// VersionsURL is where a new version is sent.
+func VersionsURL(entryID int64) string { return EntryURL(entryID) + "/versions" }
+
+// DeleteVersionURL is where the deletion of a version is sent.
+func DeleteVersionURL(entryID, versionID int64) string {
+	return fmt.Sprintf("%s/versions/%d/delete", EntryURL(entryID), versionID)
+}
+
+// VersionFormFile is a file of the current version in the form for a new
+// version.
+type VersionFormFile struct {
+	ID   int64
+	Name string
+	Size int64
+	// Keep is the state of its "Keep" checkbox.
+	Keep bool
+}
+
+// VersionForm is the form for a new version of an entry.
+type VersionForm struct {
+	EntryID    int64
+	EntryTitle string
+	// CategoryID is the category of the entry: its rules apply to the files.
+	CategoryID int64
+	// Current is the name of the version the new one replaces; "" when
+	// the entry has none.
+	Current string
+	// KeepVersions says whether the replaced version stays available.
+	KeepVersions bool
+
+	Label     string
+	Changelog string
+	// Files are the files of the current version, Uploads finished
+	// uploads that become files of the new one.
+	Files   []VersionFormFile
+	Uploads []EntryFormUpload
+	Upload  UploadHintData
+	// Storage says how much of their quota the member uses; empty when
+	// their role has no quota.
+	Storage string
+	Errors  map[string]string
+}
+
+// Fate says what happens to the version that is replaced.
+func (f VersionForm) Fate() string {
+	switch {
+	case f.Current == "":
+		return ""
+	case f.KeepVersions:
+		return f.Current + " stays available as an older version."
+	}
+	return "This entry keeps only its newest version: " + f.Current + " and the files you do not keep are removed."
 }
 
 // EntryFile is a file on the entry page.
@@ -326,12 +448,28 @@ type EntryView struct {
 	Details         []EntryDetail
 	Tags            []string
 	Videos          []EntryVideo
-	Files           []EntryFile
-	Pictures        []Picture
-	CanEdit         bool
+	// Current is the version people download, nil when the entry has no
+	// version. Older are the versions before it, newest first.
+	Current  *EntryVersion
+	Older    []EntryVersion
+	Pictures []Picture
+	CanEdit  bool
 	// CanDownload is false for visitors without an account on entries
 	// whose owner did not allow downloads without one.
 	CanDownload bool
+}
+
+// HasFiles reports whether any version of the entry has a file.
+func (v EntryView) HasFiles() bool {
+	if v.Current != nil && len(v.Current.Files) > 0 {
+		return true
+	}
+	for _, version := range v.Older {
+		if len(version.Files) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // LibraryView is the data of the "your entries" page.

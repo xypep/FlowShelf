@@ -60,8 +60,11 @@ type Entry struct {
 	Tags   []string
 	// Videos are YouTube video IDs in the order entered.
 	Videos []string
-	// Files are the files of the entry in the order they were added.
-	Files []store.EntryFile
+	// Versions are the versions of the entry with their files, newest
+	// first. Files are the files of the current version in the order they
+	// were added.
+	Versions []Version
+	Files    []store.EntryFile
 	// Images are the pictures of the entry; the first one is its cover.
 	Images []store.EntryImage
 	// CanDownload says whether the subject the entry was loaded for may
@@ -98,8 +101,19 @@ type Input struct {
 	Tags string
 	// Uploads are IDs of finished uploads to attach as files; they must
 	// belong to the acting member. RemoveFiles are IDs of files to drop.
+	// Both change the current version of the entry (see AddVersion for a
+	// new one).
 	Uploads     []string
 	RemoveFiles []int64
+	// VersionLabel names the current version ("v2.3"). Empty keeps the
+	// name, or numbers a version that does not exist yet. Changelog says
+	// what changed in it.
+	VersionLabel string
+	Changelog    string
+	// KeepVersions says whether the entry keeps its older versions. Off
+	// removes them with this save. nil keeps the stored setting (on for a
+	// new entry).
+	KeepVersions *bool
 	// Images are IDs of finished picture uploads to show on the entry,
 	// RemoveImages IDs of pictures to drop. Cover names a picture of the
 	// entry that becomes its first one (0 keeps the order).
@@ -162,6 +176,7 @@ func (s *Service) Create(ctx context.Context, subject authz.Subject, in Input) (
 			Visibility: checked.visibility, Status: status(in.Publish),
 			OriginalAuthor: checked.author, SourceUrl: checked.source, License: checked.license,
 			AnonymousDownload: in.AnonymousDownload != nil && *in.AnonymousDownload,
+			KeepVersions:      checked.version.keepOlder,
 			Now:               now,
 		}
 		if in.Publish {
@@ -210,6 +225,7 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 			Visibility: checked.visibility, Status: status(in.Publish),
 			OriginalAuthor: checked.author, SourceUrl: checked.source, License: checked.license,
 			AnonymousDownload: current.AnonymousDownload,
+			KeepVersions:      checked.version.keepOlder,
 			Now:               now,
 			// The first publication date stays, even through a spell as draft.
 			PublishedAt: current.PublishedAt,
@@ -285,8 +301,11 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 	if entry.Videos, err = s.q.ListEntryVideos(ctx, id); err != nil {
 		return Entry{}, fmt.Errorf("list entry videos: %w", err)
 	}
-	if entry.Files, err = s.q.ListEntryFiles(ctx, id); err != nil {
-		return Entry{}, fmt.Errorf("list entry files: %w", err)
+	if entry.Versions, err = loadVersions(ctx, s.q, id); err != nil {
+		return Entry{}, err
+	}
+	if len(entry.Versions) > 0 {
+		entry.Files = entry.Versions[0].Files
 	}
 	if entry.Images, err = s.q.ListEntryImages(ctx, id); err != nil {
 		return Entry{}, fmt.Errorf("list entry pictures: %w", err)
@@ -335,6 +354,7 @@ type checked struct {
 	values                  fields.Values
 	tags                    []string
 	videos                  []string
+	version                 versionChange
 	files                   fileChanges
 	images                  imageChanges
 }
@@ -381,10 +401,18 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, subject authz.
 		mergeErrors(errs, err)
 	}
 	out.videos = parseVideos(in.Videos, errs)
+	var versions []store.EntryVersion
+	if current != nil {
+		if versions, err = q.ListEntryVersions(ctx, current.ID); err != nil {
+			return out, fmt.Errorf("list entry versions: %w", err)
+		}
+	}
+	out.version = checkVersion(current, versions, in, errs)
 	place, err := s.filePlace(ctx, q, subject, current, node)
 	if err != nil {
 		return out, err
 	}
+	place.versionID, place.keepsOlder = out.version.id, out.version.keepOlder
 	if out.files, err = checkFiles(ctx, q, subject, place, in, errs); err != nil {
 		return out, err
 	}
@@ -455,7 +483,7 @@ func saveParts(ctx context.Context, q *store.Queries, id int64, c checked, now i
 	if err := fields.Save(ctx, q, id, c.fields, c.values); err != nil {
 		return err
 	}
-	if err := saveFiles(ctx, q, id, c.files, now); err != nil {
+	if err := saveVersion(ctx, q, id, c.version, c.files, now); err != nil {
 		return err
 	}
 	if err := saveImages(ctx, q, id, c.images, now); err != nil {

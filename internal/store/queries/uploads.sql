@@ -28,26 +28,32 @@ SELECT COUNT(*) FROM uploads WHERE owner_id = ?;
 SELECT id FROM uploads WHERE updated_at <= sqlc.arg(cutoff) ORDER BY updated_at LIMIT sqlc.arg(max_rows);
 
 -- name: AddEntryFile :one
-INSERT INTO entry_files (entry_id, blob_hash, name, size, content_type, position, created_at)
-VALUES (sqlc.arg(entry_id), sqlc.arg(blob_hash), sqlc.arg(name), sqlc.arg(size), sqlc.arg(content_type),
-        (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files f WHERE f.entry_id = sqlc.arg(entry_id)),
+INSERT INTO entry_files (entry_id, version_id, blob_hash, name, size, content_type, position, created_at)
+VALUES (sqlc.arg(entry_id), sqlc.arg(version_id), sqlc.arg(blob_hash), sqlc.arg(name), sqlc.arg(size), sqlc.arg(content_type),
+        (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files f WHERE f.version_id = sqlc.arg(version_id)),
         sqlc.arg(now))
 RETURNING *;
 
--- name: ListEntryFiles :many
-SELECT * FROM entry_files WHERE entry_id = ? ORDER BY position, id;
+-- name: CopyFileToVersion :execrows
+-- Carries a file of one version over to another version of the same entry.
+-- It is the same content under the same name; its download count starts
+-- anew. Like a new file it goes to the end of the version it joins.
+INSERT INTO entry_files (entry_id, version_id, blob_hash, name, size, content_type, position, created_at)
+SELECT f.entry_id, sqlc.arg(to_version), f.blob_hash, f.name, f.size, f.content_type,
+       (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files t WHERE t.version_id = sqlc.arg(to_version)),
+       sqlc.arg(now)
+FROM entry_files f
+WHERE f.id = sqlc.arg(id) AND f.version_id = sqlc.arg(from_version);
 
--- name: GetEntryFile :one
-SELECT * FROM entry_files WHERE id = ?;
+-- name: ListEntryFiles :many
+-- The files of all versions of an entry.
+SELECT * FROM entry_files WHERE entry_id = ? ORDER BY version_id, position, id;
+
+-- name: ListVersionFiles :many
+SELECT * FROM entry_files WHERE version_id = ? ORDER BY position, id;
 
 -- name: DeleteEntryFile :execrows
-DELETE FROM entry_files WHERE id = sqlc.arg(id) AND entry_id = sqlc.arg(entry_id);
-
--- name: CountEntryFiles :one
-SELECT COUNT(*) FROM entry_files WHERE entry_id = ?;
-
--- name: EntryFileNames :many
-SELECT name FROM entry_files WHERE entry_id = ?;
+DELETE FROM entry_files WHERE id = sqlc.arg(id) AND version_id = sqlc.arg(version_id);
 
 -- name: AddEntryImage :one
 INSERT INTO entry_images (entry_id, blob_hash, size, width, height, position, created_at)
@@ -77,8 +83,13 @@ SELECT COUNT(*) FROM entry_images WHERE blob_hash = ?;
 -- name: StorageUsedByUser :one
 -- What counts against a member's quota: the files and pictures of their
 -- entries and their uploads, finished or not, at their full declared size.
+-- Files of all versions count; the same content counts once per entry, so
+-- a file carried over to the next version does not count again.
 SELECT CAST(
-    COALESCE((SELECT SUM(f.size) FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE e.owner_id = sqlc.arg(user_id)), 0)
+    COALESCE((SELECT SUM(d.size) FROM (
+        SELECT DISTINCT f.entry_id, f.blob_hash, f.size
+        FROM entry_files f JOIN entries e ON e.id = f.entry_id
+        WHERE e.owner_id = sqlc.arg(user_id)) d), 0)
   + COALESCE((SELECT SUM(i.size) FROM entry_images i JOIN entries e ON e.id = i.entry_id WHERE e.owner_id = sqlc.arg(user_id)), 0)
   + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = sqlc.arg(user_id)), 0)
 AS INTEGER) AS used;

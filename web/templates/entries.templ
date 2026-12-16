@@ -34,6 +34,9 @@ templ EntryFormPage(p Page, f EntryForm) {
 					@Notice("danger", "The entry was not saved", "Check the marked fields and try again.")
 				}
 				@entryForm(p, f)
+				if len(f.Versions) > 0 {
+					@entryVersions(p, f)
+				}
 				if f.ID != 0 {
 					@entryDelete(p, f)
 				}
@@ -108,6 +111,7 @@ templ entryForm(p Page, f EntryForm) {
 		@EntryFieldset(f.FieldsLegend, f.Fields)
 		@TagsField(f.Tags, f.Errors["tags"])
 		@entryFiles(f)
+		@entryVersion(f)
 		@entryImages(f)
 		<div class={ "field", templ.KV("has-error", f.Errors["videos"] != "") }>
 			<label for="f-videos">YouTube links <span class="optional">(optional)</span></label>
@@ -209,13 +213,16 @@ templ entryForm(p Page, f EntryForm) {
 templ entryFiles(f EntryForm) {
 	<div class={ "field", templ.KV("has-error", f.Errors["files"] != "") } role="group" aria-labelledby="f-files-label">
 		<span class="label" id="f-files-label">Files <span class="optional">(optional)</span></span>
+		if f.CurrentVersion != "" && f.OlderVersions() > 0 {
+			<span class="hint">These are the files of the current version, { f.CurrentVersion }.</span>
+		}
 		if len(f.Files) > 0 {
 			<ul class="file-list">
 				for _, file := range f.Files {
 					<li class="file-row file-row-done">
 						<div class="file-row-main">
 							<span class="file-name">{ file.Name }</span>
-							<span class="file-note num">{ FormatBytes(file.Size) }</span>
+							<span class="file-note num">{ FormatBytes(file.Size) } · { f.CurrentVersion }</span>
 						</div>
 						<label class="check">
 							<input type="checkbox" name="remove_file" value={ strconv.FormatInt(file.ID, 10) } checked?={ file.Remove }/>
@@ -707,32 +714,8 @@ templ EntryPage(p Page, v EntryView) {
 							<p class="muted">No description.</p>
 						}
 					</section>
-					if len(v.Files) > 0 {
-						<section class="panel" aria-labelledby="files-h">
-							<h2 class="panel-title" id="files-h">Files <span class="count">{ strconv.Itoa(len(v.Files)) }</span></h2>
-							<ul class="file-list">
-								for _, file := range v.Files {
-									<li class="file-row file-row-done">
-										<div class="file-row-main">
-											<span class="file-name">{ file.Name }</span>
-											<span class="file-note num">{ file.Note() }</span>
-										</div>
-										if v.CanDownload {
-											<a class="btn btn-secondary btn-sm" href={ templ.SafeURL(file.URL) } hx-boost="false" rel="nofollow" download>
-												Download
-												<span class="visually-hidden">{ file.Name }</span>
-											</a>
-										}
-									</li>
-								}
-							</ul>
-							if !v.CanDownload {
-								<div class="file-gate">
-									<p class="muted">Downloading these files needs an account.</p>
-									<a class="btn btn-secondary" href={ templ.SafeURL(LoginURL(EntryURL(v.ID))) }>Sign in to download</a>
-								</div>
-							}
-						</section>
+					if v.Current != nil {
+						@entryFilesPanel(v)
 					}
 					if len(v.Videos) > 0 {
 						<section class="panel" aria-labelledby="videos-h">
