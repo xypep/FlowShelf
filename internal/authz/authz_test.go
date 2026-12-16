@@ -386,6 +386,63 @@ func TestCanViewEntry(t *testing.T) {
 	}
 }
 
+func TestCanDownloadFrom(t *testing.T) {
+	anon := Subject{}
+	viewer := Subject{UserID: 1, RoleKey: store.RoleViewer, Level: Viewer}
+	owner := Subject{UserID: 2, RoleKey: store.RoleUploader, Level: Uploader}
+	moderator := Subject{UserID: 3, RoleKey: store.RoleModerator, Level: Moderator}
+	admin := Subject{UserID: 4, RoleKey: store.RoleAdmin, Level: Admin}
+	everyone := []*Subject{&anon, &viewer, &owner, &moderator, &admin}
+	names := map[*Subject]string{&anon: "anonymous", &viewer: "viewer", &owner: "owner", &moderator: "moderator", &admin: "admin"}
+
+	open := Audience{}
+	members := Audience{MembersOnly: true}
+	family := Audience{MembersOnly: true, Roles: roleSet(store.RoleCustom1)}
+	entry := func(visibility store.EntryVisibility, published, anonymous bool) EntryFacts {
+		return EntryFacts{OwnerID: 2, Visibility: visibility, Published: published, AnonymousDownload: anonymous}
+	}
+
+	cases := []struct {
+		name     string
+		entry    EntryFacts
+		category Audience
+		may      []*Subject
+	}{
+		{"public, switch off: members only", entry(store.EntryPublic, true, false), open,
+			[]*Subject{&viewer, &owner, &moderator, &admin}},
+		{"public, switch on: everyone", entry(store.EntryPublic, true, true), open,
+			[]*Subject{&anon, &viewer, &owner, &moderator, &admin}},
+		{"unlisted, switch on: everyone with the link", entry(store.EntryUnlisted, true, true), open,
+			[]*Subject{&anon, &viewer, &owner, &moderator, &admin}},
+		{"unlisted, switch off", entry(store.EntryUnlisted, true, false), open,
+			[]*Subject{&viewer, &owner, &moderator, &admin}},
+		// The switch never opens what the visitor cannot see.
+		{"private, switch on", entry(store.EntryPrivate, true, true), open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"draft, switch on", entry(store.EntryPublic, false, true), open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"members category, switch on", entry(store.EntryPublic, true, true), members,
+			[]*Subject{&viewer, &owner, &moderator, &admin}},
+		{"category for another role, switch on", entry(store.EntryPublic, true, true), family,
+			[]*Subject{&admin}},
+	}
+	for _, tc := range cases {
+		allowed := map[*Subject]bool{}
+		for _, s := range tc.may {
+			allowed[s] = true
+		}
+		for _, s := range everyone {
+			if got := CanDownloadFrom(*s, tc.entry, tc.category); got != allowed[s] {
+				t.Errorf("%s: %s may download = %v, want %v", tc.name, names[s], got, allowed[s])
+			}
+			// Downloading never reaches further than viewing.
+			if CanDownloadFrom(*s, tc.entry, tc.category) && !CanViewEntry(*s, tc.entry, tc.category) {
+				t.Errorf("%s: %s may download what they cannot see", tc.name, names[s])
+			}
+		}
+	}
+}
+
 func TestCanFileIn(t *testing.T) {
 	viewer := Subject{UserID: 1, RoleKey: store.RoleViewer, Level: Viewer}
 	uploader := Subject{UserID: 2, RoleKey: store.RoleUploader, Level: Uploader}

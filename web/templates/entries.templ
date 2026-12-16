@@ -715,11 +715,23 @@ templ EntryPage(p Page, v EntryView) {
 									<li class="file-row file-row-done">
 										<div class="file-row-main">
 											<span class="file-name">{ file.Name }</span>
-											<span class="file-note num">{ FormatBytes(file.Size) }</span>
+											<span class="file-note num">{ file.Note() }</span>
 										</div>
+										if v.CanDownload {
+											<a class="btn btn-secondary btn-sm" href={ templ.SafeURL(file.URL) } hx-boost="false" rel="nofollow" download>
+												Download
+												<span class="visually-hidden">{ file.Name }</span>
+											</a>
+										}
 									</li>
 								}
 							</ul>
+							if !v.CanDownload {
+								<div class="file-gate">
+									<p class="muted">Downloading these files needs an account.</p>
+									<a class="btn btn-secondary" href={ templ.SafeURL(LoginURL(EntryURL(v.ID))) }>Sign in to download</a>
+								</div>
+							}
 						</section>
 					}
 					if len(v.Videos) > 0 {

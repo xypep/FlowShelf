@@ -132,6 +132,10 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	r.Get("/healthz", s.handleHealthz)
+	// Downloads stay outside the compressed group: files are sent as they
+	// are, so that requests for parts of them (Range) work.
+	r.Get(templates.EntryFileRoute, s.handleDownload)
+	r.Head(templates.EntryFileRoute, s.handleDownload)
 
 	r.Group(func(r chi.Router) {
 		r.Use(newCompressor().Handler)

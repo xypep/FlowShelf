@@ -765,6 +765,18 @@ mark {
 .file-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 .file-note { font-size: 14px; color: var(--text-muted); }
 .file-row-failed .file-note { color: var(--danger); }
+/* Shown instead of the download buttons to visitors who have to sign in first. */
+.file-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.file-gate p { margin: 0; }
 .file-progress {
   appearance: none;
   -webkit-appearance: none;

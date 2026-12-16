@@ -85,7 +85,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tests für jede Grenze.
 - [x] **3.4 Bild-Pipeline.** libvips: Vorschaubilder in mehreren Größen als AVIF + WebP, 16:10-Zuschnitt für Karten, EXIF entfernen. Video/Audio werden **nicht** neu kodiert.
   - DoD: Tests mit Beispielbildern; Ausgabegrößen geprüft.
-- [ ] **3.5 Downloads.** HTTP Range (fortsetzbar), korrekte Header, Download-Zähler, Prüfung von Rechten + „Download ohne Konto“.
+- [x] **3.5 Downloads.** HTTP Range (fortsetzbar), korrekte Header, Download-Zähler, Prüfung von Rechten + „Download ohne Konto“.
   - DoD: Tests für Range-Requests und Rechte.
 - [ ] **3.6 Versionen.** Versionen pro Eintrag mit Changelog; Versionshistorie pro Eintrag an-/abschaltbar (aus = nur neueste behalten).
 - [ ] **3.7 Phasen-Review 3.**

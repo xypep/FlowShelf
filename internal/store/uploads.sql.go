@@ -14,7 +14,7 @@ INSERT INTO entry_files (entry_id, blob_hash, name, size, content_type, position
 VALUES (?1, ?2, ?3, ?4, ?5,
         (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_files f WHERE f.entry_id = ?1),
         ?6)
-RETURNING id, entry_id, blob_hash, name, size, content_type, position, created_at
+RETURNING id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads
 `
 
 type AddEntryFileParams struct {
@@ -45,6 +45,7 @@ func (q *Queries) AddEntryFile(ctx context.Context, arg AddEntryFileParams) (Ent
 		&i.ContentType,
 		&i.Position,
 		&i.CreatedAt,
+		&i.Downloads,
 	)
 	return i, err
 }
@@ -118,6 +119,31 @@ func (q *Queries) CompleteUpload(ctx context.Context, arg CompleteUploadParams) 
 	return err
 }
 
+const countDailyDownload = `-- name: CountDailyDownload :exec
+INSERT INTO entry_daily_stats (entry_id, day, downloads) VALUES (?1, ?2, 1)
+ON CONFLICT (entry_id, day) DO UPDATE SET downloads = downloads + 1
+`
+
+type CountDailyDownloadParams struct {
+	EntryID int64
+	Day     string
+}
+
+func (q *Queries) CountDailyDownload(ctx context.Context, arg CountDailyDownloadParams) error {
+	_, err := q.db.ExecContext(ctx, countDailyDownload, arg.EntryID, arg.Day)
+	return err
+}
+
+const countEntryDownload = `-- name: CountEntryDownload :exec
+UPDATE entries SET downloads = downloads + 1 WHERE id = ?
+`
+
+// Not a change of the entry: updated_at stays.
+func (q *Queries) CountEntryDownload(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, countEntryDownload, id)
+	return err
+}
+
 const countEntryFiles = `-- name: CountEntryFiles :one
 SELECT COUNT(*) FROM entry_files WHERE entry_id = ?
 `
@@ -127,6 +153,23 @@ func (q *Queries) CountEntryFiles(ctx context.Context, entryID int64) (int64, er
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countFileDownload = `-- name: CountFileDownload :execrows
+UPDATE entry_files SET downloads = downloads + 1 WHERE id = ?1 AND entry_id = ?2
+`
+
+type CountFileDownloadParams struct {
+	ID      int64
+	EntryID int64
+}
+
+func (q *Queries) CountFileDownload(ctx context.Context, arg CountFileDownloadParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, countFileDownload, arg.ID, arg.EntryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const countImagesOfBlob = `-- name: CountImagesOfBlob :one
@@ -176,6 +219,38 @@ func (q *Queries) CreateUpload(ctx context.Context, arg CreateUploadParams) erro
 		arg.Now,
 	)
 	return err
+}
+
+const dailyDownloads = `-- name: DailyDownloads :many
+SELECT day, downloads FROM entry_daily_stats WHERE entry_id = ? ORDER BY day
+`
+
+type DailyDownloadsRow struct {
+	Day       string
+	Downloads int64
+}
+
+func (q *Queries) DailyDownloads(ctx context.Context, entryID int64) ([]DailyDownloadsRow, error) {
+	rows, err := q.db.QueryContext(ctx, dailyDownloads, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DailyDownloadsRow{}
+	for rows.Next() {
+		var i DailyDownloadsRow
+		if err := rows.Scan(&i.Day, &i.Downloads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteEntryFile = `-- name: DeleteEntryFile :execrows
@@ -252,7 +327,7 @@ func (q *Queries) EntryFileNames(ctx context.Context, entryID int64) ([]string, 
 }
 
 const getEntryFile = `-- name: GetEntryFile :one
-SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at FROM entry_files WHERE id = ?
+SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE id = ?
 `
 
 func (q *Queries) GetEntryFile(ctx context.Context, id int64) (EntryFile, error) {
@@ -267,6 +342,7 @@ func (q *Queries) GetEntryFile(ctx context.Context, id int64) (EntryFile, error)
 		&i.ContentType,
 		&i.Position,
 		&i.CreatedAt,
+		&i.Downloads,
 	)
 	return i, err
 }
@@ -292,6 +368,32 @@ func (q *Queries) GetEntryImage(ctx context.Context, arg GetEntryImageParams) (E
 		&i.Height,
 		&i.Position,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getFileOfEntry = `-- name: GetFileOfEntry :one
+SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE id = ?1 AND entry_id = ?2
+`
+
+type GetFileOfEntryParams struct {
+	ID      int64
+	EntryID int64
+}
+
+func (q *Queries) GetFileOfEntry(ctx context.Context, arg GetFileOfEntryParams) (EntryFile, error) {
+	row := q.db.QueryRowContext(ctx, getFileOfEntry, arg.ID, arg.EntryID)
+	var i EntryFile
+	err := row.Scan(
+		&i.ID,
+		&i.EntryID,
+		&i.BlobHash,
+		&i.Name,
+		&i.Size,
+		&i.ContentType,
+		&i.Position,
+		&i.CreatedAt,
+		&i.Downloads,
 	)
 	return i, err
 }
@@ -322,7 +424,7 @@ func (q *Queries) GetUpload(ctx context.Context, id string) (Upload, error) {
 }
 
 const listEntryFiles = `-- name: ListEntryFiles :many
-SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at FROM entry_files WHERE entry_id = ? ORDER BY position, id
+SELECT id, entry_id, blob_hash, name, size, content_type, position, created_at, downloads FROM entry_files WHERE entry_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListEntryFiles(ctx context.Context, entryID int64) ([]EntryFile, error) {
@@ -343,6 +445,7 @@ func (q *Queries) ListEntryFiles(ctx context.Context, entryID int64) ([]EntryFil
 			&i.ContentType,
 			&i.Position,
 			&i.CreatedAt,
+			&i.Downloads,
 		); err != nil {
 			return nil, err
 		}

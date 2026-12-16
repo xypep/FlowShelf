@@ -82,3 +82,20 @@ SELECT CAST(
   + COALESCE((SELECT SUM(i.size) FROM entry_images i JOIN entries e ON e.id = i.entry_id WHERE e.owner_id = sqlc.arg(user_id)), 0)
   + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = sqlc.arg(user_id)), 0)
 AS INTEGER) AS used;
+
+-- name: GetFileOfEntry :one
+SELECT * FROM entry_files WHERE id = sqlc.arg(id) AND entry_id = sqlc.arg(entry_id);
+
+-- name: CountFileDownload :execrows
+UPDATE entry_files SET downloads = downloads + 1 WHERE id = sqlc.arg(id) AND entry_id = sqlc.arg(entry_id);
+
+-- name: CountEntryDownload :exec
+-- Not a change of the entry: updated_at stays.
+UPDATE entries SET downloads = downloads + 1 WHERE id = ?;
+
+-- name: CountDailyDownload :exec
+INSERT INTO entry_daily_stats (entry_id, day, downloads) VALUES (sqlc.arg(entry_id), sqlc.arg(day), 1)
+ON CONFLICT (entry_id, day) DO UPDATE SET downloads = downloads + 1;
+
+-- name: DailyDownloads :many
+SELECT day, downloads FROM entry_daily_stats WHERE entry_id = ? ORDER BY day;

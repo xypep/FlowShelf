@@ -152,8 +152,34 @@ type EntryFormUpload struct {
 
 // EntryFile is a file on the entry page.
 type EntryFile struct {
-	Name string
-	Size int64
+	Name      string
+	Size      int64
+	Downloads int64
+	// URL is where the file is downloaded.
+	URL string
+}
+
+// Note describes the file below its name: "4.2 MB · 12 downloads".
+func (f EntryFile) Note() string {
+	note := FormatBytes(f.Size)
+	if f.Downloads > 0 {
+		note += " · " + plural(int(f.Downloads), "download", "downloads")
+	}
+	return note
+}
+
+// EntryFileRoute is the route of file downloads.
+const EntryFileRoute = "/e/{id}/files/{file}/{name}"
+
+// EntryFileURL is the address a file of an entry is downloaded from. The
+// name is part of it, so tools like wget save the file under its name.
+func EntryFileURL(entryID, fileID int64, name string) string {
+	return fmt.Sprintf("%s/files/%d/%s", EntryURL(entryID), fileID, url.PathEscape(name))
+}
+
+// LoginURL is the sign-in page that returns to the given address.
+func LoginURL(next string) string {
+	return "/login?next=" + url.QueryEscape(next)
 }
 
 // Action is where the form is sent.
@@ -303,6 +329,9 @@ type EntryView struct {
 	Files           []EntryFile
 	Pictures        []Picture
 	CanEdit         bool
+	// CanDownload is false for visitors without an account on entries
+	// whose owner did not allow downloads without one.
+	CanDownload bool
 }
 
 // LibraryView is the data of the "your entries" page.

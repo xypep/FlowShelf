@@ -255,6 +255,9 @@ type EntryFacts struct {
 	OwnerID    int64
 	Visibility store.EntryVisibility
 	Published  bool
+	// AnonymousDownload is the owner's switch "download without an
+	// account". It only matters for CanDownloadFrom.
+	AnonymousDownload bool
 }
 
 // CanViewEntry reports whether the subject may open an entry filed in a
@@ -271,6 +274,17 @@ func CanViewEntry(s Subject, e EntryFacts, category Audience) bool {
 		return true
 	}
 	return e.Published && e.Visibility != store.EntryPrivate
+}
+
+// CanDownloadFrom reports whether the subject may download the files of an
+// entry. Whoever cannot open the entry cannot download from it. Members
+// download from every entry they can open; a visitor without an account
+// only where the owner of the entry allowed it.
+func CanDownloadFrom(s Subject, e EntryFacts, category Audience) bool {
+	if !CanViewEntry(s, e, category) {
+		return false
+	}
+	return s.SignedIn() || e.AnonymousDownload
 }
 
 // CanFileIn reports whether the subject may put an entry into a category

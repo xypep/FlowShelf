@@ -435,12 +435,16 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 		Details:         entryDetails(entry),
 		Tags:            entry.Tags,
 		CanEdit:         authz.CanOn(subject(r), authz.EditEntry, entry.OwnerID),
+		CanDownload:     entry.CanDownload,
 	}
 	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
 		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
 	}
 	for _, file := range entry.Files {
-		view.Files = append(view.Files, templates.EntryFile{Name: file.Name, Size: file.Size})
+		view.Files = append(view.Files, templates.EntryFile{
+			Name: file.Name, Size: file.Size, Downloads: file.Downloads,
+			URL: templates.EntryFileURL(entry.ID, file.ID, file.Name),
+		})
 	}
 	for _, image := range entry.Images {
 		view.Pictures = append(view.Pictures, templates.PictureOf(entry.ID, image.ID, int(image.Width), int(image.Height)))

@@ -42,6 +42,10 @@ const (
 var (
 	ErrNotFound  = errors.New("entry not found")
 	ErrForbidden = errors.New("not allowed to do this with the entry")
+	// ErrSignInRequired means a visitor without an account asked for the
+	// files of an entry they can see, but whose owner did not allow
+	// downloads without an account.
+	ErrSignInRequired = errors.New("downloading from this entry needs an account")
 )
 
 // Entry is one entry with everything its page shows.
@@ -60,6 +64,9 @@ type Entry struct {
 	Files []store.EntryFile
 	// Images are the pictures of the entry; the first one is its cover.
 	Images []store.EntryImage
+	// CanDownload says whether the subject the entry was loaded for may
+	// download its files.
+	CanDownload bool
 }
 
 // Published reports whether the entry has left the draft state.
@@ -67,7 +74,10 @@ func (e Entry) Published() bool { return e.Status == store.EntryPublished }
 
 // facts is what the viewing rule needs to know.
 func facts(e store.Entry) authz.EntryFacts {
-	return authz.EntryFacts{OwnerID: e.OwnerID, Visibility: e.Visibility, Published: e.Status == store.EntryPublished}
+	return authz.EntryFacts{
+		OwnerID: e.OwnerID, Visibility: e.Visibility, Published: e.Status == store.EntryPublished,
+		AnonymousDownload: e.AnonymousDownload,
+	}
 }
 
 // Input is a filled-in entry form.
@@ -257,6 +267,7 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 		return Entry{}, err
 	}
 	entry := Entry{Entry: row, Category: tree.ByID(row.CategoryID)}
+	entry.CanDownload = authz.CanDownloadFrom(subject, facts(row), entry.Category.Audience)
 	owner, err := s.q.GetUser(ctx, row.OwnerID)
 	if err != nil {
 		return Entry{}, fmt.Errorf("load entry owner: %w", err)

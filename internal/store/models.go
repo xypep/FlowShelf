@@ -67,6 +67,13 @@ type Entry struct {
 	CreatedAt         int64
 	UpdatedAt         int64
 	PublishedAt       *int64
+	Downloads         int64
+}
+
+type EntryDailyStat struct {
+	EntryID   int64
+	Day       string
+	Downloads int64
 }
 
 type EntryFieldValue struct {
@@ -89,6 +96,7 @@ type EntryFile struct {
 	ContentType string
 	Position    int64
 	CreatedAt   int64
+	Downloads   int64
 }
 
 type EntryImage struct {
