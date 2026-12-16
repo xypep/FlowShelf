@@ -10,7 +10,7 @@ import (
 
 // Addresses the navbar links to.
 const (
-	SettingsPath = "/settings/users"
+	SettingsPath = "/settings"
 	ThemePath    = "/theme"
 	LogoutPath   = "/logout"
 )
@@ -59,7 +59,7 @@ type Page struct {
 	// lead nowhere new (the sign-in page itself, first-run setup).
 	HideSignIn bool
 	// Section is the navbar item the page belongs to: "home", "library",
-	// "favorites", "collections", "search", "settings" or "".
+	// "favorites", "collections", "stats", "search", "settings" or "".
 	Section string
 	// CanSearch shows the navbar's search link.
 	CanSearch bool
@@ -98,7 +98,10 @@ func (p Page) NavItems() []NavItem {
 		NavItem{Href: FavoritesPath, Label: "Favorites", Current: p.Section == "favorites"},
 		NavItem{Href: CollectionsPath, Label: "Collections", Current: p.Section == "collections"},
 	)
-	if p.User.CanManageUsers {
+	if p.User.CanViewStats {
+		items = append(items, NavItem{Href: StatsPath, Label: "Stats", Current: p.Section == "stats"})
+	}
+	if p.User.CanManageSettings {
 		items = append(items, NavItem{Href: SettingsPath, Label: "Settings", Current: p.Section == "settings"})
 	}
 	return items
@@ -139,8 +142,12 @@ type Viewer struct {
 	ID       int64
 	Username string
 	RoleName string
-	// CanManageUsers shows the link to the user administration.
+	// CanManageUsers shows the links into the user administration.
 	CanManageUsers bool
+	// CanManageSettings shows the link to the settings.
+	CanManageSettings bool
+	// CanViewStats shows the link to the statistics of the instance.
+	CanViewStats bool
 	// CanCreateEntry shows the library and the "New entry" button.
 	CanCreateEntry bool
 }

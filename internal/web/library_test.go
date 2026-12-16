@@ -325,7 +325,8 @@ func TestNavbarListsThePagesOfAMember(t *testing.T) {
 	for name, want := range map[string]string{
 		"vera":    "/ /favorites /collections",
 		"ulli":    "/ /library /favorites /collections",
-		adminName: "/ /library /favorites /collections /settings/users",
+		"mona":    "/ /library /favorites /collections",
+		adminName: "/ /library /favorites /collections /stats /settings",
 	} {
 		var got []string
 		for _, m := range link.FindAllStringSubmatch(navbarOf(t, signedIn(t, srv, name).get("/").Body.String()), -1) {

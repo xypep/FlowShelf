@@ -50,7 +50,7 @@ func TestAccountMenuShowsWhoIsSignedInAndWhatTheyMayOpen(t *testing.T) {
 		if got := strings.Contains(nav, `<a class="menu-item" href="/library">My uploads</a>`); got != c.uploads {
 			t.Errorf("%s: menu offers My uploads = %v, want %v", c.name, got, c.uploads)
 		}
-		if got := strings.Contains(nav, `<a class="menu-item" href="/settings/users">Settings</a>`); got != c.settings {
+		if got := strings.Contains(nav, `<a class="menu-item" href="/settings">Settings</a>`); got != c.settings {
 			t.Errorf("%s: menu offers Settings = %v, want %v", c.name, got, c.settings)
 		}
 		if got := strings.Contains(nav, `>Upload</span>`); got != c.uploads {

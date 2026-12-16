@@ -24,6 +24,7 @@ import (
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/images"
 	"github.com/xypep/flowshelf/internal/registration"
+	"github.com/xypep/flowshelf/internal/stats"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/tags"
@@ -46,6 +47,7 @@ type Server struct {
 	fields       *fields.Service
 	tags         *tags.Service
 	entries      *entries.Service
+	stats        *stats.Service
 	files        *storage.Store
 	uploads      *uploads.Service
 	images       *images.Service
@@ -90,6 +92,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		fields:       fields.NewService(conn),
 		tags:         tags.NewService(conn),
 		entries:      entryService,
+		stats:        stats.NewService(conn),
 		files:        files,
 		uploads:      uploadService,
 		images:       imageService,
@@ -191,6 +194,7 @@ func (s *Server) Handler() http.Handler {
 			r.Delete(templates.UploadsPath+"/{id}", s.handleUploadCancel)
 		})
 
+		r.With(s.requirePermission(authz.ViewInstanceStat)).Get(templates.StatsPath, s.handleStats)
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageUsers))
 			r.Get("/settings/users", s.handleUsersAdmin)
@@ -203,6 +207,7 @@ func (s *Server) Handler() http.Handler {
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageSettings))
+			r.Get(templates.SettingsPath, s.handleGeneralSettings)
 			r.Get(templates.StorageAdminPath, s.handleStorageAdmin)
 			r.Post(templates.StorageTypesPath, s.handleStorageTypes)
 			r.With(s.requirePermission(authz.ManageRoles)).Post(templates.StorageQuotasPath, s.handleStorageQuotas)
@@ -241,8 +246,10 @@ func (s *Server) page(r *http.Request, title string) templates.Page {
 	if id := identity(r); id != nil {
 		p.User = &templates.Viewer{
 			ID: id.User.ID, Username: id.User.Username, RoleName: id.Role.Name,
-			CanManageUsers: authz.Can(subject(r), authz.ManageUsers),
-			CanCreateEntry: authz.Can(subject(r), authz.CreateEntry),
+			CanManageUsers:    authz.Can(subject(r), authz.ManageUsers),
+			CanManageSettings: authz.Can(subject(r), authz.ManageSettings),
+			CanViewStats:      authz.Can(subject(r), authz.ViewInstanceStat),
+			CanCreateEntry:    authz.Can(subject(r), authz.CreateEntry),
 		}
 	}
 	return p

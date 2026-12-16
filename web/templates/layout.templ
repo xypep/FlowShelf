@@ -118,7 +118,7 @@ templ accountMenu(p Page) {
 			if p.User.CanCreateEntry {
 				<a class="menu-item" href={ LibraryPath }>My uploads</a>
 			}
-			if p.User.CanManageUsers {
+			if p.User.CanManageSettings {
 				<a class="menu-item" href={ SettingsPath }>Settings</a>
 			}
 			@themeSwitch(p, "menu-theme")

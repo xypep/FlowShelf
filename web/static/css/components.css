@@ -1549,3 +1549,90 @@ mark {
   .profile-head > .btn { flex: 1 1 100%; }
   .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: var(--space-4); }
 }
+
+/* ---------- Stats ---------- */
+
+/* Headline numbers: four side by side, two by two on narrow screens. */
+.stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5); }
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--space-5);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+}
+.stat-tile dt { color: var(--text-subtle); font-size: 14px; }
+.stat-tile dd {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-heading);
+  overflow-wrap: anywhere;
+}
+.stat-tile .stat-tile-note { color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-regular); line-height: var(--lh-body); letter-spacing: 0; }
+
+/* Chart beside the storage; the storage moves below when it gets tight. */
+.stats-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-6); }
+.stats-chart { flex: 3 1 560px; min-width: 0; }
+.stats-storage { flex: 2 1 340px; min-width: 0; }
+.stats-none { color: var(--text-muted); }
+
+/* Values to the left of the drawing, days below it. A value sits on the
+   middle of its line, so the top one needs the room above the drawing. */
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) 10px;
+  padding-top: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--fs-xs);
+}
+.chart-values { display: flex; flex-direction: column; justify-content: space-between; }
+.chart-values span { display: flex; align-items: center; justify-content: flex-end; height: 0; }
+/* The drawing keeps its proportions; on a phone it is stretched to a
+   height that still shows the differences between the days. */
+.chart-plot { display: block; width: 100%; height: auto; aspect-ratio: 8 / 3; overflow: visible; }
+.chart-line { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-base { stroke: var(--border-dashed); }
+.chart-bar { fill: var(--text-muted); }
+.chart-hit { fill: transparent; }
+.chart-days { grid-column: 2; display: flex; justify-content: space-between; }
+@media (hover: hover) and (pointer: fine) {
+  .chart-day:hover .chart-hit { fill: var(--tonal-soft); }
+  .chart-day:hover .chart-bar { fill: var(--text); }
+}
+/* The same numbers as a table, for touch screens and screen readers. */
+.chart-table { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-item); }
+.chart-table .table th { position: sticky; top: 0; }
+
+.shares { display: flex; flex-direction: column; gap: 18px; margin-left: 0; padding: 0; list-style: none; }
+.share { display: flex; flex-direction: column; gap: 6px; }
+.share-line { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 14px; }
+.share-name { min-width: 0; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.share-size { color: var(--text-muted); white-space: nowrap; }
+.share-bar { display: block; width: 100%; height: 10px; overflow: hidden; background: var(--tonal); border-radius: var(--radius-pill); }
+.share-fill { fill: var(--text-muted); }
+
+/* The title is one line of text; its tap target is 44px high. */
+.stats-entry { display: inline-flex; align-items: center; min-height: var(--tap-min); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .stats-entry:hover { text-decoration: underline; }
+}
+@media (max-width: 900px) {
+  .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+}
+@media (max-width: 639px) {
+  .chart-plot { height: 150px; aspect-ratio: auto; }
+  .stat-tile { padding: var(--space-4); }
+  .stat-tile dd { font-size: var(--fs-xl); }
+  .stat-tile .stat-tile-note { font-size: var(--fs-sm); }
+}
+
+/* ---------- Settings: general ---------- */
+
+.settings-theme { max-width: 320px; }

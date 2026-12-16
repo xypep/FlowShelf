@@ -92,8 +92,11 @@ func TestNavbarMarksTheSection(t *testing.T) {
 	admin := adminClient(t, srv)
 	cases := map[string]string{
 		"/":                    `href="/" aria-current="true"`,
-		"/settings/users":      `href="/settings/users" aria-current="true"`,
-		"/settings/categories": `href="/settings/users" aria-current="true"`,
+		"/settings":            `href="/settings" aria-current="true"`,
+		"/settings/users":      `href="/settings" aria-current="true"`,
+		"/settings/categories": `href="/settings" aria-current="true"`,
+		"/settings/storage":    `href="/settings" aria-current="true"`,
+		"/stats":               `href="/stats" aria-current="true"`,
 	}
 	for path, want := range cases {
 		body := admin.get(path).Body.String()
@@ -107,8 +110,8 @@ func TestNavbarMarksTheSection(t *testing.T) {
 	}
 	ada := newClient(t, srv.Handler())
 	ada.login("ada", "a-very-good-password")
-	if body := ada.get("/").Body.String(); strings.Contains(body, `href="/settings/users"`) {
-		t.Error("navbar offers Settings to a viewer")
+	if body := ada.get("/").Body.String(); strings.Contains(body, `href="/settings`) || strings.Contains(body, `href="/stats"`) {
+		t.Error("navbar offers Settings or Stats to a viewer")
 	}
 }
 

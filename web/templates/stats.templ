@@ -1,0 +1,164 @@
+package templates
+
+// StatsPage shows how much the instance holds and how it is used.
+//
+// The chart is drawn on the server; every day answers to the pointer with
+// its value, and the same numbers are there as a table.
+templ StatsPage(p Page, v StatsView) {
+	@Layout(p.In("stats")) {
+		<div class="page-head">
+			<h1>Stats</h1>
+			<nav class="segmented" aria-label="Time range">
+				for _, r := range v.Ranges {
+					<a
+						class="segment"
+						href={ templ.SafeURL(r.URL) }
+						if r.Current {
+							aria-current="page"
+						}
+					>{ r.Label() }</a>
+				}
+			</nav>
+		</div>
+		<dl class="stat-tiles">
+			for _, tile := range v.Tiles() {
+				<div class="stat-tile">
+					<dt>{ tile.Label }</dt>
+					<dd class="num">{ tile.Value }</dd>
+					<dd class="stat-tile-note num">{ tile.Note }</dd>
+				</div>
+			}
+		</dl>
+		<div class="stats-row">
+			<section class="panel stats-chart" aria-labelledby="views-h">
+				<div class="panel-head">
+					<h2 class="panel-title" id="views-h">Views per day</h2>
+					<p class="panel-desc num">{ v.Chart.Period() }</p>
+				</div>
+				if v.Chart.Empty() {
+					<p class="stats-none">Nobody opened an entry in these { FormatNumber(int64(v.Days)) } days.</p>
+				} else {
+					@statsChart(v.Chart)
+					<details class="disclosure chart-data">
+						<summary class="btn btn-secondary btn-sm">Show as table</summary>
+						<div class="table-scroll chart-table">
+							<table class="table">
+								<thead>
+									<tr>
+										<th scope="col">Day</th>
+										<th scope="col" class="num">Views</th>
+										<th scope="col" class="num">Downloads</th>
+									</tr>
+								</thead>
+								<tbody>
+									for _, day := range v.Chart.Days {
+										<tr>
+											<td><time datetime={ day.ISO() }>{ day.Label() }</time></td>
+											<td class="num">{ FormatNumber(day.Views) }</td>
+											<td class="num">{ FormatNumber(day.Downloads) }</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					</details>
+				}
+			</section>
+			<section class="panel stats-storage" aria-labelledby="storage-h">
+				<div class="panel-head">
+					<h2 class="panel-title" id="storage-h">Storage by category</h2>
+					<p class="panel-desc">Files and pictures as uploaded</p>
+				</div>
+				if len(v.Storage) == 0 {
+					<p class="stats-none">No entry has a file or a picture yet.</p>
+				} else {
+					<ul class="shares">
+						for _, share := range v.Storage {
+							<li class="share">
+								<div class="share-line">
+									<span class="share-name">{ share.Name }</span>
+									<span class="share-size num">{ FormatBytes(share.Bytes) }</span>
+								</div>
+								<svg class="share-bar" aria-hidden="true" focusable="false">
+									<rect class="share-fill" width={ share.Width() } height="100%" rx="5"></rect>
+								</svg>
+							</li>
+						}
+					</ul>
+					<p class="hint">Identical files are stored once, so the disk can hold less than these add up to.</p>
+				}
+			</section>
+		</div>
+		<section class="panel panel-flush" aria-labelledby="top-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="top-h">Top entries</h2>
+				<p class="panel-desc">Most viewed in the last { FormatNumber(int64(v.Days)) } days</p>
+			</div>
+			if len(v.Top) == 0 {
+				<div class="panel-section">
+					<p class="stats-none">Nothing was opened or downloaded in these { FormatNumber(int64(v.Days)) } days.</p>
+				</div>
+			} else {
+				<div class="table-scroll">
+					<table class="table table-stack">
+						<thead>
+							<tr>
+								<th scope="col">Entry</th>
+								<th scope="col">Category</th>
+								<th scope="col" class="num">Views</th>
+								<th scope="col" class="num">Downloads</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, entry := range v.Top {
+								<tr>
+									<td><a class="cell-title stats-entry" href={ templ.SafeURL(entry.URL) }>{ entry.Title }</a></td>
+									<td data-label="Category">{ entry.Category }</td>
+									<td class="num" data-label="Views">{ FormatNumber(entry.Views) }</td>
+									<td class="num" data-label="Downloads">{ FormatNumber(entry.Downloads) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+	}
+}
+
+// statsChart draws the views per day: value lines with their numbers to
+// the left, one bar per day, three days named below.
+templ statsChart(c Chart) {
+	<div class="chart">
+		<div class="chart-values num" aria-hidden="true">
+			for _, line := range c.Lines() {
+				<span>{ line.Label() }</span>
+			}
+		</div>
+		<svg class="chart-plot" viewBox={ c.ViewBox() } preserveAspectRatio="none" role="img" aria-label={ c.Summary() }>
+			for _, line := range c.Lines() {
+				<line
+					class={ "chart-line", templ.KV("chart-base", line.Value == 0) }
+					x1="0"
+					x2={ coord(ChartWidth) }
+					y1={ line.Y }
+					y2={ line.Y }
+				></line>
+			}
+			for _, bar := range c.Bars() {
+				<g class="chart-day">
+					<title>{ bar.Tip }</title>
+					<rect class="chart-hit" x={ bar.X } y="0" width={ bar.Width } height={ coord(ChartHeight) }></rect>
+					if bar.Path != "" {
+						<path class="chart-bar" d={ bar.Path }></path>
+					}
+				</g>
+			}
+		</svg>
+		<div class="chart-days num" aria-hidden="true">
+			for _, label := range c.DayLabels() {
+				<span>{ label }</span>
+			}
+		</div>
+	</div>
+}

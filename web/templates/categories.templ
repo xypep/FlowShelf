@@ -5,8 +5,9 @@ import "strconv"
 // SettingsNav is the section list shared by the admin pages.
 templ SettingsNav(active string) {
 	<nav class="sidenav" aria-label="Settings sections">
+		@settingsTab(SettingsPath, "General", active == "general")
 		@settingsTab("/settings/users", "Users & roles", active == "users")
-		@settingsTab("/settings/categories", "Categories", active == "categories")
+		@settingsTab("/settings/categories", "Categories & fields", active == "categories")
 		@settingsTab(StorageAdminPath, "Storage", active == "storage")
 	</nav>
 }
