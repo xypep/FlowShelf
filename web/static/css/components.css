@@ -90,7 +90,10 @@
 
 /* ---------- Forms ---------- */
 
-.form > * + * { margin-top: var(--space-5); }
+/* Flex + gap instead of sibling margins: hidden inputs and the honeypot
+   must not leave an empty row behind. */
+.form { display: flex; flex-direction: column; gap: var(--space-5); }
+.form > * + * { margin-top: 0; } /* a form that is itself a .panel */
 
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-row { display: flex; flex-wrap: wrap; gap: var(--space-6); }
@@ -249,6 +252,41 @@
 .table tr:last-child td { border-bottom: 0; }
 .table .num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.table { width: 100%; }
+.table .select { width: auto; min-width: 9rem; }
+.row-tight { flex-wrap: nowrap; gap: var(--space-2); }
+
+/* Narrow screens: every row becomes a small card, the column heading moves
+   in front of the value. Actions stay reachable without sideways scrolling. */
+@media (max-width: 640px) {
+  .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; }
+  .table-stack thead {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table-stack tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+  .table-stack tr:last-child { border-bottom: 0; }
+  .table-stack td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-1) var(--space-4);
+    border-bottom: 0;
+  }
+  .table-stack td:empty { display: none; }
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    color: var(--text-subtle);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+  }
+  .table-stack .table-actions { flex: 1 1 100%; justify-content: flex-start; padding-top: var(--space-2); }
+  .row-tight { flex-wrap: wrap; justify-content: flex-end; }
+}
 
 /* ---------- Avatar ---------- */
 

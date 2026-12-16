@@ -41,6 +41,14 @@ type Page struct {
 	CSRF string
 	// User is the signed-in account, nil for anonymous visitors.
 	User *Viewer
+	// Flash is a one-time message from the previous request, if any.
+	Flash *Flash
+}
+
+// Flash is a one-time message shown at the top of the next page.
+type Flash struct {
+	Kind string // success or danger
+	Text string
 }
 
 // Viewer is what templates may know about the signed-in account.
@@ -48,6 +56,8 @@ type Viewer struct {
 	ID       int64
 	Username string
 	RoleName string
+	// CanManageUsers shows the link to the user administration.
+	CanManageUsers bool
 }
 
 // Initial is the letter shown in the avatar.

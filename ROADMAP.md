@@ -53,7 +53,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tests für Login, falsches Passwort, abgelaufene Session, fehlendes CSRF-Token → 403.
 - [x] **1.4 Rollen & Rechte.** Rollen `Admin`, `Moderator`, `Uploader`, `Viewer` + 2 umbenennbare Platzhalter-Rollen (Mitgliedsrechte). Zentrale Rechteprüfung (eine Stelle, kein Streuen von `if role ==`).
   - DoD: Tabellengetriebene Tests: jede Rolle × jede Aktion.
-- [ ] **1.5 Registrierung.** Einladungslinks (Ablaufdatum, Einmal-Nutzung), Registrierung mit Admin-Freigabe, Admin legt Konten direkt an. Verhalten gemäß `REGISTRATION` aus der Config.
+- [x] **1.5 Registrierung.** Einladungslinks (Ablaufdatum, Einmal-Nutzung), Registrierung mit Admin-Freigabe, Admin legt Konten direkt an. Verhalten gemäß `REGISTRATION` aus der Config.
   - DoD: Tests für jeden Modus.
 - [ ] **1.6 Zugangsmodus.** `private`: alles nur für Angemeldete. `public`: öffentliche Einträge ohne Login sichtbar.
   - DoD: Tests für beide Modi.

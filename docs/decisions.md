@@ -71,3 +71,17 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Frei konfigurierbare Rechte pro Rolle – verworfen (viel UI, schwer zu testen, im Zwischenstand nicht verlangt). Mehrere Rollen pro Benutzer – verworfen (macht die Sichtbarkeitsregeln unübersichtlich).
 - **Folgen:** Neue Aktionen müssen in die Tabelle **und** in die Test-Matrix (ein Test erzwingt das).
 - **Annahme?** ja (Bedeutung von „Mitgliedsrechte“)
+
+## D-7: Registrierung – Einladungen, Freigabe und Verwaltung (2026-12-16)
+- **Kontext:** `registration` kennt `invite`, `approval`, `invite+approval`, `closed`. Details (Token-Form, Gültigkeit, was im Modus `closed` mit offenen Links passiert) sind nicht festgelegt.
+- **Entscheidung:**
+  - **Einladungslink** = Zufallstoken (192 Bit) in der URL `/invite/<token>`. In der Datenbank liegt nur der SHA-256-Hash. Der Link wird **einmal** direkt nach dem Anlegen angezeigt (Antwort mit `Cache-Control: no-store`), danach nie wieder.
+  - Gültigkeit 1–90 Tage (Standard 7), **Einmal-Nutzung** wird in derselben Transaktion wie das Anlegen des Kontos verbraucht (kein doppeltes Einlösen bei gleichzeitigen Anfragen). Eine fehlgeschlagene Eingabe verbraucht den Link nicht.
+  - Eine Einladung legt die **Rolle** fest; `Admin` kann nicht per Link vergeben werden (nur direkt in der Verwaltung).
+  - `approval` / `invite+approval`: Konto entsteht als `pending`, Anmeldung erst nach Freigabe. **Ablehnen** löscht die Anfrage. Ohne Einladung entsteht immer ein `Viewer`.
+  - `closed`: keine Selbstregistrierung, **auch nicht** mit einem noch offenen Einladungslink. Der Admin legt Konten direkt an (sofort aktiv) – das geht in jedem Modus.
+  - Verwaltung unter `/settings/users` (nur Admin): Freigeben/Ablehnen, Sperren/Entsperren (beendet alle Sitzungen), Rolle ändern, Konto anlegen, Platzhalter-Rollen umbenennen, Einladungen anlegen/widerrufen. Der letzte aktive Admin kann sich nicht aussperren.
+  - Geschlossene Einladungen (benutzt, widerrufen, abgelaufen) werden nach 30 Tagen vom stündlichen Hintergrundjob gelöscht.
+- **Alternativen:** Mehrfach nutzbare Links – verworfen (ROADMAP verlangt Einmal-Nutzung). E-Mail-Bestätigung – verworfen (kein Mailversand im Kern).
+- **Folgen:** Ein verlorener Link kann nicht erneut angezeigt werden – widerrufen und neu anlegen.
+- **Annahme?** ja (Verhalten von `closed` gegenüber offenen Links, Fristen)

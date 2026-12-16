@@ -16,12 +16,16 @@ templ Layout(p Page) {
 			<link rel="stylesheet" href={ static.URL("css/base.css") }/>
 			<link rel="stylesheet" href={ static.URL("css/components.css") }/>
 			<script src={ static.URL("js/htmx.min.js") } defer></script>
+			<script src={ static.URL("js/app.js") } defer></script>
 		</head>
 		<body hx-headers={ p.HXHeaders() }>
 			<a class="skip-link" href="#main">Skip to content</a>
 			<div class="page">
 				@Navbar(p)
 				<main id="main" class="stack">
+					if p.Flash != nil {
+						@Notice(p.Flash.Kind, p.Flash.Text, "")
+					}
 					{ children... }
 				</main>
 			</div>
@@ -36,6 +40,9 @@ templ Navbar(p Page) {
 			<a class="wordmark" href="/">FlowShelf</a>
 			<span class="grow"></span>
 			if p.User != nil {
+				if p.User.CanManageUsers {
+					<a class="btn btn-link btn-sm" href="/settings/users">Users &amp; roles</a>
+				}
 				<span class="muted small">{ p.User.Username }</span>
 				<form method="post" action="/logout">
 					@CSRFField(p)

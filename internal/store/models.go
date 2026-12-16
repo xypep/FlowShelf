@@ -4,6 +4,19 @@
 
 package store
 
+type Invite struct {
+	ID        int64
+	TokenHash string
+	Role      string
+	Note      string
+	CreatedBy *int64
+	CreatedAt int64
+	ExpiresAt int64
+	UsedAt    *int64
+	UsedBy    *int64
+	RevokedAt *int64
+}
+
 type Role struct {
 	Key      string
 	Name     string

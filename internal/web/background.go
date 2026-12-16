@@ -28,4 +28,9 @@ func (s *Server) housekeeping(ctx context.Context) {
 	} else if removed > 0 {
 		s.log.Info("expired sessions removed", "count", removed)
 	}
+	if removed, err := s.registration.Cleanup(ctx); err != nil {
+		s.log.Error("clean up invites", "error", err)
+	} else if removed > 0 {
+		s.log.Info("stale invites removed", "count", removed)
+	}
 }

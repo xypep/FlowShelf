@@ -157,13 +157,19 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, http.StatusOK, templates.LoginPage(s.page(r, "Sign in"), templates.LoginForm{Next: next}))
+	form := templates.LoginForm{
+		Next:         next,
+		Notice:       loginNotices[r.URL.Query().Get("notice")],
+		ShowRegister: selfRegistrationOpen(s.registration.Mode()),
+	}
+	s.render(w, r, http.StatusOK, templates.LoginPage(s.pageWithFlash(w, r, "Sign in"), form))
 }
 
 func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	form := templates.LoginForm{
-		Username: strings.TrimSpace(r.PostFormValue("username")),
-		Next:     safeNext(r.PostFormValue("next")),
+		Username:     strings.TrimSpace(r.PostFormValue("username")),
+		Next:         safeNext(r.PostFormValue("next")),
+		ShowRegister: selfRegistrationOpen(s.registration.Mode()),
 	}
 	user, err := s.users.Authenticate(r.Context(), form.Username, r.PostFormValue("password"))
 	switch {

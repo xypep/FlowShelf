@@ -15,7 +15,9 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/xypep/flowshelf/internal/auth"
+	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/config"
+	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/web/static"
@@ -24,12 +26,13 @@ import (
 
 // Server wires configuration, database and handlers together.
 type Server struct {
-	cfg      config.Config
-	db       *sql.DB
-	queries  *store.Queries
-	users    *users.Service
-	sessions *auth.Sessions
-	log      *slog.Logger
+	cfg          config.Config
+	db           *sql.DB
+	queries      *store.Queries
+	users        *users.Service
+	sessions     *auth.Sessions
+	registration *registration.Service
+	log          *slog.Logger
 
 	setupDone atomic.Bool // true once the first admin exists
 }
@@ -39,13 +42,15 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
+	userService := users.NewService(conn)
 	return &Server{
-		cfg:      cfg,
-		db:       conn,
-		queries:  store.New(conn),
-		users:    users.NewService(conn),
-		sessions: auth.NewSessions(conn, cfg.SessionTTL),
-		log:      logger,
+		cfg:          cfg,
+		db:           conn,
+		queries:      store.New(conn),
+		users:        userService,
+		sessions:     auth.NewSessions(conn, cfg.SessionTTL),
+		registration: registration.NewService(conn, userService, cfg.Registration),
+		log:          logger,
 	}
 }
 
@@ -91,7 +96,27 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/login", s.handleLoginForm)
 		r.Post("/login", s.handleLoginSubmit)
 		r.Post("/logout", s.handleLogout)
+		r.Get("/register", s.handleRegisterForm)
+		r.Post("/register", s.handleRegisterSubmit)
+		r.Get("/invite/{token}", s.handleInviteForm)
 		r.Get("/", s.handleHome)
+
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ManageUsers))
+			r.Get("/settings/users", s.handleUsersAdmin)
+			r.Post("/settings/users", s.handleUserCreate)
+			r.Post("/settings/users/{id}/approve", s.userChange("user-approved", s.changeApprove))
+			r.Post("/settings/users/{id}/reject", s.userChange("user-rejected", s.changeReject))
+			r.Post("/settings/users/{id}/disable", s.userChange("user-disabled", s.changeDisable))
+			r.Post("/settings/users/{id}/enable", s.userChange("user-enabled", s.changeEnable))
+			r.Post("/settings/users/{id}/role", s.userChange("role-changed", s.changeRole))
+		})
+		r.With(s.requirePermission(authz.ManageRoles)).Post("/settings/roles/{key}", s.handleRoleUpdate)
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ManageInvites))
+			r.Post("/settings/invites", s.handleInviteCreate)
+			r.Post("/settings/invites/{id}/revoke", s.handleInviteRevoke)
+		})
 	})
 	return r
 }
@@ -100,9 +125,25 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) page(r *http.Request, title string) templates.Page {
 	p := templates.Page{Title: title, Theme: themeFromRequest(r), CSRF: csrfToken(r)}
 	if id := identity(r); id != nil {
-		p.User = &templates.Viewer{ID: id.User.ID, Username: id.User.Username, RoleName: id.Role.Name}
+		p.User = &templates.Viewer{
+			ID: id.User.ID, Username: id.User.Username, RoleName: id.Role.Name,
+			CanManageUsers: authz.Can(subject(r), authz.ManageUsers),
+		}
 	}
 	return p
+}
+
+// pageWithFlash is page plus the one-time message left by a previous request.
+func (s *Server) pageWithFlash(w http.ResponseWriter, r *http.Request, title string) templates.Page {
+	p := s.page(r, title)
+	p.Flash = s.takeFlash(w, r)
+	return p
+}
+
+// redirectWithFlash redirects after a successful POST and queues a message.
+func (s *Server) redirectWithFlash(w http.ResponseWriter, r *http.Request, target, flashKey string) {
+	s.setFlash(w, flashKey)
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 // render writes a templ component as an HTML response.

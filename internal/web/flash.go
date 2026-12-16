@@ -1,0 +1,44 @@
+package web
+
+import (
+	"net/http"
+
+	"github.com/xypep/flowshelf/web/templates"
+)
+
+const flashCookie = "fs_flash"
+
+// flashMessages are the one-time messages shown after a redirect. The cookie
+// only carries the key, so its content can never inject text into a page.
+var flashMessages = map[string]templates.Flash{
+	"user-created":   {Kind: "success", Text: "Account created."},
+	"user-approved":  {Kind: "success", Text: "Account approved."},
+	"user-rejected":  {Kind: "success", Text: "Registration rejected and removed."},
+	"user-disabled":  {Kind: "success", Text: "Account disabled."},
+	"user-enabled":   {Kind: "success", Text: "Account enabled."},
+	"role-changed":   {Kind: "success", Text: "Role changed."},
+	"role-saved":     {Kind: "success", Text: "Role saved."},
+	"invite-revoked": {Kind: "success", Text: "Invite link revoked."},
+	"last-admin":     {Kind: "danger", Text: "This is the last active admin. Promote another admin first."},
+	"not-allowed":    {Kind: "danger", Text: "That change is not possible for this account."},
+	"not-found":      {Kind: "danger", Text: "That item no longer exists."},
+	"theme-saved":    {Kind: "success", Text: "Theme saved."},
+}
+
+// setFlash stores a message key to be shown on the next page.
+func (s *Server) setFlash(w http.ResponseWriter, key string) {
+	http.SetCookie(w, s.cookie(flashCookie, key, 60))
+}
+
+// takeFlash returns the pending message, if any, and clears it.
+func (s *Server) takeFlash(w http.ResponseWriter, r *http.Request) *templates.Flash {
+	c, err := r.Cookie(flashCookie)
+	if err != nil {
+		return nil
+	}
+	http.SetCookie(w, s.cookie(flashCookie, "", -1))
+	if flash, ok := flashMessages[c.Value]; ok {
+		return &flash
+	}
+	return nil
+}
