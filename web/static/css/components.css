@@ -1500,16 +1500,24 @@ mark {
 .library-thumb.picture-whole img { object-fit: contain; }
 .library-entry-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .library-table .cell-title { font-size: var(--fs-base); }
-.library-summary { margin: 0; color: var(--text-muted); font-size: 14px; }
+.library-summary { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: 14px; }
 @media (hover: hover) and (pointer: fine) {
   .library-entry:hover .cell-title { text-decoration: underline; }
 }
-@media (max-width: 639px) {
+@media (max-width: 640px) {
   .library-search { flex-basis: 100%; }
-  /* Five shelves do not fit a phone: the track scrolls sideways. */
-  .library-shelves { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .library-shelves::-webkit-scrollbar { display: none; }
-  .library-shelves .segment { flex: none; }
+  /* All shelves stay in sight: the track wraps and its rows fill the width. */
+  .library-shelves { display: flex; }
+  .library-shelves .segment { flex: 1 1 auto; justify-content: center; }
+  /* A row is a compact card: the entry, then its figures on one wrapping
+     line, the action at the end. */
+  .library-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 14px; padding: var(--space-3) var(--panel-pad); }
+  .panel-flush .library-table td, .panel-flush .library-table td:first-child, .panel-flush .library-table td:last-child { padding: 0; }
+  .library-table td:first-child { flex: 1 1 100%; }
+  .library-table td[data-label] { display: inline-flex; flex-wrap: nowrap; gap: 6px; font-size: 14px; }
+  .library-table td[data-label="Visibility"]::before { content: none; }
+  .library-table td:last-child { margin-left: auto; }
+  .library-table .table-actions { margin: 0 -14px 0 0; padding: 0; }
 }
 
 /* ---------- Profile ---------- */
@@ -1533,7 +1541,11 @@ mark {
 .profile-stats dt { color: var(--text-subtle); font-size: var(--fs-sm); }
 .profile-stats dd { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-bold); }
 @media (max-width: 639px) {
-  .profile-head { padding: var(--space-5); }
+  .profile-head { gap: var(--space-4); padding: var(--space-5); }
   .avatar-xl { width: 64px; height: 64px; font-size: var(--fs-xl); }
-  .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The name stays beside the avatar; a long one wraps in its column. */
+  .profile-who { flex: 1 1 0; }
+  .profile-name h1 { font-size: var(--fs-xl); }
+  .profile-head > .btn { flex: 1 1 100%; }
+  .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: var(--space-4); }
 }

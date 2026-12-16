@@ -9,7 +9,7 @@ import (
 
 // EntryFormPage creates or changes an entry.
 templ EntryFormPage(p Page, f EntryForm) {
-	@Layout(p.In("library")) {
+	@Layout(p) {
 		<div class="entry-edit stack">
 			<div class="page-head">
 				if f.ID == 0 {

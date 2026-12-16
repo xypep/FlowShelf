@@ -336,3 +336,19 @@ func TestNavbarListsThePagesOfAMember(t *testing.T) {
 		}
 	}
 }
+
+// The upload form belongs to no section of the navbar (as in the mockup):
+// it is reached through the Upload button, from wherever one is.
+func TestEntryFormMarksNoSection(t *testing.T) {
+	srv := newTestServer(t)
+	cast(t, srv)
+	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
+	id := addEntry(t, srv, "ulli", games, "Castle", store.EntryPublic, true)
+	owner := signedIn(t, srv, "ulli")
+	for _, path := range []string{"/entries/new", entryURL(id, "edit"), versionURL(id, "/new")} {
+		rec := owner.get(path)
+		if rec.Code != http.StatusOK || strings.Contains(navbarOf(t, rec.Body.String()), `aria-current="true"`) {
+			t.Errorf("%s: status %d, or the navbar marks a section", path, rec.Code)
+		}
+	}
+}
