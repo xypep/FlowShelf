@@ -18,7 +18,7 @@ templ SetupPage(p Page, f SetupForm) {
 			<form class="panel form" method="post" action="/setup">
 				@CSRFField(p)
 				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username, Error: f.Errors["username"],
-					Hint: "3 to 32 characters: letters, digits, dot, dash or underscore.",
+					Hint:         "3 to 32 characters: letters, digits, dot, dash or underscore.",
 					Autocomplete: "username", Required: true, Autofocus: true, MinLength: 3, MaxLength: 32})
 				@Field(FieldProps{Label: "E-mail", Name: "email", Type: "email", Value: f.Email, Error: f.Errors["email"],
 					Autocomplete: "email", Optional: true})
@@ -101,7 +101,7 @@ templ RegisterPage(p Page, f RegisterForm) {
 					@Notice("", "An admin has to approve new accounts.", "You can sign in once your account has been approved.")
 				}
 				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username, Error: f.Errors["username"],
-					Hint: "3 to 32 characters: letters, digits, dot, dash or underscore.",
+					Hint:         "3 to 32 characters: letters, digits, dot, dash or underscore.",
 					Autocomplete: "username", Required: true, Autofocus: true, MinLength: 3, MaxLength: 32})
 				@Field(FieldProps{Label: "E-mail", Name: "email", Type: "email", Value: f.Email, Error: f.Errors["email"],
 					Autocomplete: "email", Optional: true})

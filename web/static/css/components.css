@@ -6,10 +6,24 @@
   background: var(--surface);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-card);
-  padding: var(--space-6);
+  padding: var(--panel-pad);
 }
 .panel > * + * { margin-top: var(--space-5); }
 .panel-title { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+.panel-title .count { margin-left: var(--space-1); color: var(--text-subtle); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
+.panel-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.panel-desc { max-width: 62ch; color: var(--text-subtle); font-size: 14px; }
+
+/* Flush panel: sections run edge to edge (tables), each with its own padding */
+.panel-flush { padding: 0; overflow: hidden; }
+.panel-flush > * + * { margin-top: 0; }
+.panel-flush > .panel-head,
+.panel-flush > .panel-section { padding: var(--space-5) var(--panel-pad); }
+.panel-flush > .panel-head + .panel-section { padding-top: 0; }
+.panel-flush > .table-scroll + .panel-section { border-top: 1px solid var(--border); }
+.panel-flush .table th:first-child, .panel-flush .table td:first-child { padding-left: var(--panel-pad); }
+.panel-flush .table th:last-child, .panel-flush .table td:last-child { padding-right: var(--panel-pad); }
+.table-scroll { overflow-x: auto; border-top: 1px solid var(--border); }
 
 /* Narrow centred column for sign-in style pages */
 .narrow {
@@ -54,6 +68,9 @@
 .btn-primary { background: var(--accent); color: var(--on-accent); }
 .btn-secondary { background: var(--surface); border-color: var(--border-strong); }
 .btn-danger { background: transparent; border-color: var(--border-strong); color: var(--danger); }
+/* Ghost: an action that should not compete with the content around it */
+.btn-ghost { color: var(--text); }
+.btn-ghost-danger { color: var(--danger); }
 .btn-link {
   padding: 0 var(--space-2);
   color: var(--text-muted);
@@ -75,7 +92,9 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover { opacity: 0.88; }
-  .btn-secondary:hover, .btn-danger:hover { background: var(--tonal-soft); }
+  .btn-secondary:hover, .btn-danger:hover, .btn-ghost:hover, .btn-ghost-danger:hover { background: var(--tonal-soft); }
+  .btn-ghost:hover { color: var(--text); }
+  .btn-ghost-danger:hover { color: var(--danger); }
   .btn-link:hover { color: var(--text); }
   a:hover { color: var(--text-muted); }
   .btn-primary:hover { color: var(--on-accent); }
@@ -100,6 +119,37 @@
 .field-row { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .field-row > .field { flex: 1 1 220px; }
 
+/* One-line form: fields side by side, the button on the baseline of the inputs */
+.form-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
+.form-inline > .field { flex: 1 1 160px; min-width: 0; }
+.form-inline > .field-narrow { flex: 0 1 112px; }
+.form-inline > .btn { flex: 0 0 auto; }
+
+/* Two form columns that fold into one on narrow screens */
+.form-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-5) var(--space-8);
+  align-items: start;
+}
+.form-col { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+
+/* Disclosure: a form that only takes room once it is asked for */
+.disclosure > summary { list-style: none; }
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.disclosure[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.disclosure > summary + * { margin-top: var(--space-5); }
+
 .label, .field > label, legend.label {
   font-size: 14px;
   font-weight: var(--fw-semibold);
@@ -115,6 +165,7 @@
   background: var(--surface);
   color: var(--text);
   font-size: var(--fs-base);
+  line-height: 1.4; /* keeps inputs and selects at exactly the same height */
 }
 .textarea { min-height: 120px; line-height: var(--lh-body); resize: vertical; }
 .input::placeholder, .textarea::placeholder { color: var(--text-subtle); }
@@ -202,6 +253,8 @@
   border-left: 3px solid var(--text-subtle);
 }
 .notice-title { font-weight: var(--fw-semibold); color: var(--text); }
+.notice-row { margin-top: var(--space-3); }
+.notice-row .input { flex: 1 1 220px; width: auto; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text); }
 .notice-success { border-left-color: var(--success); }
 .notice-warning { border-left-color: var(--warning); }
 .notice-danger { border-left-color: var(--danger); }
@@ -252,10 +305,16 @@
 }
 .table tr:last-child td { border-bottom: 0; }
 .table .num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.table-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.table-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+/* A destructive action keeps its distance from the confirming one next to it. */
+.table-actions-apart { gap: var(--space-5); }
 .table { width: 100%; }
 .table .select { width: auto; min-width: 9rem; }
-.row-tight { flex-wrap: nowrap; gap: var(--space-2); }
+.row-tight { flex-wrap: nowrap; gap: var(--space-1); }
+.cell-title { font-weight: var(--fw-semibold); color: var(--text); overflow-wrap: anywhere; }
+.cell-sub { display: block; font-size: var(--fs-sm); color: var(--text-subtle); overflow-wrap: anywhere; }
+.cell-fit { width: 1%; white-space: nowrap; }
+.table tr.is-quiet td { color: var(--text-subtle); }
 
 /* Narrow screens: every row becomes a small card, the column heading moves
    in front of the value. Actions stay reachable without sideways scrolling. */
@@ -279,13 +338,21 @@
     border-bottom: 0;
   }
   .table-stack td:empty { display: none; }
+  /* The cell without a label is the card's heading. */
+  .table-stack td:not([data-label]) { display: block; }
+  .table-stack td.cell-fit { width: auto; white-space: normal; }
+  .panel-flush .table-stack td, .panel-flush .table-stack td:first-child, .panel-flush .table-stack td:last-child {
+    padding-left: var(--panel-pad);
+    padding-right: var(--panel-pad);
+  }
   .table-stack td[data-label]::before {
     content: attr(data-label);
     color: var(--text-subtle);
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
   }
-  .table-stack .table-actions { flex: 1 1 100%; justify-content: flex-start; padding-top: var(--space-2); }
+  .table-stack .table-actions { flex-wrap: wrap; justify-content: flex-start; padding-top: var(--space-1); margin-left: -14px; }
+  .table-stack .table-actions:has(.btn-primary) { margin-left: 0; }
   .row-tight { flex-wrap: wrap; justify-content: flex-end; }
 }
 
@@ -398,19 +465,37 @@
   padding: var(--space-3) 0;
 }
 .tree-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
-.tree-name { font-weight: var(--fw-semibold); color: var(--text); }
-.tree-path { font-size: var(--fs-sm); color: var(--text-subtle); overflow-wrap: anywhere; }
+.tree-name { font-weight: var(--fw-semibold); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.tree-path { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-subtle); text-decoration: none; overflow-wrap: anywhere; }
 .tree-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.tree-actions { display: flex; gap: var(--space-2); }
+.tree-actions { display: flex; align-items: center; gap: 2px; }
+.tree-actions .btn:disabled { opacity: 0.28; }
+@media (hover: hover) and (pointer: fine) {
+  .tree-name:hover, .tree-path:hover { text-decoration: underline; }
+}
 @media (max-width: 640px) {
-  .tree .tree { margin-left: var(--space-2); padding-left: var(--space-3); }
+  .tree .tree { margin-left: var(--space-1); padding-left: var(--space-3); }
+  /* Name and actions share the first line, the rule badges follow below. */
+  .tree-row { gap: var(--space-1) var(--space-2); }
+  .tree-main { flex-basis: 96px; }
+  .tree-meta { order: 3; flex-basis: 100%; }
+  .tree-actions .btn-sm { padding: 0 10px; }
 }
 
 /* ---------- Checkbox group ---------- */
 
-.checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
+.checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); padding-left: var(--space-4); }
+/* The role list only matters for "Selected roles"; without :has() it simply stays visible. */
+@supports selector(:has(*)) {
+  .visibility:not(:has(input[value="roles"]:checked)) .checks { display: none; }
+}
 .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: 6px; }
-.split-side-wide { flex-basis: 340px; }
+
+/* ---------- Danger zone ---------- */
+
+.panel-danger { box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--danger) 28%, transparent); }
+.panel-split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.panel-split > * + * { margin-top: 0; }

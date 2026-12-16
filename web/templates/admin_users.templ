@@ -41,20 +41,38 @@ type UsersAdmin struct {
 	Roles            []RoleOption
 	Invites          []InviteRow
 	RegistrationMode string
-	InviteNeeded     bool // the mode requires invite links
-	ApprovalNeeded   bool // the mode requires admin approval
+	InviteNeeded     bool   // the mode requires invite links
+	ApprovalNeeded   bool   // the mode requires admin approval
 	NewInviteURL     string // set once, right after creating an invite
 	// Create-account form state.
-	NewUsername string
-	NewEmail    string
-	NewRole     string
-	Errors      map[string]string // field errors of the create-account form
+	NewUsername  string
+	NewEmail     string
+	NewRole      string
+	Errors       map[string]string // field errors of the create-account form
 	InviteErrors map[string]string
 	RoleErrors   map[string]map[string]string // per custom role key
 }
 
 func userAction(id int64, action string) templ.SafeURL {
 	return templ.SafeURL("/settings/users/" + strconv.FormatInt(id, 10) + "/" + action)
+}
+
+// registrationSummary says in one sentence how people currently get in.
+func registrationSummary(mode string) string {
+	switch mode {
+	case "invite":
+		return "People join with an invite link and can sign in right away."
+	case "approval":
+		return "Anyone can register. New accounts wait for your approval; an invite link presets their role."
+	case "invite+approval":
+		return "People join with an invite link and wait for your approval."
+	default:
+		return "Registration is closed. Open invite links do not work until it is opened again."
+	}
+}
+
+func userCount(n int) string {
+	return strconv.Itoa(n)
 }
 
 func inviteAction(id int64) templ.SafeURL {
@@ -88,110 +106,145 @@ templ RoleSelect(id string, name string, roles []RoleOption, selected string, wi
 
 // UsersAdminPage lets admins approve, create and manage accounts and invites.
 templ UsersAdminPage(p Page, d UsersAdmin) {
-	@Layout(p) {
-		<div class="page-head">
-			<h1>Users &amp; roles</h1>
-			<span class="badge">Registration: { d.RegistrationMode }</span>
-		</div>
-		@SettingsNav("users")
-		if len(d.Pending) > 0 {
-			<section class="stack-sm" aria-labelledby="pending-h">
-				<h2 id="pending-h">Waiting for approval</h2>
-				<div class="table-wrap">
-					<table class="table table-stack">
-						<thead>
-							<tr><th scope="col">Username</th><th scope="col">E-mail</th><th scope="col">Role</th><th scope="col">Registered</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
-						</thead>
-						<tbody>
-							for _, u := range d.Pending {
-								<tr>
-									<td data-label="Username"><strong>{ u.Username }</strong></td>
-									<td class="muted" data-label="E-mail">{ emailOrDash(u.Email) }</td>
-									<td data-label="Role">{ u.RoleName }</td>
-									<td class="muted" data-label="Registered">{ FormatDate(u.CreatedAt) }</td>
-									<td>
-										<div class="table-actions">
-											<form method="post" action={ userAction(u.ID, "approve") }>
-												@CSRFField(p)
-												<button class="btn btn-primary btn-sm" type="submit">Approve account</button>
-											</form>
-											<form method="post" action={ userAction(u.ID, "reject") }>
-												@CSRFField(p)
-												<button class="btn btn-danger btn-sm" type="submit">Reject account</button>
-											</form>
-										</div>
-									</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
-			</section>
+	@SettingsLayout(p, "users", "Users & roles") {
+		if d.NewInviteURL != "" {
+			@newInviteNotice(d.NewInviteURL)
 		}
-		<section class="stack-sm" aria-labelledby="users-h">
-			<h2 id="users-h">Accounts</h2>
-			<div class="table-wrap">
-				<table class="table table-stack">
-					<thead>
-						<tr><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
-					</thead>
-					<tbody>
-						for _, u := range d.Users {
-							<tr>
-								<td data-label="Username">
-									<strong>{ u.Username }</strong>
-									if u.IsSelf {
-										<span class="subtle small">(you)</span>
-									}
-									if u.Email != "" {
-										<br/>
-										<span class="subtle small">{ u.Email }</span>
-									}
-								</td>
-								<td data-label="Status">
+		if len(d.Pending) > 0 {
+			@pendingPanel(p, d)
+		}
+		@accountsPanel(p, d)
+		@invitesPanel(p, d)
+		@rolesPanel(p, d)
+	}
+}
+
+templ newInviteNotice(link string) {
+	<div class="notice notice-success" role="status">
+		<p class="notice-title">Invite link created</p>
+		<p>Copy it now. For security it is not shown again.</p>
+		<div class="row notice-row">
+			<label class="visually-hidden" for="new-invite">Invite link</label>
+			<input class="input grow" id="new-invite" readonly value={ link } data-copy-source/>
+			<button class="btn btn-secondary" type="button" data-copy-target="new-invite" hidden>Copy link</button>
+		</div>
+	</div>
+}
+
+templ pendingPanel(p Page, d UsersAdmin) {
+	<section class="panel panel-flush" aria-labelledby="pending-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="pending-h">Waiting for approval <span class="count">{ userCount(len(d.Pending)) }</span></h2>
+			<p class="panel-desc">These people registered and cannot sign in until you approve them.</p>
+		</div>
+		<div class="table-scroll">
+			<table class="table table-stack">
+				<thead>
+					<tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Registered</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+				</thead>
+				<tbody>
+					for _, u := range d.Pending {
+						<tr>
+							<td>
+								<span class="cell-title">{ u.Username }</span>
+								if u.Email != "" {
+									<span class="cell-sub">{ u.Email }</span>
+								}
+							</td>
+							<td data-label="Role">{ u.RoleName }</td>
+							<td class="muted" data-label="Registered">{ FormatDate(u.CreatedAt) }</td>
+							<td class="cell-fit">
+								<div class="table-actions table-actions-apart">
+									<form method="post" action={ userAction(u.ID, "reject") }>
+										@CSRFField(p)
+										<button class="btn btn-ghost-danger btn-sm" type="submit" aria-label={ "Reject account " + u.Username }>Reject account</button>
+									</form>
+									<form method="post" action={ userAction(u.ID, "approve") }>
+										@CSRFField(p)
+										<button class="btn btn-primary btn-sm" type="submit" aria-label={ "Approve account " + u.Username }>Approve account</button>
+									</form>
+								</div>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}
+
+templ accountsPanel(p Page, d UsersAdmin) {
+	<section class="panel panel-flush" aria-labelledby="users-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="users-h">Accounts <span class="count">{ userCount(len(d.Users)) }</span></h2>
+		</div>
+		<div class="table-scroll">
+			<table class="table table-stack">
+				<thead>
+					<tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+				</thead>
+				<tbody>
+					for _, u := range d.Users {
+						<tr>
+							<td>
+								<span class="cell-title">{ u.Username }</span>
+								if u.IsSelf {
+									<span class="subtle small">(you)</span>
+								}
+								if u.Status != "active" {
 									@StatusBadge(u.Status)
-								</td>
-								<td data-label="Role">
+								}
+								if u.Email != "" {
+									<span class="cell-sub">{ u.Email }</span>
+								}
+							</td>
+							<td data-label="Role">
+								if u.IsSelf {
+									{ u.RoleName }
+								} else {
 									<form class="row row-tight" method="post" action={ userAction(u.ID, "role") }>
 										@CSRFField(p)
 										<label class="visually-hidden" for={ "role-" + strconv.FormatInt(u.ID, 10) }>Role of { u.Username }</label>
 										@RoleSelect("role-"+strconv.FormatInt(u.ID, 10), "role", d.Roles, u.RoleKey, true)
-										<button class="btn btn-secondary btn-sm" type="submit">Change role</button>
+										<button class="btn btn-ghost btn-sm" type="submit" aria-label={ "Change role of " + u.Username }>Change role</button>
 									</form>
-								</td>
-								<td class="muted" data-label="Last sign-in">
-									if u.LastLogin > 0 {
-										{ FormatDate(u.LastLogin) }
-									} else {
-										never
-									}
-								</td>
-								<td>
+								}
+							</td>
+							<td class="muted" data-label="Last sign-in">
+								if u.LastLogin > 0 {
+									{ FormatDate(u.LastLogin) }
+								} else {
+									Never
+								}
+							</td>
+							<td class="cell-fit">
+								if !u.IsSelf {
 									<div class="table-actions">
 										if u.Status == "active" {
 											<form method="post" action={ userAction(u.ID, "disable") }>
 												@CSRFField(p)
-												<button class="btn btn-danger btn-sm" type="submit">Disable account</button>
+												<button class="btn btn-ghost-danger btn-sm" type="submit" aria-label={ "Disable account " + u.Username }>Disable account</button>
 											</form>
 										} else {
 											<form method="post" action={ userAction(u.ID, "enable") }>
 												@CSRFField(p)
-												<button class="btn btn-secondary btn-sm" type="submit">Enable account</button>
+												<button class="btn btn-secondary btn-sm" type="submit" aria-label={ "Enable account " + u.Username }>Enable account</button>
 											</form>
 										}
 									</div>
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			</div>
-		</section>
-		<div class="split">
-			<section class="panel split-main" aria-labelledby="create-h">
-				<h2 class="panel-title" id="create-h">Create account</h2>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<div class="panel-section">
+			<details class="disclosure" open?={ len(d.Errors) > 0 }>
+				<summary class="btn btn-secondary">Create account</summary>
 				<form class="form" method="post" action="/settings/users">
 					@CSRFField(p)
+					<p class="panel-desc">For people you set up yourself. They can sign in right away.</p>
 					<div class="field-row">
 						@Field(FieldProps{Label: "Username", Name: "username", Value: d.NewUsername, Error: d.Errors["username"],
 							Autocomplete: "off", Required: true, MinLength: 3, MaxLength: 32})
@@ -213,105 +266,104 @@ templ UsersAdminPage(p Page, d UsersAdmin) {
 						<button class="btn btn-primary" type="submit">Create account</button>
 					</div>
 				</form>
-			</section>
-			<section class="panel split-side" aria-labelledby="roles-h">
-				<h2 class="panel-title" id="roles-h">Custom roles</h2>
-				for _, role := range d.Roles {
-					if role.IsCustom {
-						<form class="form" method="post" action={ templ.SafeURL("/settings/roles/" + role.Key) }>
-							@CSRFField(p)
-							<div class={ "field", templ.KV("has-error", d.RoleErrors[role.Key]["name"] != "") }>
-								<label for={ "role-name-" + role.Key }>Name</label>
-								<input class="input" id={ "role-name-" + role.Key } name="name" value={ role.Name } maxlength="32" required/>
-								if d.RoleErrors[role.Key]["name"] != "" {
-									<span class="field-error">{ d.RoleErrors[role.Key]["name"] }</span>
-								}
-							</div>
-							<div class="field">
-								<label for={ "role-level-" + role.Key }>Rights</label>
-								<select class="select" id={ "role-level-" + role.Key } name="level">
-									<option value="viewer" selected?={ role.Level == "viewer" }>Viewer: browse and download</option>
-									<option value="uploader" selected?={ role.Level == "uploader" }>Uploader: also create entries</option>
-								</select>
-							</div>
-							<div class="actions">
-								<button class="btn btn-secondary btn-sm" type="submit">Save role</button>
-							</div>
-						</form>
-					}
-				}
-			</section>
+			</details>
 		</div>
-		<section class="panel" aria-labelledby="invites-h">
+	</section>
+}
+
+templ invitesPanel(p Page, d UsersAdmin) {
+	<section class="panel panel-flush" aria-labelledby="invites-h">
+		<div class="panel-head">
 			<h2 class="panel-title" id="invites-h">Invite links</h2>
-			if d.NewInviteURL != "" {
-				<div class="notice notice-success" role="status">
-					<p class="notice-title">Invite link created</p>
-					<p>Copy it now. For security it is not shown again.</p>
-					<div class="row">
-						<label class="visually-hidden" for="new-invite">Invite link</label>
-						<input class="input grow" id="new-invite" readonly value={ d.NewInviteURL } data-copy-source/>
-						<button class="btn btn-secondary" type="button" data-copy-target="new-invite" hidden>Copy link</button>
-					</div>
-				</div>
-			}
-			<form class="form" method="post" action="/settings/invites">
+			<p class="panel-desc">{ registrationSummary(d.RegistrationMode) }</p>
+		</div>
+		<div class="panel-section">
+			<form class="form-inline" method="post" action="/settings/invites">
 				@CSRFField(p)
-				<div class="field-row">
-					<div class={ "field", templ.KV("has-error", d.InviteErrors["role"] != "") }>
-						<label for="invite-role">Role</label>
-						@RoleSelect("invite-role", "role", d.Roles, "viewer", false)
-						if d.InviteErrors["role"] != "" {
-							<span class="field-error">{ d.InviteErrors["role"] }</span>
-						}
-					</div>
-					<div class={ "field", templ.KV("has-error", d.InviteErrors["ttl"] != "") }>
-						<label for="invite-days">Valid for (days)</label>
-						<input class="input" id="invite-days" name="days" type="number" min="1" max="90" value="7" required/>
-						if d.InviteErrors["ttl"] != "" {
-							<span class="field-error">{ d.InviteErrors["ttl"] }</span>
-						}
-					</div>
-					@Field(FieldProps{Label: "Note", Name: "note", Error: d.InviteErrors["note"], Optional: true, MaxLength: 100,
-						Hint: "Only you see this, e.g. who the link is for."})
+				<div class={ "field", templ.KV("has-error", d.InviteErrors["role"] != "") }>
+					<label for="invite-role">Role</label>
+					@RoleSelect("invite-role", "role", d.Roles, "viewer", false)
+					if d.InviteErrors["role"] != "" {
+						<span class="field-error">{ d.InviteErrors["role"] }</span>
+					}
 				</div>
-				<div class="actions">
-					<button class="btn btn-primary" type="submit">Create invite link</button>
+				<div class={ "field field-narrow", templ.KV("has-error", d.InviteErrors["ttl"] != "") }>
+					<label for="invite-days">Valid for (days)</label>
+					<input class="input" id="invite-days" name="days" type="number" inputmode="numeric" min="1" max="90" value="7" required/>
+					if d.InviteErrors["ttl"] != "" {
+						<span class="field-error">{ d.InviteErrors["ttl"] }</span>
+					}
 				</div>
+				@Field(FieldProps{Label: "Note for yourself", Name: "note", Error: d.InviteErrors["note"], Optional: true, MaxLength: 100,
+					Placeholder: "Who the link is for"})
+				<button class="btn btn-primary" type="submit">Create invite link</button>
 			</form>
-			if len(d.Invites) > 0 {
-				<div class="table-wrap">
-					<table class="table table-stack">
-						<thead>
-							<tr><th scope="col">Note</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
-						</thead>
-						<tbody>
-							for _, inv := range d.Invites {
-								<tr>
-									<td data-label="Note">{ noteOrDash(inv.Note) }</td>
-									<td data-label="Role">{ inv.RoleName }</td>
-									<td data-label="Status">
-										@StatusBadge(inv.Status)
-									</td>
-									<td class="muted" data-label="Expires">{ FormatDate(inv.ExpiresAt) }</td>
-									<td>
-										if inv.Status == "open" {
-											<div class="table-actions">
-												<form method="post" action={ inviteAction(inv.ID) }>
-													@CSRFField(p)
-													<button class="btn btn-danger btn-sm" type="submit">Revoke link</button>
-												</form>
-											</div>
-										}
-									</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
-			} else {
+		</div>
+		if len(d.Invites) > 0 {
+			<div class="table-scroll">
+				<table class="table table-stack">
+					<thead>
+						<tr><th scope="col">Note</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+					</thead>
+					<tbody>
+						for _, inv := range d.Invites {
+							<tr class={ templ.KV("is-quiet", inv.Status != "open") }>
+								<td data-label="Note">{ noteOrDash(inv.Note) }</td>
+								<td data-label="Role">{ inv.RoleName }</td>
+								<td data-label="Status">
+									@StatusBadge(inv.Status)
+								</td>
+								<td data-label="Expires">{ FormatDate(inv.ExpiresAt) }</td>
+								<td class="cell-fit">
+									if inv.Status == "open" {
+										<div class="table-actions">
+											<form method="post" action={ inviteAction(inv.ID) }>
+												@CSRFField(p)
+												<button class="btn btn-ghost-danger btn-sm" type="submit">Revoke link</button>
+											</form>
+										</div>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		} else {
+			<div class="panel-section">
 				<p class="muted">No invite links yet.</p>
+			</div>
+		}
+	</section>
+}
+
+templ rolesPanel(p Page, d UsersAdmin) {
+	<section class="panel" aria-labelledby="roles-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="roles-h">Custom roles</h2>
+			<p class="panel-desc">Two spare roles for your own groups, for example to open a category to friends only. Rename them and pick what they may do.</p>
+		</div>
+		for _, role := range d.Roles {
+			if role.IsCustom {
+				<form class="form-inline" method="post" action={ templ.SafeURL("/settings/roles/" + role.Key) }>
+					@CSRFField(p)
+					<div class={ "field", templ.KV("has-error", d.RoleErrors[role.Key]["name"] != "") }>
+						<label for={ "role-name-" + role.Key }>Name</label>
+						<input class="input" id={ "role-name-" + role.Key } name="name" value={ role.Name } maxlength="32" required/>
+						if d.RoleErrors[role.Key]["name"] != "" {
+							<span class="field-error">{ d.RoleErrors[role.Key]["name"] }</span>
+						}
+					</div>
+					<div class="field">
+						<label for={ "role-level-" + role.Key }>Rights</label>
+						<select class="select" id={ "role-level-" + role.Key } name="level">
+							<option value="viewer" selected?={ role.Level == "viewer" }>Viewer: browse and download</option>
+							<option value="uploader" selected?={ role.Level == "uploader" }>Uploader: also create entries</option>
+						</select>
+					</div>
+					<button class="btn btn-secondary" type="submit" aria-label={ "Save role " + role.Name }>Save role</button>
+				</form>
 			}
-		</section>
-	}
+		}
+	</section>
 }

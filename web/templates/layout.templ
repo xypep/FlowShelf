@@ -38,12 +38,17 @@ templ Navbar(p Page) {
 	<header>
 		<nav class="navbar" aria-label="Main">
 			<a class="wordmark" href="/">FlowShelf</a>
+			if p.User != nil {
+				<div class="nav-items">
+					@navItem("/", "Home", p.Section == "home")
+					if p.User.CanManageUsers {
+						@navItem("/settings/users", "Settings", p.Section == "settings")
+					}
+				</div>
+			}
 			<span class="grow"></span>
 			if p.User != nil {
-				if p.User.CanManageUsers {
-					<a class="btn btn-link btn-sm" href="/settings/users">Settings</a>
-				}
-				<span class="muted small">{ p.User.Username }</span>
+				<span class="nav-user">{ p.User.Username }</span>
 				<form method="post" action="/logout">
 					@CSRFField(p)
 					<button class="btn btn-secondary btn-sm" type="submit">Sign out</button>
@@ -53,4 +58,16 @@ templ Navbar(p Page) {
 			}
 		</nav>
 	</header>
+}
+
+// navItem marks the current section with aria-current="true": the page
+// itself is marked by the more specific navigation further down.
+templ navItem(href string, label string, current bool) {
+	<a
+		class={ "nav-item", templ.KV("nav-item-home", href == "/") }
+		href={ templ.SafeURL(href) }
+		if current {
+			aria-current="true"
+		}
+	>{ label }</a>
 }

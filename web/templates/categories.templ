@@ -2,9 +2,9 @@ package templates
 
 import "strconv"
 
-// SettingsNav is the tab row shared by the admin pages.
+// SettingsNav is the section list shared by the admin pages.
 templ SettingsNav(active string) {
-	<nav class="tabs" aria-label="Settings">
+	<nav class="sidenav" aria-label="Settings sections">
 		@settingsTab("/settings/users", "Users & roles", active == "users")
 		@settingsTab("/settings/categories", "Categories", active == "categories")
 	</nav>
@@ -12,12 +12,28 @@ templ SettingsNav(active string) {
 
 templ settingsTab(href string, label string, current bool) {
 	<a
-		class="tab"
+		class="sidenav-item"
 		href={ templ.SafeURL(href) }
 		if current {
 			aria-current="page"
 		}
 	>{ label }</a>
+}
+
+// SettingsLayout is the frame of every admin page: heading, section list
+// on the left, the page's panels on the right.
+templ SettingsLayout(p Page, active string, heading string) {
+	@Layout(p.In("settings")) {
+		<div class="page-head">
+			<h1>{ heading }</h1>
+		</div>
+		<div class="settings">
+			@SettingsNav(active)
+			<div class="settings-body">
+				{ children... }
+			</div>
+		</div>
+	}
 }
 
 // CategoryRow is one category in the admin tree.
@@ -79,34 +95,33 @@ func categoryAction(id int64, action string) templ.SafeURL {
 
 // CategoriesAdminPage lists the tree and offers the form for a new category.
 templ CategoriesAdminPage(p Page, d CategoriesAdmin) {
-	@Layout(p) {
-		<div class="page-head">
-			<h1>Categories</h1>
-		</div>
-		@SettingsNav("categories")
-		<div class="split">
-			<section class="panel split-main" aria-labelledby="tree-h">
+	@SettingsLayout(p, "categories", "Categories") {
+		<section class="panel" aria-labelledby="tree-h">
+			<div class="panel-head">
 				<h2 class="panel-title" id="tree-h">Category tree</h2>
-				if len(d.Tree) == 0 {
-					<div class="empty">
-						<h3>No categories yet</h3>
-						<p>Entries are filed in categories. Create the first one with the form on this page.</p>
-					</div>
-				} else {
-					@categoryList(p, d.Tree)
+				if len(d.Tree) > 0 {
+					<p class="panel-desc">The order here is the order visitors see. Rules apply to everything below a category.</p>
 				}
-			</section>
-			<section class="panel split-side split-side-wide" aria-labelledby="new-h">
-				<h2 class="panel-title" id="new-h">New category</h2>
-				<form class="form" method="post" action="/settings/categories">
-					@CSRFField(p)
-					@categoryFields(d.Form, d.Parents, d.Roles)
-					<div class="actions">
-						<button class="btn btn-primary" type="submit">Create category</button>
-					</div>
-				</form>
-			</section>
-		</div>
+			</div>
+			if len(d.Tree) == 0 {
+				<div class="empty">
+					<h3>No categories yet</h3>
+					<p>Entries are filed in categories. Create the first one with the form below.</p>
+				</div>
+			} else {
+				@categoryList(p, d.Tree)
+			}
+		</section>
+		<section class="panel" aria-labelledby="new-h">
+			<h2 class="panel-title" id="new-h">New category</h2>
+			<form class="form" method="post" action="/settings/categories">
+				@CSRFField(p)
+				@categoryFields(d.Form, d.Parents, d.Roles)
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Create category</button>
+				</div>
+			</form>
+		</section>
 	}
 }
 
@@ -130,12 +145,17 @@ templ categoryList(p Page, rows []CategoryRow) {
 					<div class="tree-actions">
 						<form method="post" action={ categoryAction(row.ID, "up") }>
 							@CSRFField(p)
-							<button class="btn btn-secondary btn-sm" type="submit" disabled?={ row.First } aria-label={ "Move " + row.Name + " up" }>Move up</button>
+							<button class="btn btn-ghost btn-icon" type="submit" disabled?={ row.First } aria-label={ "Move " + row.Name + " up" } title="Move up">
+								@IconArrowUp()
+							</button>
 						</form>
 						<form method="post" action={ categoryAction(row.ID, "down") }>
 							@CSRFField(p)
-							<button class="btn btn-secondary btn-sm" type="submit" disabled?={ row.Last } aria-label={ "Move " + row.Name + " down" }>Move down</button>
+							<button class="btn btn-ghost btn-icon" type="submit" disabled?={ row.Last } aria-label={ "Move " + row.Name + " down" } title="Move down">
+								@IconArrowDown()
+							</button>
 						</form>
+						<a class="btn btn-ghost btn-sm" href={ categoryAction(row.ID, "") } aria-label={ "Edit " + row.Name }>Edit</a>
 					</div>
 				</div>
 				if len(row.Children) > 0 {
@@ -148,101 +168,103 @@ templ categoryList(p Page, rows []CategoryRow) {
 
 // categoryFields are the inputs shared by the create and the edit form.
 templ categoryFields(f CategoryForm, parents []CategoryOption, roles []RoleOption) {
-	@Field(FieldProps{Label: "Name", Name: "name", Value: f.Name, Error: f.Errors["name"], Required: true, MaxLength: 80})
-	<div class={ "field", templ.KV("has-error", f.Errors["parent"] != "") }>
-		<label for="f-parent">Parent category</label>
-		<select class="select" id="f-parent" name="parent">
-			<option value="" selected?={ f.ParentID == 0 }>None (top level)</option>
-			for _, opt := range parents {
-				<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.ParentID } disabled?={ opt.Disabled }>{ opt.Label }</option>
-			}
-		</select>
-		if f.Errors["parent"] != "" {
-			<span class="field-error">{ f.Errors["parent"] }</span>
-		}
-	</div>
-	@Field(FieldProps{Label: "Address", Name: "slug", Value: f.Slug, Error: f.Errors["slug"], Optional: true, MaxLength: 64,
-		Hint: "Part of the link, e.g. \"minecraft\". Leave empty to derive it from the name."})
-	@Field(FieldProps{Label: "Description", Name: "description", Value: f.Description, Error: f.Errors["description"], Optional: true, MaxLength: 500})
-	<fieldset class={ "field", templ.KV("has-error", f.Errors["visibility"] != "" || f.Errors["roles"] != "") }>
-		<legend class="label">Who can see it</legend>
-		<div class="choices">
-			<label class="choice">
-				<input type="radio" name="visibility" value="inherit" checked?={ f.Visibility == "inherit" || f.Visibility == "" }/>
-				<span class="choice-text">
-					<span class="choice-title">Same as parent</span>
-					<span class="choice-desc">No rule of its own. At the top level: everyone who can browse.</span>
-				</span>
-			</label>
-			<label class="choice">
-				<input type="radio" name="visibility" value="members" checked?={ f.Visibility == "members" }/>
-				<span class="choice-text">
-					<span class="choice-title">Members only</span>
-					<span class="choice-desc">Hidden from visitors without an account, also in public mode.</span>
-				</span>
-			</label>
-			<label class="choice">
-				<input type="radio" name="visibility" value="roles" checked?={ f.Visibility == "roles" }/>
-				<span class="choice-text">
-					<span class="choice-title">Selected roles</span>
-					<span class="choice-desc">Only the roles ticked below. Admins always have access.</span>
-				</span>
-			</label>
-		</div>
-		<div class="checks" role="group" aria-label="Roles with access">
-			for _, role := range roles {
-				if !role.IsAdmin {
-					<label class="check">
-						<input type="checkbox" name="roles" value={ role.Key } checked?={ f.Roles[role.Key] }/>
-						<span>{ role.Name }</span>
-					</label>
+	<div class="form-cols">
+		<div class="form-col">
+			@Field(FieldProps{Label: "Name", Name: "name", Value: f.Name, Error: f.Errors["name"], Required: true, MaxLength: 80})
+			<div class={ "field", templ.KV("has-error", f.Errors["parent"] != "") }>
+				<label for="f-parent">Parent category</label>
+				<select class="select" id="f-parent" name="parent">
+					<option value="" selected?={ f.ParentID == 0 }>None (top level)</option>
+					for _, opt := range parents {
+						<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.ParentID } disabled?={ opt.Disabled }>{ opt.Label }</option>
+					}
+				</select>
+				if f.Errors["parent"] != "" {
+					<span class="field-error">{ f.Errors["parent"] }</span>
 				}
-			}
+			</div>
+			@Field(FieldProps{Label: "Address", Name: "slug", Value: f.Slug, Error: f.Errors["slug"], Optional: true, MaxLength: 64,
+				Hint: "Part of the link, e.g. \"minecraft\". Leave empty to derive it from the name."})
+			@Field(FieldProps{Label: "Description", Name: "description", Value: f.Description, Error: f.Errors["description"], Optional: true, MaxLength: 500})
 		</div>
-		<span class="hint">Subcategories and entries can be stricter than this, never more open.</span>
-		if f.Errors["visibility"] != "" {
-			<span class="field-error">{ f.Errors["visibility"] }</span>
-		}
-		if f.Errors["roles"] != "" {
-			<span class="field-error">{ f.Errors["roles"] }</span>
-		}
-	</fieldset>
+		<fieldset class={ "field", "visibility", templ.KV("has-error", f.Errors["visibility"] != "" || f.Errors["roles"] != "") }>
+			<legend class="label">Who can see it</legend>
+			<div class="choices">
+				<label class="choice">
+					<input type="radio" name="visibility" value="inherit" checked?={ f.Visibility == "inherit" || f.Visibility == "" }/>
+					<span class="choice-text">
+						<span class="choice-title">Same as parent</span>
+						<span class="choice-desc">No rule of its own. At the top level: everyone who can browse.</span>
+					</span>
+				</label>
+				<label class="choice">
+					<input type="radio" name="visibility" value="members" checked?={ f.Visibility == "members" }/>
+					<span class="choice-text">
+						<span class="choice-title">Members only</span>
+						<span class="choice-desc">Hidden from visitors without an account, also in public mode.</span>
+					</span>
+				</label>
+				<label class="choice">
+					<input type="radio" name="visibility" value="roles" checked?={ f.Visibility == "roles" }/>
+					<span class="choice-text">
+						<span class="choice-title">Selected roles</span>
+						<span class="choice-desc">Only the roles ticked below. Admins always have access.</span>
+					</span>
+				</label>
+				<div class="checks" role="group" aria-label="Roles with access">
+					for _, role := range roles {
+						if !role.IsAdmin {
+							<label class="check">
+								<input type="checkbox" name="roles" value={ role.Key } checked?={ f.Roles[role.Key] }/>
+								<span>{ role.Name }</span>
+							</label>
+						}
+					}
+				</div>
+			</div>
+			<span class="hint">Subcategories and entries can be stricter than this, never more open.</span>
+			if f.Errors["visibility"] != "" {
+				<span class="field-error">{ f.Errors["visibility"] }</span>
+			}
+			if f.Errors["roles"] != "" {
+				<span class="field-error">{ f.Errors["roles"] }</span>
+			}
+		</fieldset>
+	</div>
 }
 
 // CategoryEditPage changes or deletes one category.
 templ CategoryEditPage(p Page, d CategoryEdit) {
-	@Layout(p) {
-		<div class="page-head">
-			<h1>Edit { d.Name }</h1>
-			<a class="btn btn-secondary" href={ templ.SafeURL(d.URL) }>View category</a>
-		</div>
-		@SettingsNav("categories")
-		<div class="split">
-			<section class="panel split-main" aria-labelledby="edit-h">
+	@SettingsLayout(p, "categories", "Edit "+d.Name) {
+		<section class="panel" aria-labelledby="edit-h">
+			<div class="panel-split">
 				<h2 class="panel-title" id="edit-h">Details</h2>
-				<form class="form" method="post" action={ categoryAction(d.Form.ID, "") }>
-					@CSRFField(p)
-					@categoryFields(d.Form, d.Parents, d.Roles)
-					<p class="hint">Changing the address or the parent changes the links of this category and everything below it.</p>
-					<div class="actions">
-						<a class="btn btn-secondary" href="/settings/categories">Discard changes</a>
-						<button class="btn btn-primary" type="submit">Save category</button>
-					</div>
-				</form>
-			</section>
-			<section class="panel split-side" aria-labelledby="delete-h">
+				<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(d.URL) }>View category</a>
+			</div>
+			<form class="form" method="post" action={ categoryAction(d.Form.ID, "") }>
+				@CSRFField(p)
+				@categoryFields(d.Form, d.Parents, d.Roles)
+				<p class="hint">Changing the address or the parent changes the links of this category and everything below it.</p>
+				<div class="actions">
+					<a class="btn btn-secondary" href="/settings/categories">Discard changes</a>
+					<button class="btn btn-primary" type="submit">Save category</button>
+				</div>
+			</form>
+		</section>
+		<section class="panel panel-danger panel-split" aria-labelledby="delete-h">
+			<div class="panel-head">
 				<h2 class="panel-title" id="delete-h">Delete category</h2>
 				if d.HasChildren {
-					<p class="muted">This category has subcategories. Move or delete them first.</p>
+					<p class="panel-desc">This category has subcategories. Move or delete them first.</p>
 				} else {
-					<p class="muted">Only an empty category can be deleted. Entries are never deleted along with it.</p>
+					<p class="panel-desc">Only an empty category can be deleted. Entries are never deleted along with it.</p>
 				}
-				<form method="post" action={ categoryAction(d.Form.ID, "delete") }>
-					@CSRFField(p)
-					<button class="btn btn-danger" type="submit" disabled?={ d.HasChildren }>Delete category</button>
-				</form>
-			</section>
-		</div>
+			</div>
+			<form method="post" action={ categoryAction(d.Form.ID, "delete") }>
+				@CSRFField(p)
+				<button class="btn btn-danger" type="submit" disabled?={ d.HasChildren }>Delete category</button>
+			</form>
+		</section>
 	}
 }
 
@@ -300,7 +322,7 @@ templ CategoryLinks(links []CategoryLink) {
 						<span class="badge badge-dark">Restricted</span>
 					}
 					if link.Subcategories > 0 {
-						<span class="row-link-count">{ FormatCount(int64(link.Subcategories)) } { plural(link.Subcategories, "subcategory", "subcategories") }</span>
+						<span class="row-link-count">{ plural(link.Subcategories, "subcategory", "subcategories") }</span>
 					}
 				</a>
 			</li>

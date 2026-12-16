@@ -132,3 +132,17 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Nested Sets / Closure-Table – verworfen (für diese Größe unnötig; Pfadspalte reicht und ist lesbar). Baum im Speicher cachen – verschoben bis Messungen (8.3) es nahelegen.
 - **Folgen:** Einträge (2.4) und Suche (2.5) filtern über `Tree.VisibleIDs`.
 - **Annahme?** ja (Moderatoren ohne Sonderzugriff, keine Weiterleitung alter Adressen)
+
+## D-11: Aufbau der Verwaltungsseiten (2026-12-16)
+- **Kontext:** Der Design-Guide führt die Admin-Bereiche als „nicht gestaltet“. Der Nutzer fand die ersten Fassungen von „Users & roles“ und „Categories“ nicht gut und hat den Skill `design-pass` als Maßstab geliefert.
+- **Entscheidung:**
+  - Alle Seiten unter `/settings/…` nutzen einen gemeinsamen Rahmen nach dem Settings-Mockup: Überschrift, **Abschnittsliste links**, Panels rechts (unter 880 px liegt die Liste als Zeile darüber). Die Überschrift nennt die jeweilige Seite („Users & roles“, „Edit Minecraft“), nicht pauschal „Settings“ – jede Seite behält so eine eindeutige `<h1>`.
+  - Die Navbar zeigt Angemeldeten die Punkte als Pillen (aktueller Bereich gefüllt, `aria-current="true"`); die Abschnittsliste markiert die Seite mit `aria-current="page"`.
+  - **Listen zuerst, Formulare dahinter:** Tabellen liegen randlos im Panel, seltene Formulare („Create account“) sind eingeklappt (`<details>`, ohne JS) und öffnen sich bei Fehlern von selbst.
+  - **Aktionen nach Gewicht:** eine gefüllte Schaltfläche je Zusammenhang; ablehnende oder sperrende Aktionen sind Text in Warnfarbe, stehen vor der bestätigenden und mit Abstand zu ihr. Wiederholte Zeilen-Schaltflächen nennen im `aria-label` das Konto bzw. die Kategorie.
+  - Das **eigene Konto** bietet in der Liste weder Rollenwechsel noch Sperren an (Schutz vor Aussperren aus Versehen; die Server-Regel „letzter Admin“ bleibt zusätzlich bestehen).
+  - Der Kontostatus erscheint nur, wenn er vom Normalfall abweicht („disabled“); der Registrierungsmodus wird als Satz erklärt statt als Konfigurationswert gezeigt.
+  - Reihenfolge im Kategorie-Baum über Icon-Buttons (Pfeil hoch/runter, 44 px, mit Label) – erste funktionale Icons, inline als Stroke-SVG im Lucide-Stil wie im Guide vorgesehen.
+- **Alternativen:** Reiter oben (bisher) – verworfen, weicht vom Mockup ab und skaliert nicht auf die acht geplanten Abschnitte. Eigene Detailseite je Konto – verschoben, bis es mehr pro Konto zu verwalten gibt (Speicherlimit in 3.3).
+- **Folgen:** Weitere Einstellungsseiten (4.8) hängen sich in `SettingsLayout` und die Abschnittsliste ein. Wo der Skill dem Design-Guide widerspricht, gilt der Guide.
+- **Annahme?** ja (Überschrift je Seite statt „Settings“; keine Selbstbedienung fürs eigene Konto in der Liste)

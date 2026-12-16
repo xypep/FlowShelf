@@ -8,7 +8,7 @@ type HomeView struct {
 
 // Home is the landing page.
 templ Home(p Page, v HomeView) {
-	@Layout(p) {
+	@Layout(p.In("home")) {
 		<h1 class="visually-hidden">FlowShelf</h1>
 		<section class="panel" aria-labelledby="cats-h">
 			<h2 class="panel-title" id="cats-h">Categories</h2>

@@ -46,6 +46,14 @@ type Page struct {
 	// HideSignIn drops the navbar's sign-in link on pages where it would
 	// lead nowhere new (the sign-in page itself, first-run setup).
 	HideSignIn bool
+	// Section is the navbar item the page belongs to: "home", "settings" or "".
+	Section string
+}
+
+// In returns a copy of the page that marks a navbar item as current.
+func (p Page) In(section string) Page {
+	p.Section = section
+	return p
 }
 
 // WithoutSignIn returns a copy of the page whose navbar has no sign-in link.
