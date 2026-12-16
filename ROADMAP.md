@@ -60,7 +60,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 - [x] **1.7 Spam-Schutz Basis.** Rate Limiting (Login, Registrierung, Kommentare, Uploads), Honeypot-Feld in Registrierung.
   - DoD: Tests, die das Limit auslösen.
 - [x] **1.8 Seiten.** Login, Registrierung, Setup, Einladung annehmen – im Design-Stil.
-- [ ] **1.9 Phasen-Review 1.**
+- [x] **1.9 Phasen-Review 1.**
 
 ## Phase 2 – Kategorien & Einträge (Kern)
 

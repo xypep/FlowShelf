@@ -32,6 +32,9 @@ var contentSecurityPolicy = strings.Join([]string{
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
+		// Pages are personal (session, CSRF token): no browser or proxy may
+		// keep a copy. Static assets and downloads set their own policy.
+		h.Set("Cache-Control", "no-store")
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")

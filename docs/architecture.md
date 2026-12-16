@@ -32,6 +32,8 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/auth/` | Passwort-Hashing (argon2id), Sessions, CSRF-Token |
 | `internal/users/` | Konten: Anlegen, Validierung, Status- und Rollenwechsel, Rollen umbenennen |
 | `internal/authz/` | **Zentrale Rechteprüfung:** Tabelle „Aktion → Mindeststufe“, `Can` / `CanOn` |
+| `internal/registration/` | Selbstregistrierung nach Modus (`invite`, `approval`, `invite+approval`, `closed`), Einladungslinks (nur Hash gespeichert, Einmal-Nutzung) |
+| `internal/ratelimit/` | Token-Bucket-Limiter im Speicher mit begrenzter Schlüsselzahl (Login, Registrierung, Kommentare, Uploads) |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |
 | `internal/testutil/` | Gemeinsame Test-Helfer (z. B. frisch migrierte Test-Datenbank) |
 | `web/templates/` | `templ`-Komponenten und Seiten; erzeugte `*_templ.go` werden eingecheckt |

@@ -131,6 +131,13 @@ func (s *Server) loadSession(next http.Handler) http.Handler {
 
 // signIn starts a session for the user and sets the cookie.
 func (s *Server) signIn(w http.ResponseWriter, r *http.Request, userID int64) error {
+	// A session that is being replaced (signing in again, possibly as someone
+	// else) must not stay valid in the background.
+	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
+		if err := s.sessions.Destroy(r.Context(), c.Value); err != nil {
+			return err
+		}
+	}
 	token, err := s.sessions.Create(r.Context(), userID)
 	if err != nil {
 		return err
