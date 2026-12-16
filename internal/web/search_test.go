@@ -51,8 +51,41 @@ func TestSearchPageNeedsAnAccountOnPrivateInstances(t *testing.T) {
 			t.Errorf("search page lacks %s", want)
 		}
 	}
-	if rec.Header().Get("X-Robots-Tag") != "noindex" {
-		t.Error("search pages are open to indexing")
+	if got := rec.Header().Get("X-Robots-Tag"); got != "noindex, nofollow" {
+		t.Errorf("search page of a private instance: X-Robots-Tag = %q", got)
+	}
+}
+
+func TestSearchAndUnlistedPagesStayOutOfSearchEngines(t *testing.T) {
+	srv := newTestServer(t, publicAccess)
+	cast(t, srv)
+	open := addCategory(t, srv, 0, "Open", store.CategoryInherit)
+	public := addEntry(t, srv, "ulli", open, "public entry", store.EntryPublic, true)
+	unlisted := addEntry(t, srv, "ulli", open, "unlisted entry", store.EntryUnlisted, true)
+	private := addEntry(t, srv, "ulli", open, "private entry", store.EntryPrivate, true)
+	draft := addEntry(t, srv, "ulli", open, "draft entry", store.EntryPublic, false)
+
+	anon := newClient(t, srv.Handler())
+	for target, want := range map[string]string{
+		"/search":              "noindex",
+		"/search?q=entry":      "noindex",
+		entryURL(unlisted, ""): "noindex",
+		entryURL(public, ""):   "", // the one kind of entry page a search engine may list
+		"/c/open":              "",
+	} {
+		rec := anon.get(target)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s = %d", target, rec.Code)
+		}
+		if got := rec.Header().Get("X-Robots-Tag"); got != want {
+			t.Errorf("%s: X-Robots-Tag = %q, want %q", target, got, want)
+		}
+	}
+	owner := signedIn(t, srv, "ulli")
+	for _, id := range []int64{private, draft} {
+		if got := owner.get(entryURL(id, "")).Header().Get("X-Robots-Tag"); got != "noindex" {
+			t.Errorf("entry %d: X-Robots-Tag = %q, want noindex", id, got)
+		}
 	}
 }
 

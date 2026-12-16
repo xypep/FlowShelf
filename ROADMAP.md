@@ -73,7 +73,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tests für Rechte (wer darf was sehen/ändern), Sichtbarkeitsregeln inkl. Kategorie-Sichtbarkeit, Markdown-Sanitizing.
 - [x] **2.5 Suche.** FTS5 über Titel, Beschreibung, Tags, Autor; respektiert Sichtbarkeit.
   - DoD: Tests inkl. „privater Eintrag taucht nicht auf“.
-- [ ] **2.6 Phasen-Review 2.**
+- [x] **2.6 Phasen-Review 2.**
 
 ## Phase 3 – Dateien, Bilder, Versionen
 

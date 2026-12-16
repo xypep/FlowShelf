@@ -293,6 +293,10 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if entry.Visibility != store.EntryPublic || !entry.Published() {
+		// "Only with the link" also means: not through a search engine.
+		noIndex(w)
+	}
 	view := templates.EntryView{
 		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName, UpdatedAt: entry.UpdatedAt,
 		Badges:          badgesOf(entry.Visibility, entry.Status),

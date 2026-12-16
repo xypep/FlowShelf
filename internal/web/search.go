@@ -25,8 +25,16 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		view.Pager = pagerOf(listing, templates.SearchURL(view.Query))
 	}
 	// Result pages are not worth indexing and may name what was searched.
-	w.Header().Set("X-Robots-Tag", "noindex")
+	noIndex(w)
 	s.render(w, r, http.StatusOK, templates.SearchPage(s.pageWithFlash(w, r, searchTitle(view.Query)), view))
+}
+
+// noIndex keeps a page out of search engines. A private instance already
+// says so for every page (see securityHeaders).
+func noIndex(w http.ResponseWriter) {
+	if w.Header().Get("X-Robots-Tag") == "" {
+		w.Header().Set("X-Robots-Tag", "noindex")
+	}
 }
 
 func searchTitle(query string) string {
