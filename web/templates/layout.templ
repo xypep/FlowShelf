@@ -14,6 +14,7 @@ templ Layout(p Page) {
 			<title>{ p.FullTitle() }</title>
 			@templ.Raw("<script>" + ThemeScript + "</script>")
 			<link rel="stylesheet" href={ static.URL("css/base.css") }/>
+			<link rel="stylesheet" href={ static.URL("css/components.css") }/>
 			<script src={ static.URL("js/htmx.min.js") } defer></script>
 		</head>
 		<body>

@@ -1,0 +1,32 @@
+package templates
+
+// SetupForm carries the first-run form state.
+type SetupForm struct {
+	Username string
+	Email    string
+	Errors   map[string]string
+}
+
+// SetupPage is shown until the first admin account exists.
+templ SetupPage(p Page, f SetupForm) {
+	@Layout(p) {
+		<div class="narrow">
+			<div class="stack-sm">
+				<h1>Set up FlowShelf</h1>
+				<p class="muted">Create the first admin account. It manages users, categories and settings.</p>
+			</div>
+			<form class="panel form" method="post" action="/setup">
+				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username, Error: f.Errors["username"],
+					Hint: "3 to 32 characters: letters, digits, dot, dash or underscore.",
+					Autocomplete: "username", Required: true, Autofocus: true, MinLength: 3, MaxLength: 32})
+				@Field(FieldProps{Label: "E-mail", Name: "email", Type: "email", Value: f.Email, Error: f.Errors["email"],
+					Autocomplete: "email", Optional: true})
+				@Field(FieldProps{Label: "Password", Name: "password", Type: "password", Error: f.Errors["password"],
+					Hint: "At least 10 characters.", Autocomplete: "new-password", Required: true, MinLength: 10})
+				@Field(FieldProps{Label: "Repeat password", Name: "password_confirm", Type: "password", Error: f.Errors["password_confirm"],
+					Autocomplete: "new-password", Required: true})
+				<button class="btn btn-primary btn-block" type="submit">Create admin account</button>
+			</form>
+		</div>
+	}
+}

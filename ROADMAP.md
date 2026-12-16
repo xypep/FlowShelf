@@ -47,7 +47,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 
 - [x] **1.1 Benutzer & Passwörter.** Tabelle Users (Benutzername, optionale E-Mail, Passwort-Hash mit argon2id, Status `pending`/`active`/`disabled`, Rolle). Validierung (Benutzername, Passwortlänge).
   - DoD: Tests für Hashing, Validierung, Statuswechsel.
-- [ ] **1.2 Ersteinrichtung.** Ist kein Admin vorhanden, führt jede Anfrage auf `/setup` → ersten Admin anlegen. Danach ist `/setup` gesperrt.
+- [x] **1.2 Ersteinrichtung.** Ist kein Admin vorhanden, führt jede Anfrage auf `/setup` → ersten Admin anlegen. Danach ist `/setup` gesperrt.
   - DoD: Integrationstest des kompletten Ablaufs.
 - [ ] **1.3 Sessions & CSRF.** Login/Logout, sichere Session-Cookies (HttpOnly, SameSite=Lax, Secure wenn HTTPS), Session-Ablauf, CSRF-Schutz für alle schreibenden Requests (auch HTMX).
   - DoD: Tests für Login, falsches Passwort, abgelaufene Session, fehlendes CSRF-Token → 403.

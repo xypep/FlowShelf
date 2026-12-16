@@ -88,3 +88,17 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// maxFormBytes caps ordinary form submissions. File uploads use their own
+// streaming endpoints and limits.
+const maxFormBytes = 1 << 20
+
+// limitBody rejects request bodies larger than limit bytes.
+func limitBody(limit int64) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			next.ServeHTTP(w, r)
+		})
+	}
+}

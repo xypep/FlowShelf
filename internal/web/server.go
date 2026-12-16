@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sync/atomic"
 
 	"github.com/a-h/templ"
 	"github.com/andybalholm/brotli"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
 )
@@ -24,7 +26,10 @@ type Server struct {
 	cfg     config.Config
 	db      *sql.DB
 	queries *store.Queries
+	users   *users.Service
 	log     *slog.Logger
+
+	setupDone atomic.Bool // true once the first admin exists
 }
 
 // New creates a Server. logger may be nil to discard logs (useful in tests).
@@ -32,7 +37,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	return &Server{cfg: cfg, db: conn, queries: store.New(conn), log: logger}
+	return &Server{cfg: cfg, db: conn, queries: store.New(conn), users: users.NewService(conn), log: logger}
 }
 
 // compressibleTypes are the response types worth compressing. Downloads are
@@ -56,6 +61,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(s.recoverer)
 	r.Use(s.requestLogger)
 	r.Use(s.securityHeaders)
+	r.Use(s.setupGate)
 
 	r.NotFound(s.handleNotFound)
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +73,13 @@ func (s *Server) Handler() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(newCompressor().Handler)
 		r.Handle(static.Prefix+"*", static.Handler())
-		r.Get("/", s.handleHome)
+
+		r.Group(func(r chi.Router) {
+			r.Use(limitBody(maxFormBytes))
+			r.Get("/setup", s.handleSetupForm)
+			r.Post("/setup", s.handleSetupSubmit)
+			r.Get("/", s.handleHome)
+		})
 	})
 	return r
 }
@@ -104,6 +116,13 @@ func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int)
 		texts = [2]string{http.StatusText(status), "The request could not be completed."}
 	}
 	s.render(w, r, status, templates.ErrorPage(s.page(r, texts[0]), texts[0], texts[1]))
+}
+
+// serverError logs an unexpected failure and shows the 500 page. The error
+// text itself is never sent to the browser.
+func (s *Server) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
+	s.log.Error(what, "error", err)
+	s.renderError(w, r, http.StatusInternalServerError)
 }
 
 func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,7 @@ package web
 
 import (
 	"compress/gzip"
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,13 +13,20 @@ import (
 	"github.com/andybalholm/brotli"
 
 	"github.com/xypep/flowshelf/internal/config"
+	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/testutil"
+	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
 )
 
-// newTestServer returns a Server backed by a fresh database.
-func newTestServer(t *testing.T, mutate ...func(*config.Config)) *Server {
+const (
+	adminName     = "root"
+	adminPassword = "correct-horse-battery"
+)
+
+// newFreshServer returns a Server on an empty database (first-run state).
+func newFreshServer(t *testing.T, mutate ...func(*config.Config)) *Server {
 	t.Helper()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
@@ -27,6 +35,20 @@ func newTestServer(t *testing.T, mutate ...func(*config.Config)) *Server {
 		fn(&cfg)
 	}
 	return New(cfg, testutil.NewDB(t), nil)
+}
+
+// newTestServer returns a Server whose first-run setup is already done: the
+// admin account adminName/adminPassword exists.
+func newTestServer(t *testing.T, mutate ...func(*config.Config)) *Server {
+	t.Helper()
+	srv := newFreshServer(t, mutate...)
+	_, err := srv.users.Create(context.Background(), users.CreateParams{
+		Username: adminName, Password: adminPassword, Role: store.RoleAdmin, Status: store.UserActive,
+	})
+	if err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	return srv
 }
 
 func get(t *testing.T, h http.Handler, target string, headers ...string) *httptest.ResponseRecorder {

@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 1.2 Ersteinrichtung
+- **Gemacht:** Solange kein Admin existiert, leitet eine Middleware **jede** Anfrage (auch unbekannte Pfade) auf `/setup` um; nur `/healthz` und `/static/` bleiben frei. Das Formular legt den ersten Admin (aktiv) an – Prüfung und Anlegen in einer Schreib-Transaktion. Danach liefert `/setup` für GET und POST 404. Dazu: Formular-Komponenten (`Field`, `Notice`), `components.css` (Panels, Buttons, Formulare, Badges, Tabellen …), Größenlimit für Formular-Requests (1 MB).
+- **Geprüft:** `go vet ./...` sauber; `go test ./...` ok. Integrationstest des kompletten Ablaufs (`TestSetupFlow`): Umleitung vorher, Formular, ungültige Eingaben (422, Meldungen, Passwort wird nicht zurückgegeben, nichts angelegt), gültige Eingabe → Admin aktiv, danach 404 für GET/POST. Zusätzlich: Zustand nach Neustart, 6 gleichzeitige Submits → genau 1 Admin, übergroßes Formular abgelehnt. Seite im Browser hell (1280 px) und dunkel (420 px) angesehen, keine Konsolenfehler.
+- **Auffälligkeiten:** CSRF-Schutz für das Formular folgt mit 1.3 (Reihenfolge der Roadmap); automatische Anmeldung nach dem Setup ebenfalls.
+
 ### 2026-12-16 – 1.1 Benutzer & Passwörter
 - **Gemacht:** Migration `0002_users` (Tabellen `roles` mit 6 Rollen und `users`: Benutzername case-insensitiv eindeutig, optionale E-Mail, Hash, Status `pending`/`active`/`disabled`, Rolle). `internal/auth`: argon2id im PHC-Format (19 MiB, t=2), Rehash-Erkennung, begrenzte Parallelität. `internal/users`: Anlegen, Validierung (Benutzername 3–32 Zeichen, Passwort ≥ 10 Zeichen, E-Mail optional) mit Feld-Fehlern, Authentifizierung, Statuswechsel mit erlaubten Übergängen, Rollenwechsel, Passwort setzen, Schutz des letzten aktiven Admins.
 - **Geprüft:** `go vet ./...` sauber; `go test ./...` ok: Hashing (Salt, Unicode, falsches Passwort, 9 kaputte/manipulierte Hash-Formate, Rehash), 17 Validierungsfälle, Duplikate (auch andere Groß-/Kleinschreibung), Authentifizierung inkl. „Status wird ohne richtiges Passwort nicht verraten“, 7 Statuswechsel-Fälle, Letzter-Admin-Schutz.
