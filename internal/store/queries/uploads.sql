@@ -47,3 +47,11 @@ SELECT COUNT(*) FROM entry_files WHERE entry_id = ?;
 
 -- name: EntryFileNames :many
 SELECT name FROM entry_files WHERE entry_id = ?;
+
+-- name: StorageUsedByUser :one
+-- What counts against a member's quota: the files of their entries and
+-- their uploads, finished or not, at their full declared size.
+SELECT CAST(
+    COALESCE((SELECT SUM(f.size) FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE e.owner_id = sqlc.arg(user_id)), 0)
+  + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = sqlc.arg(user_id)), 0)
+AS INTEGER) AS used;

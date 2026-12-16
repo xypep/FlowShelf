@@ -2,10 +2,13 @@ package users
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/xypep/flowshelf/internal/db"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 )
 
@@ -66,4 +69,46 @@ func (s *Service) UpdateCustomRole(ctx context.Context, key, name string, level 
 		return ErrNotFound
 	}
 	return nil
+}
+
+// SetQuotas stores how much one member of each role may keep in total, as
+// typed by an admin ("20 GB"); an empty value lifts the limit. inputs maps
+// role keys to what was typed; roles that are not named stay as they are.
+// Values that cannot be read come back as FieldErrors keyed by role key,
+// and nothing is saved then.
+func (s *Service) SetQuotas(ctx context.Context, inputs map[string]string) error {
+	errs := FieldErrors{}
+	quotas := make(map[string]*int64, len(inputs))
+	for key, typed := range inputs {
+		typed = strings.TrimSpace(typed)
+		if typed == "" {
+			quotas[key] = nil
+			continue
+		}
+		size, err := limits.ParseBytes(typed)
+		switch {
+		case err != nil:
+			errs.Add(key, "Enter a size with a unit, for example 20 GB, or leave the field empty.")
+		case size <= 0:
+			errs.Add(key, "Enter a size above zero, or leave the field empty for no limit.")
+		default:
+			quotas[key] = &size
+		}
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return db.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		q := s.q.WithTx(tx)
+		for key, quota := range quotas {
+			changed, err := q.SetRoleQuota(ctx, store.SetRoleQuotaParams{QuotaBytes: quota, Key: key})
+			if err != nil {
+				return fmt.Errorf("set quota of role %s: %w", key, err)
+			}
+			if changed == 0 {
+				return ErrNotFound
+			}
+		}
+		return nil
+	})
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/testutil"
 	"github.com/xypep/flowshelf/internal/validation"
@@ -126,6 +127,12 @@ func TestCreateValidation(t *testing.T) {
 		{"duplicate via explicit slug", Params{Name: "Something else", Slug: "games", Visibility: store.CategoryInherit}, "slug"},
 		{"unknown parent", Params{Name: "Ok", ParentID: ptr(9999), Visibility: store.CategoryInherit}, "parent"},
 		{"unknown visibility", Params{Name: "Ok", Visibility: "everyone"}, "visibility"},
+		{"limit without a number", Params{Name: "Ok", Visibility: store.CategoryInherit, UploadLimit: "big"}, "upload_limit"},
+		{"limit with an unknown unit", Params{Name: "Ok", Visibility: store.CategoryInherit, UploadLimit: "5 XB"}, "upload_limit"},
+		{"limit of zero", Params{Name: "Ok", Visibility: store.CategoryInherit, UploadLimit: "0 MB"}, "upload_limit"},
+		{"limit beyond any disk", Params{Name: "Ok", Visibility: store.CategoryInherit, UploadLimit: "99999999 TB"}, "upload_limit"},
+		{"file type with a slash", Params{Name: "Ok", Visibility: store.CategoryInherit, UploadTypes: "image/png"}, "upload_types"},
+		{"file type with markup", Params{Name: "Ok", Visibility: store.CategoryInherit, UploadTypes: "zip, <b>"}, "upload_types"},
 		{"roles without a role", Params{Name: "Ok", Visibility: store.CategoryRoles}, "roles"},
 		{"unknown role", Params{Name: "Ok", Visibility: store.CategoryRoles, Roles: []string{"wizard"}}, "roles"},
 		{"admin role listed", Params{Name: "Ok", Visibility: store.CategoryRoles, Roles: []string{store.RoleAdmin}}, "roles"},
@@ -549,5 +556,101 @@ func TestValidSlug(t *testing.T) {
 		if got := ValidSlug(slug); got != want {
 			t.Errorf("ValidSlug(%q) = %v, want %v", slug, got, want)
 		}
+	}
+}
+
+// ---- Upload rules ------------------------------------------------------------
+
+func (f *fixture) setRules(id int64, limit, types string) {
+	f.t.Helper()
+	p := f.tree().ByID(id).Params()
+	p.UploadLimit, p.UploadTypes = limit, types
+	if err := f.svc.Update(context.Background(), id, p); err != nil {
+		f.t.Fatalf("set rules of %d: %v", id, err)
+	}
+}
+
+func TestUploadRulesAreStoredNormalised(t *testing.T) {
+	f := newFixture(t)
+	games := f.add(0, "Games")
+	f.setRules(games, " 1.5 gb ", "ZIP, .png  *.Tar.Gz zip")
+	node := f.tree().ByID(games)
+	if node.UploadMaxBytes == nil || *node.UploadMaxBytes != 3<<29 {
+		t.Errorf("limit = %v, want %d", node.UploadMaxBytes, 3<<29)
+	}
+	if node.UploadTypes != "zip, png, tar.gz" {
+		t.Errorf("types = %q", node.UploadTypes)
+	}
+	if p := node.Params(); p.UploadLimit != "1.5 GB" || p.UploadTypes != "zip, png, tar.gz" {
+		t.Errorf("params = %q / %q", p.UploadLimit, p.UploadTypes)
+	}
+
+	f.setRules(games, "", "")
+	node = f.tree().ByID(games)
+	if node.UploadMaxBytes != nil || node.UploadTypes != "" {
+		t.Errorf("cleared rules = %v / %q", node.UploadMaxBytes, node.UploadTypes)
+	}
+}
+
+func TestUploadRulesComeFromTheNearestCategoryThatHasThem(t *testing.T) {
+	f := newFixture(t)
+	instance := limits.Rules{MaxBytes: 5 << 30, Types: limits.Types{"zip", "png", "mp4"}}
+	games := f.add(0, "Games")
+	minecraft := f.add(games, "Minecraft")
+	maps := f.add(minecraft, "Maps")
+	series := f.add(0, "Series")
+
+	rules := func(id int64) string {
+		r := f.tree().ByID(id).UploadRules(instance)
+		return fmt.Sprintf("%s [%s]", limits.FormatBytes(r.MaxBytes), r.Types)
+	}
+	for _, id := range []int64{games, minecraft, maps, series} {
+		if got := rules(id); got != "5 GB [zip, png, mp4]" {
+			t.Errorf("without own rules: %s", got)
+		}
+	}
+
+	// A limit on Games reaches everything below it, and nothing beside it.
+	f.setRules(games, "500 MB", "")
+	// Minecraft narrows the types but keeps the limit from above.
+	f.setRules(minecraft, "", "zip, schematic")
+	// Maps may be larger than both its ancestors and the instance.
+	f.setRules(maps, "20 GB", "")
+	for id, want := range map[int64]string{
+		games:     "500 MB [zip, png, mp4]",
+		minecraft: "500 MB [zip, schematic]",
+		maps:      "20 GB [zip, schematic]",
+		series:    "5 GB [zip, png, mp4]",
+	} {
+		if got := rules(id); got != want {
+			t.Errorf("category %d: %s, want %s", id, got, want)
+		}
+	}
+
+	// Rules travel with a move: Maps keeps its own limit and now takes the
+	// types of its new place.
+	if err := f.svc.Move(context.Background(), maps, &series); err != nil {
+		t.Fatal(err)
+	}
+	if got := rules(maps); got != "20 GB [zip, png, mp4]" {
+		t.Errorf("after the move: %s", got)
+	}
+	// Without instance types, a category without a list allows everything.
+	if r := f.tree().ByID(series).UploadRules(limits.Rules{MaxBytes: 1 << 20}); len(r.Types) != 0 || r.MaxBytes != 1<<20 {
+		t.Errorf("open instance: %+v", r)
+	}
+}
+
+func TestMoveAndShiftKeepUploadRules(t *testing.T) {
+	f := newFixture(t)
+	games := f.add(0, "Games")
+	other := f.add(0, "Other")
+	f.setRules(games, "750 MB", "zip")
+	if err := f.svc.Move(context.Background(), games, &other); err != nil {
+		t.Fatal(err)
+	}
+	node := f.tree().ByID(games)
+	if node.UploadMaxBytes == nil || *node.UploadMaxBytes != 750<<20 || node.UploadTypes != "zip" {
+		t.Errorf("after move: %v / %q", node.UploadMaxBytes, node.UploadTypes)
 	}
 }

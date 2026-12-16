@@ -81,7 +81,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Tests für Dedup und Aufräumen.
 - [x] **3.2 Fortsetzbare Uploads.** Chunked Upload (z. B. tus-Protokoll), streamt auf die Platte (nie ganze Datei im RAM), Abbruch + Fortsetzen, Fortschritt.
   - DoD: Test mit großer Datei (mehrere hundert MB, synthetisch) und simuliertem Abbruch; RAM bleibt flach.
-- [ ] **3.3 Limits & Kontingente.** Globales Limit (Config), Limit pro Kategorie, Kontingent pro Rolle, erlaubte Dateitypen.
+- [x] **3.3 Limits & Kontingente.** Globales Limit (Config), Limit pro Kategorie, Kontingent pro Rolle, erlaubte Dateitypen.
   - DoD: Tests für jede Grenze.
 - [ ] **3.4 Bild-Pipeline.** libvips: Vorschaubilder in mehreren Größen als AVIF + WebP, 16:10-Zuschnitt für Karten, EXIF entfernen. Video/Audio werden **nicht** neu kodiert.
   - DoD: Tests mit Beispielbildern; Ausgabegrößen geprüft.

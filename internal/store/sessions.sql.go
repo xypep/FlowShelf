@@ -89,7 +89,7 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID int64) error {
 }
 
 const getSessionIdentity = `-- name: GetSessionIdentity :one
-SELECT s.id, s.token_hash, s.user_id, s.created_at, s.last_seen_at, s.expires_at, u.id, u.username, u.email, u.password_hash, u.status, u.role, u.created_at, u.updated_at, u.last_login_at, r."key", r.name, r.level, r.is_custom, r.sort
+SELECT s.id, s.token_hash, s.user_id, s.created_at, s.last_seen_at, s.expires_at, u.id, u.username, u.email, u.password_hash, u.status, u.role, u.created_at, u.updated_at, u.last_login_at, r."key", r.name, r.level, r.is_custom, r.sort, r.quota_bytes
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 JOIN roles r ON r.key = u.role
@@ -126,6 +126,7 @@ func (q *Queries) GetSessionIdentity(ctx context.Context, tokenHash string) (Get
 		&i.Role.Level,
 		&i.Role.IsCustom,
 		&i.Role.Sort,
+		&i.Role.QuotaBytes,
 	)
 	return i, err
 }

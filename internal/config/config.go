@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/xypep/flowshelf/internal/limits"
 )
 
 // EnvPrefix is prepended to every configuration key when read from the environment.
@@ -259,34 +261,7 @@ func (c Config) validate() []string {
 }
 
 // ParseBytes parses a byte size such as "5368709120", "500MB" or "5 GiB".
-// Decimal suffixes (KB, MB, GB, TB) and binary ones (KiB, MiB, GiB, TiB) are
-// both read as powers of 1024, which is what people mean for upload limits.
-func ParseBytes(s string) (int64, error) {
-	s = strings.TrimSpace(s)
-	i := 0
-	for i < len(s) && (s[i] >= '0' && s[i] <= '9' || s[i] == '.') {
-		i++
-	}
-	number, unit := s[:i], strings.ToUpper(strings.TrimSpace(s[i:]))
-	if number == "" {
-		return 0, fmt.Errorf("%q is not a size (examples: 5368709120, 500MB, 5GB)", s)
-	}
-	value, err := strconv.ParseFloat(number, 64)
-	if err != nil {
-		return 0, fmt.Errorf("%q is not a size (examples: 5368709120, 500MB, 5GB)", s)
-	}
-	shift, ok := map[string]uint{
-		"": 0, "B": 0,
-		"K": 10, "KB": 10, "KIB": 10,
-		"M": 20, "MB": 20, "MIB": 20,
-		"G": 30, "GB": 30, "GIB": 30,
-		"T": 40, "TB": 40, "TIB": 40,
-	}[unit]
-	if !ok {
-		return 0, fmt.Errorf("%q has an unknown unit %q (use KB, MB, GB or TB)", s, unit)
-	}
-	return int64(value * float64(int64(1)<<shift)), nil
-}
+func ParseBytes(s string) (int64, error) { return limits.ParseBytes(s) }
 
 func parseBool(s string) (bool, error) {
 	switch strings.ToLower(s) {

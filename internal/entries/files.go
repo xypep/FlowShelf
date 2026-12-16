@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/categories"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/validation"
@@ -27,11 +29,68 @@ type fileChanges struct {
 	remove []int64
 }
 
-// checkFiles resolves the uploads and removals named in a form. Problems
-// are added to errs; only database failures are returned. entryID is 0 for
-// an entry that does not exist yet.
-func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, entryID int64, in Input, errs validation.Errors) (fileChanges, error) {
+// filePlace describes where the files of a form will live: which entry,
+// whose storage they count for and which rules apply there.
+type filePlace struct {
+	entryID int64 // 0 for an entry that does not exist yet
+	ownerID int64
+	// limited is false when there are no rules to check against (no
+	// category was chosen, or the service runs without LimitFiles).
+	limited bool
+	rules   limits.Rules
+	// moved means the entry changes its category: the files it keeps must
+	// fit the rules of the new place as well.
+	moved bool
+}
+
+// filePlace resolves the place for validate. current is nil for a new entry.
+func (s *Service) filePlace(ctx context.Context, q *store.Queries, subject authz.Subject, current *store.Entry, node *categories.Node) (filePlace, error) {
+	place := filePlace{ownerID: subject.UserID}
+	if current != nil {
+		place.entryID, place.ownerID = current.ID, current.OwnerID
+		place.moved = node != nil && node.ID != current.CategoryID
+	}
+	if node == nil || s.fileRules == nil {
+		return place, nil
+	}
+	rules, err := s.fileRules(ctx, q, node)
+	if err != nil {
+		return place, err
+	}
+	place.rules, place.limited = rules, true
+	return place, nil
+}
+
+// ruleProblem words a broken upload rule for the entry form.
+func ruleProblem(name string, err error) string {
+	var broken *uploads.RuleError
+	if !errors.As(err, &broken) {
+		return name + " cannot be added."
+	}
+	switch broken.Rule {
+	case uploads.ErrTooLarge:
+		return fmt.Sprintf("%s is larger than the %s allowed per file in this category.", name, limits.FormatBytes(broken.Rules.MaxBytes))
+	case uploads.ErrTypeNotAllowed:
+		return fmt.Sprintf("%s has a file type that is not allowed in this category. Allowed: %s.", name, broken.Rules.Types)
+	}
+	return name + " cannot be added."
+}
+
+// checkFiles resolves the uploads and removals named in a form and checks
+// them against the rules of the place. Problems are added to errs; only
+// database failures are returned.
+func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, place filePlace, in Input, errs validation.Errors) (fileChanges, error) {
 	var changes fileChanges
+	var added int64
+	var broken []string // one sentence per file that breaks a rule
+	check := func(name string, size int64) {
+		if !place.limited {
+			return
+		}
+		if err := uploads.Check(place.rules, name, size); err != nil {
+			broken = append(broken, ruleProblem(name, err))
+		}
+	}
 	seen := map[string]bool{}
 	for _, id := range in.Uploads {
 		if id == "" || seen[id] {
@@ -48,13 +107,17 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, en
 		case row.BlobHash == nil:
 			errs.Add(filesField, "A file has not finished uploading. Wait for it or remove it.")
 		default:
+			// The upload was checked when it started, but possibly for
+			// another category, or before the rules changed.
+			check(row.Filename, row.Size)
+			added += row.Size
 			changes.attach = append(changes.attach, row)
 		}
 	}
 
 	kept := 0
-	if entryID != 0 {
-		existing, err := q.ListEntryFiles(ctx, entryID)
+	if place.entryID != 0 {
+		existing, err := q.ListEntryFiles(ctx, place.entryID)
 		if err != nil {
 			return changes, fmt.Errorf("list entry files: %w", err)
 		}
@@ -65,13 +128,30 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, en
 		for _, file := range existing {
 			if wanted[file.ID] {
 				changes.remove = append(changes.remove, file.ID)
-			} else {
-				kept++
+				continue
+			}
+			kept++
+			if place.moved {
+				check(file.Name, file.Size)
 			}
 		}
 	}
+	if len(broken) > 0 {
+		errs.Add(filesField, strings.Join(broken, " "))
+	}
 	if kept+len(changes.attach) > MaxFiles {
 		errs.Add(filesField, fmt.Sprintf("An entry can hold at most %d files.", MaxFiles))
+	}
+	// A member's own uploads already count for them. Files added to someone
+	// else's entry (by a moderator) move into the owner's storage.
+	if added > 0 && place.ownerID != subject.UserID {
+		err := uploads.CheckQuota(ctx, q, place.ownerID, added)
+		switch {
+		case errors.Is(err, uploads.ErrQuotaExceeded):
+			errs.Add(filesField, "The owner of this entry does not have enough storage left for these files.")
+		case err != nil:
+			return changes, err
+		}
 	}
 	return changes, nil
 }

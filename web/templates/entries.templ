@@ -242,8 +242,7 @@ templ entryFiles(f EntryForm) {
 			data-endpoint={ UploadsPath }
 			data-list="f-upload-list"
 			data-status="f-files-status"
-			data-max-bytes={ strconv.FormatInt(f.MaxUploadBytes, 10) }
-			data-max-label={ FormatBytes(f.MaxUploadBytes) }
+			data-rules="f-files-hint"
 			hidden
 		>
 			<p class="dropzone-text">
@@ -251,8 +250,11 @@ templ entryFiles(f EntryForm) {
 				<label class="dropzone-browse" for="f-files">browse</label>
 			</p>
 			<input class="visually-hidden" type="file" id="f-files" multiple aria-describedby="f-files-hint"/>
-			<p class="hint" id="f-files-hint">Up to { FormatBytes(f.MaxUploadBytes) } per file. An interrupted upload continues where it stopped.</p>
+			@UploadHint(f.Upload, false)
 		</div>
+		if f.Storage != "" {
+			<p class="hint" id="f-files-storage">{ f.Storage }</p>
+		}
 		<noscript>
 			<p class="hint">Adding files needs JavaScript. Everything else on this page works without.</p>
 		</noscript>
@@ -262,6 +264,35 @@ templ entryFiles(f EntryForm) {
 		}
 		<script src={ static.URL("js/upload.js") } defer></script>
 	</div>
+}
+
+// UploadHint tells the rules for files in the chosen category. The script
+// of the dropzone reads the size limit from it. With swap it replaces the
+// hint on the page when it arrives next to other content (the category
+// was changed).
+templ UploadHint(h UploadHintData, swap bool) {
+	<p
+		class="hint"
+		id="f-files-hint"
+		data-max-bytes={ strconv.FormatInt(h.MaxBytes, 10) }
+		data-max-label={ FormatBytes(h.MaxBytes) }
+		if swap {
+			hx-swap-oob="true"
+		}
+	>
+		Up to { FormatBytes(h.MaxBytes) } per file.
+		if h.Types != "" {
+			{ " Allowed types: " + h.Types + "." }
+		}
+		{ " An interrupted upload continues where it stopped." }
+	</p>
+}
+
+// EntryCategoryParts is everything on the entry form that depends on the
+// chosen category: the field inputs (the swap target) and the upload rules.
+templ EntryCategoryParts(legend string, inputs []EntryFieldInput, hint UploadHintData) {
+	@EntryFieldset(legend, inputs)
+	@UploadHint(hint, true)
 }
 
 // EntryFieldset holds the inputs of the chosen category's fields. It is

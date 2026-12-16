@@ -31,6 +31,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/db"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
 )
@@ -168,34 +169,59 @@ func shorten(name string) string {
 	return strings.TrimRight(string(stem[:keep]), ". ") + ext
 }
 
-// Create starts an upload of size bytes. An upload of an empty file is
-// complete at once.
+// Create starts an upload of size bytes that is not meant for a particular
+// category yet: the instance-wide rules apply.
 func (s *Service) Create(ctx context.Context, subject authz.Subject, filename string, size int64) (Upload, error) {
+	return s.CreateIn(ctx, subject, 0, filename, size)
+}
+
+// CreateIn starts an upload of size bytes for an entry in the given
+// category (0 = not known yet). The file must fit the rules of that place
+// (type, size) and the member's storage quota; a broken rule is reported as
+// a *RuleError. A file of size 0 is complete at once.
+func (s *Service) CreateIn(ctx context.Context, subject authz.Subject, categoryID int64, filename string, size int64) (Upload, error) {
 	if !authz.Can(subject, authz.CreateEntry) {
 		return Upload{}, ErrForbidden
 	}
 	if size < 0 {
 		return Upload{}, ErrInvalidSize
 	}
-	if size > s.maxBytes {
-		return Upload{}, ErrTooLarge
-	}
-	open, err := s.q.CountOpenUploads(ctx, subject.UserID)
-	if err != nil {
-		return Upload{}, fmt.Errorf("count uploads: %w", err)
-	}
-	if open >= MaxOpen {
-		return Upload{}, ErrTooManyOpen
-	}
 	id, err := newID()
 	if err != nil {
 		return Upload{}, err
 	}
-	err = s.q.CreateUpload(ctx, store.CreateUploadParams{
-		ID: id, OwnerID: subject.UserID, Filename: CleanFilename(filename), Size: size, Now: s.now().Unix(),
+	name := CleanFilename(filename)
+	// Checks and insert share one transaction: two uploads started at the
+	// same moment cannot both take the last free space of a quota.
+	err = db.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		q := s.q.WithTx(tx)
+		rules, err := s.rulesFor(ctx, q, subject, categoryID)
+		if err != nil {
+			return err
+		}
+		if err := Check(rules, name, size); err != nil {
+			return err
+		}
+		open, err := q.CountOpenUploads(ctx, subject.UserID)
+		if err != nil {
+			return fmt.Errorf("count uploads: %w", err)
+		}
+		if open >= MaxOpen {
+			return ErrTooManyOpen
+		}
+		if err := CheckQuota(ctx, q, subject.UserID, size); err != nil {
+			return err
+		}
+		err = q.CreateUpload(ctx, store.CreateUploadParams{
+			ID: id, OwnerID: subject.UserID, Filename: name, Size: size, Now: s.now().Unix(),
+		})
+		if err != nil {
+			return fmt.Errorf("create upload: %w", err)
+		}
+		return nil
 	})
 	if err != nil {
-		return Upload{}, fmt.Errorf("create upload: %w", err)
+		return Upload{}, err
 	}
 	if size == 0 {
 		return s.Append(ctx, subject, id, 0, strings.NewReader(""))

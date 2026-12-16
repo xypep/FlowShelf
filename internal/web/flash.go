@@ -23,6 +23,8 @@ var flashMessages = map[string]templates.Flash{
 	"not-allowed":              {Kind: "danger", Text: "That change is not possible for this account."},
 	"not-found":                {Kind: "danger", Text: "That item no longer exists."},
 	"theme-saved":              {Kind: "success", Text: "Theme saved."},
+	"file-types-saved":         {Kind: "success", Text: "File types saved."},
+	"quotas-saved":             {Kind: "success", Text: "Quotas saved."},
 	"category-created":         {Kind: "success", Text: "Category created."},
 	"category-saved":           {Kind: "success", Text: "Category saved."},
 	"category-deleted":         {Kind: "success", Text: "Category deleted."},

@@ -7,6 +7,7 @@ templ SettingsNav(active string) {
 	<nav class="sidenav" aria-label="Settings sections">
 		@settingsTab("/settings/users", "Users & roles", active == "users")
 		@settingsTab("/settings/categories", "Categories", active == "categories")
+		@settingsTab(StorageAdminPath, "Storage", active == "storage")
 	</nav>
 }
 
@@ -43,6 +44,7 @@ type CategoryRow struct {
 	URL       string
 	Rule      string // the category's own rule, e.g. "Members only"
 	Inherited string // stricter rule inherited from above, "" if none
+	Upload    string // the category's own upload rules, e.g. "Up to 500 MB · zip, png"
 	First     bool   // first among its siblings
 	Last      bool   // last among its siblings
 	Children  []CategoryRow
@@ -64,6 +66,10 @@ type CategoryForm struct {
 	Description string
 	Visibility  string
 	Roles       map[string]bool
+	// UploadLimit and UploadTypes are the category's own upload rules as
+	// typed; empty = same as the parent.
+	UploadLimit string
+	UploadTypes string
 	Errors      map[string]string
 }
 
@@ -146,6 +152,9 @@ templ categoryList(p Page, rows []CategoryRow) {
 						}
 						if row.Inherited != "" {
 							<span class="badge">Inherited: { row.Inherited }</span>
+						}
+						if row.Upload != "" {
+							<span class="badge">{ row.Upload }</span>
 						}
 					</div>
 					<div class="tree-actions">
@@ -237,6 +246,15 @@ templ categoryFields(f CategoryForm, parents []CategoryOption, roles []RoleOptio
 			}
 		</fieldset>
 	</div>
+	<fieldset class="fieldset">
+		<legend>Upload rules</legend>
+		<div class="fieldset-grid">
+			@Field(FieldProps{Label: "Size limit per file", Name: "upload_limit", Value: f.UploadLimit, Error: f.Errors["upload_limit"], Optional: true, MaxLength: 20,
+				Hint: "For example 500 MB or 20 GB. Empty: same as the parent category, at the top level the instance limit."})
+			@Field(FieldProps{Label: "Allowed file types", Name: "upload_types", Value: f.UploadTypes, Error: f.Errors["upload_types"], Optional: true, MaxLength: 1000,
+				Hint: "File endings separated by commas, for example zip, png. Empty: same as the parent category, at the top level the instance list."})
+		</div>
+	</fieldset>
 }
 
 // CategoryEditPage changes or deletes one category.

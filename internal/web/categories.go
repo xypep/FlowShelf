@@ -141,12 +141,24 @@ func categoryRows(nodes []*categories.Node, roleNames map[string]string) []templ
 	for i, n := range nodes {
 		rows = append(rows, templates.CategoryRow{
 			ID: n.ID, Name: n.Name, URL: n.URL(),
-			Rule: ruleLabel(n, roleNames), Inherited: inheritedLabel(n, roleNames),
+			Rule: ruleLabel(n, roleNames), Inherited: inheritedLabel(n, roleNames), Upload: uploadLabel(n),
 			First: i == 0, Last: i == len(nodes)-1,
 			Children: categoryRows(n.Children, roleNames),
 		})
 	}
 	return rows
+}
+
+// uploadLabel names the upload rules a category sets itself ("" = none).
+func uploadLabel(n *categories.Node) string {
+	var parts []string
+	if n.UploadMaxBytes != nil {
+		parts = append(parts, "Up to "+templates.FormatBytes(*n.UploadMaxBytes))
+	}
+	if n.UploadTypes != "" {
+		parts = append(parts, n.UploadTypes)
+	}
+	return strings.Join(parts, " · ")
 }
 
 // parentOptions lists every category as a possible parent. When editing, the
@@ -194,11 +206,14 @@ func categoryFormFrom(r *http.Request, id int64) (templates.CategoryForm, catego
 		Description: r.PostFormValue("description"),
 		Visibility:  r.PostFormValue("visibility"),
 		Roles:       map[string]bool{},
+		UploadLimit: r.PostFormValue("upload_limit"),
+		UploadTypes: r.PostFormValue("upload_types"),
 	}
 	params := categories.Params{
 		Name: form.Name, Slug: form.Slug, Description: form.Description,
-		Visibility: store.CategoryVisibility(form.Visibility),
-		Roles:      r.PostForm["roles"],
+		Visibility:  store.CategoryVisibility(form.Visibility),
+		Roles:       r.PostForm["roles"],
+		UploadLimit: form.UploadLimit, UploadTypes: form.UploadTypes,
 	}
 	for _, key := range params.Roles {
 		form.Roles[key] = true
@@ -285,9 +300,11 @@ func (s *Server) renderCategoryEdit(w http.ResponseWriter, r *http.Request, stat
 		return
 	}
 	if form == nil {
+		stored := node.Params()
 		form = &templates.CategoryForm{
 			ID: node.ID, Name: node.Name, Slug: node.Slug, Description: node.Description,
 			Visibility: string(node.Visibility), Roles: map[string]bool{},
+			UploadLimit: stored.UploadLimit, UploadTypes: stored.UploadTypes,
 		}
 		if node.ParentID != nil {
 			form.ParentID = *node.ParentID

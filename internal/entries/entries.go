@@ -20,6 +20,7 @@ import (
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/db"
 	"github.com/xypep/flowshelf/internal/fields"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/validation"
@@ -99,7 +100,17 @@ type Service struct {
 	db  *sql.DB
 	q   *store.Queries
 	now func() time.Time
+	// fileRules resolves the upload rules of a category (see LimitFiles).
+	fileRules FileRules
 }
+
+// FileRules tells which rules apply to files in a category.
+type FileRules func(ctx context.Context, q *store.Queries, node *categories.Node) (limits.Rules, error)
+
+// LimitFiles makes the service check attached files against the rules of
+// the entry's category (uploads.Service.RulesIn). Without it files are only
+// limited in number.
+func (s *Service) LimitFiles(rules FileRules) { s.fileRules = rules }
 
 // NewService returns a Service working on conn.
 func NewService(conn *sql.DB) *Service {
@@ -122,7 +133,7 @@ func (s *Service) Create(ctx context.Context, subject authz.Subject, in Input) (
 		if node != nil && !authz.CanFileIn(subject, node.Audience) {
 			node = nil // a hidden category is treated like a missing one
 		}
-		checked, err := validate(ctx, q, subject, 0, node, in)
+		checked, err := s.validate(ctx, q, subject, nil, node, in)
 		if err != nil {
 			return err
 		}
@@ -170,7 +181,7 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 		if node != nil && !authz.CanSee(subject, node.Audience) {
 			node = nil
 		}
-		checked, err := validate(ctx, q, subject, id, node, in)
+		checked, err := s.validate(ctx, q, subject, &current, node, in)
 		if err != nil {
 			return err
 		}
@@ -307,7 +318,7 @@ type checked struct {
 // validate cleans the input and reports every problem at once, keyed by
 // form control name. node is the target category, nil when it does not
 // exist or is not available to the subject.
-func validate(ctx context.Context, q *store.Queries, subject authz.Subject, entryID int64, node *categories.Node, in Input) (checked, error) {
+func (s *Service) validate(ctx context.Context, q *store.Queries, subject authz.Subject, current *store.Entry, node *categories.Node, in Input) (checked, error) {
 	errs := validation.Errors{}
 	out := checked{
 		title:       collapse(in.Title),
@@ -346,7 +357,11 @@ func validate(ctx context.Context, q *store.Queries, subject authz.Subject, entr
 		mergeErrors(errs, err)
 	}
 	out.videos = parseVideos(in.Videos, errs)
-	if out.files, err = checkFiles(ctx, q, subject, entryID, in, errs); err != nil {
+	place, err := s.filePlace(ctx, q, subject, current, node)
+	if err != nil {
+		return out, err
+	}
+	if out.files, err = checkFiles(ctx, q, subject, place, in, errs); err != nil {
 		return out, err
 	}
 

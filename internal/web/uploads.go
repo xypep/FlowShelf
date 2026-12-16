@@ -62,7 +62,8 @@ func (s *Server) handleUploadCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Upload-Length is missing or not a number", http.StatusBadRequest)
 		return
 	}
-	upload, err := s.uploads.Create(r.Context(), subject(r), uploadFilename(r.Header.Get("Upload-Metadata")), size)
+	meta := uploadMetadata(r.Header.Get("Upload-Metadata"))
+	upload, err := s.uploads.CreateIn(r.Context(), subject(r), positiveID(meta["category"]), meta["filename"], size)
 	if err != nil {
 		s.uploadError(w, r, "create upload", err)
 		return
@@ -72,22 +73,27 @@ func (s *Server) handleUploadCreate(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 }
 
-// uploadFilename reads the "filename" pair of the Upload-Metadata header
-// ("key base64value,key base64value"). Anything unreadable is treated as
-// no name; the service cleans whatever arrives.
-func uploadFilename(metadata string) string {
-	for _, pair := range strings.Split(metadata, ",") {
+// uploadMetadata decodes the tus Upload-Metadata header: comma-separated
+// pairs of a key and a base64 value. FlowShelf reads "filename" and
+// "category" (the ID of the category the entry form shows, so the rules of
+// that category apply from the start). Pairs that cannot be decoded are
+// skipped.
+func uploadMetadata(header string) map[string]string {
+	values := map[string]string{}
+	for _, pair := range strings.Split(header, ",") {
 		key, value, _ := strings.Cut(strings.TrimSpace(pair), " ")
-		if key != "filename" {
+		if key == "" {
 			continue
 		}
-		name, err := base64.StdEncoding.DecodeString(strings.TrimSpace(value))
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(value))
 		if err != nil {
-			return ""
+			continue
 		}
-		return string(name)
+		if _, seen := values[key]; !seen {
+			values[key] = string(decoded)
+		}
 	}
-	return ""
+	return values
 }
 
 func (s *Server) handleUploadStatus(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +144,14 @@ func (s *Server) uploadState(w http.ResponseWriter, upload uploads.Upload) {
 // uploadError maps the errors of the upload service to status codes.
 func (s *Server) uploadError(w http.ResponseWriter, r *http.Request, action string, err error) {
 	status, text := http.StatusInternalServerError, ""
+	var broken *uploads.RuleError
 	switch {
+	case errors.As(err, &broken):
+		// The text is shown to the member next to the file.
+		status, text = http.StatusRequestEntityTooLarge, broken.Message()
+		if errors.Is(err, uploads.ErrTypeNotAllowed) {
+			status = http.StatusUnsupportedMediaType
+		}
 	case errors.Is(err, uploads.ErrNotFound):
 		status, text = http.StatusNotFound, "upload not found"
 	case errors.Is(err, uploads.ErrForbidden):

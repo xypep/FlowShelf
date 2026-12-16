@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/xypep/flowshelf/internal/limits"
 )
 
 // FormatDate renders a Unix timestamp as a short calendar date.
@@ -78,24 +80,7 @@ func FormatCount(n int64) string {
 }
 
 // FormatBytes renders a byte size with a binary unit: 512 B, 1.4 MB, 5 GB.
-func FormatBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return strconv.FormatInt(n, 10) + " B"
-	}
-	value, suffix := float64(n), ""
-	for _, s := range []string{"KB", "MB", "GB", "TB"} {
-		value /= unit
-		suffix = s
-		if value < unit {
-			break
-		}
-	}
-	if value >= 100 {
-		return fmt.Sprintf("%.0f %s", value, suffix)
-	}
-	return trimZero(fmt.Sprintf("%.1f", value)) + " " + suffix
-}
+func FormatBytes(n int64) string { return limits.FormatBytes(n) }
 
 func trimZero(s string) string {
 	if len(s) > 2 && s[len(s)-2:] == ".0" {

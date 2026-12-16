@@ -13,17 +13,19 @@ type Blob struct {
 }
 
 type Category struct {
-	ID          int64
-	ParentID    *int64
-	Slug        string
-	Name        string
-	Description string
-	Path        string
-	Depth       int64
-	Sort        int64
-	Visibility  CategoryVisibility
-	CreatedAt   int64
-	UpdatedAt   int64
+	ID             int64
+	ParentID       *int64
+	Slug           string
+	Name           string
+	Description    string
+	Path           string
+	Depth          int64
+	Sort           int64
+	Visibility     CategoryVisibility
+	CreatedAt      int64
+	UpdatedAt      int64
+	UploadMaxBytes *int64
+	UploadTypes    string
 }
 
 type CategoryField struct {
@@ -122,11 +124,12 @@ type Invite struct {
 }
 
 type Role struct {
-	Key      string
-	Name     string
-	Level    RoleLevel
-	IsCustom bool
-	Sort     int64
+	Key        string
+	Name       string
+	Level      RoleLevel
+	IsCustom   bool
+	Sort       int64
+	QuotaBytes *int64
 }
 
 type Session struct {

@@ -89,3 +89,73 @@ func TestUpdateCustomRole(t *testing.T) {
 		t.Errorf("same name, new level: %v", err)
 	}
 }
+
+func quotaOf(t *testing.T, s *Service, key string) *int64 {
+	t.Helper()
+	roles, err := s.ListRoles(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range roles {
+		if role.Key == key {
+			return role.QuotaBytes
+		}
+	}
+	t.Fatalf("no role %q", key)
+	return nil
+}
+
+func TestSetQuotas(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	// Nobody is limited at first.
+	for _, key := range []string{store.RoleAdmin, store.RoleModerator, store.RoleUploader, store.RoleViewer, store.RoleCustom1} {
+		if q := quotaOf(t, s, key); q != nil {
+			t.Errorf("role %s starts with quota %d", key, *q)
+		}
+	}
+
+	err := s.SetQuotas(ctx, map[string]string{store.RoleUploader: " 20 gb ", store.RoleCustom1: "500MB"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := quotaOf(t, s, store.RoleUploader); q == nil || *q != 20<<30 {
+		t.Errorf("uploader quota = %v", q)
+	}
+	if q := quotaOf(t, s, store.RoleCustom1); q == nil || *q != 500<<20 {
+		t.Errorf("custom role quota = %v", q)
+	}
+	if q := quotaOf(t, s, store.RoleModerator); q != nil {
+		t.Errorf("a role that was not named got quota %d", *q)
+	}
+
+	// An empty value lifts the limit; roles that are not named keep theirs.
+	if err := s.SetQuotas(ctx, map[string]string{store.RoleUploader: "  "}); err != nil {
+		t.Fatal(err)
+	}
+	if q := quotaOf(t, s, store.RoleUploader); q != nil {
+		t.Errorf("uploader quota after clearing = %d", *q)
+	}
+	if q := quotaOf(t, s, store.RoleCustom1); q == nil || *q != 500<<20 {
+		t.Errorf("custom role quota changed to %v", q)
+	}
+}
+
+func TestSetQuotasRejectsWhatItCannotRead(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	for _, typed := range []string{"lots", "0", "0 GB", "-5 GB", "5 XB", "99999999 TB"} {
+		err := s.SetQuotas(ctx, map[string]string{store.RoleUploader: typed, store.RoleModerator: "1 GB"})
+		var fields FieldErrors
+		if !errors.As(err, &fields) || fields[store.RoleUploader] == "" || fields[store.RoleModerator] != "" {
+			t.Errorf("%q: error = %v", typed, err)
+		}
+		// One bad value saves nothing, also not the good one beside it.
+		if q := quotaOf(t, s, store.RoleModerator); q != nil {
+			t.Errorf("%q: the valid value was saved anyway", typed)
+		}
+	}
+	if err := s.SetQuotas(ctx, map[string]string{"wizard": "1 GB"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown role: %v", err)
+	}
+}

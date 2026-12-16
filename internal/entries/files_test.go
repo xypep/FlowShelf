@@ -3,6 +3,7 @@ package entries
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -22,7 +23,30 @@ type uploader struct {
 
 func newUploader(f *fixture) *uploader {
 	files := storage.New(f.t.TempDir(), f.db)
-	return &uploader{f: f, files: files, svc: uploads.NewService(f.db, files, 1<<20)}
+	u := &uploader{f: f, files: files, svc: uploads.NewService(f.db, files, 1<<20)}
+	f.svc.LimitFiles(u.svc.RulesIn)
+	return u
+}
+
+// rules sets the upload rules of a category.
+func (f *fixture) rules(category int64, limit, types string) {
+	f.t.Helper()
+	tree, err := f.cats.Tree(ctx)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	p := tree.ByID(category).Params()
+	p.UploadLimit, p.UploadTypes = limit, types
+	if err := f.cats.Update(ctx, category, p); err != nil {
+		f.t.Fatalf("set rules: %v", err)
+	}
+}
+
+func (f *fixture) quota(role string, bytes any) {
+	f.t.Helper()
+	if _, err := f.db.Exec(`UPDATE roles SET quota_bytes = ? WHERE key = ?`, bytes, role); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // staged uploads content completely and returns the upload ID.
@@ -309,5 +333,199 @@ func TestRejectedFormKeepsTheUploads(t *testing.T) {
 	id := f.create(f.ulli, in)
 	if got := fileNames(f.get(f.ulli, id)); got != "patient.bin" {
 		t.Errorf("files = %q", got)
+	}
+}
+
+// ---- Limits (category rules, quota) ----------------------------------------
+
+func TestAttachedFilesMustFitTheCategoryLimit(t *testing.T) {
+	f := newFixture(t)
+	up := newUploader(f)
+	games := f.category(0, "Games", store.CategoryInherit)
+	small := f.category(games, "Small", store.CategoryInherit)
+	f.rules(small, "10 B", "")
+
+	// The uploads start without a category, so only the instance limit
+	// was checked. The entry form decides.
+	fits := up.staged(f.ulli, "fits.zip", "0123456789")
+	big := up.staged(f.ulli, "big.zip", "0123456789X")
+
+	in := input(small, "Too big")
+	in.Uploads = []string{fits, big}
+	_, err := f.svc.Create(ctx, f.ulli, in)
+	if got := problems(t, err)["files"]; got != "big.zip is larger than the 10 B allowed per file in this category." {
+		t.Errorf("message = %q", got)
+	}
+	if f.uploadCount() != 2 {
+		t.Error("a rejected form used up the uploads")
+	}
+
+	// The same files are fine one level up, and the small one in both.
+	in.CategoryID = games
+	f.create(f.ulli, in)
+	in = input(small, "Fits")
+	in.Uploads = []string{up.staged(f.ulli, "fits.zip", "0123456789")}
+	f.create(f.ulli, in)
+}
+
+func TestAttachedFilesMustHaveAnAllowedType(t *testing.T) {
+	f := newFixture(t)
+	up := newUploader(f)
+	minecraft := f.category(0, "Minecraft", store.CategoryInherit)
+	builds := f.category(minecraft, "Builds", store.CategoryInherit)
+	other := f.category(0, "Other", store.CategoryInherit)
+	f.rules(minecraft, "", "zip, schematic")
+
+	exe := up.staged(f.ulli, "setup.exe", "MZ")
+	plain := up.staged(f.ulli, "README", "read me")
+	zip := up.staged(f.ulli, "World.ZIP", "PK")
+
+	in := input(builds, "Wrong types")
+	in.Uploads = []string{exe, zip, plain}
+	_, err := f.svc.Create(ctx, f.ulli, in)
+	want := "setup.exe has a file type that is not allowed in this category. Allowed: zip, schematic. " +
+		"README has a file type that is not allowed in this category. Allowed: zip, schematic."
+	if got := problems(t, err)["files"]; got != want {
+		t.Errorf("message = %q", got)
+	}
+
+	in.Uploads = []string{zip}
+	f.create(f.ulli, in)
+	// Where no list applies, every type is fine.
+	in = input(other, "Anything")
+	in.Uploads = []string{exe, plain}
+	f.create(f.ulli, in)
+}
+
+func TestInstanceFileTypesApplyToEntries(t *testing.T) {
+	f := newFixture(t)
+	up := newUploader(f)
+	games := f.category(0, "Games", store.CategoryInherit)
+	// Uploaded while everything was allowed, attached after the list came.
+	exe := up.staged(f.ulli, "setup.exe", "MZ")
+	if err := up.svc.SetInstanceTypes(ctx, f.admin, "zip"); err != nil {
+		t.Fatal(err)
+	}
+	in := input(games, "Late")
+	in.Uploads = []string{exe}
+	_, err := f.svc.Create(ctx, f.ulli, in)
+	if got := problems(t, err)["files"]; !strings.Contains(got, "setup.exe has a file type that is not allowed") {
+		t.Errorf("message = %q", got)
+	}
+}
+
+func TestMovingAnEntryChecksTheFilesItKeeps(t *testing.T) {
+	f := newFixture(t)
+	up := newUploader(f)
+	games := f.category(0, "Games", store.CategoryInherit)
+	strict := f.category(0, "Strict", store.CategoryInherit)
+	f.rules(strict, "5 B", "txt")
+
+	in := input(games, "Movable")
+	in.Uploads = []string{up.staged(f.ulli, "big.txt", "0123456789"), up.staged(f.ulli, "ok.txt", "ok"), up.staged(f.ulli, "tool.exe", "MZ")}
+	id := f.create(f.ulli, in)
+	entry := f.get(f.ulli, id)
+
+	// Saving without moving never complains about files that are there:
+	// later rule changes do not lock an entry.
+	f.rules(games, "1 B", "pdf")
+	edit := input(games, "Movable")
+	if err := f.svc.Update(ctx, f.ulli, id, edit); err != nil {
+		t.Fatalf("save in place under stricter rules: %v", err)
+	}
+
+	move := input(strict, "Movable")
+	err := f.svc.Update(ctx, f.ulli, id, move)
+	want := "big.txt is larger than the 5 B allowed per file in this category. " +
+		"tool.exe has a file type that is not allowed in this category. Allowed: txt."
+	if got := problems(t, err)["files"]; got != want {
+		t.Errorf("message = %q", got)
+	}
+	if got := f.get(f.ulli, id); got.CategoryID != games || len(got.Files) != 3 {
+		t.Errorf("rejected move changed the entry: category %d, %d files", got.CategoryID, len(got.Files))
+	}
+
+	// Removing the files that do not fit lets the entry move.
+	for _, file := range entry.Files {
+		if file.Name != "ok.txt" {
+			move.RemoveFiles = append(move.RemoveFiles, file.ID)
+		}
+	}
+	if err := f.svc.Update(ctx, f.ulli, id, move); err != nil {
+		t.Fatalf("move without the unfit files: %v", err)
+	}
+	if got := f.get(f.ulli, id); got.CategoryID != strict || fileNames(got) != "ok.txt" {
+		t.Errorf("after the move: category %d, files %s", got.CategoryID, fileNames(got))
+	}
+}
+
+func TestFilesOfEntriesCountForTheQuota(t *testing.T) {
+	f := newFixture(t)
+	up := newUploader(f)
+	games := f.category(0, "Games", store.CategoryInherit)
+	f.quota(store.RoleUploader, 20)
+
+	in := input(games, "Twelve bytes")
+	in.Uploads = []string{up.staged(f.ulli, "a.bin", "123456789012")}
+	id := f.create(f.ulli, in)
+
+	// Attaching did not change what ulli uses: 12 of 20 bytes.
+	st, err := up.svc.Storage(ctx, f.ulli)
+	if err != nil || st.Used != 12 || st.Left() != 8 {
+		t.Fatalf("storage = %+v, %v", st, err)
+	}
+	if _, err := up.svc.Create(ctx, f.ulli, "b.bin", 9); !errors.Is(err, uploads.ErrQuotaExceeded) {
+		t.Errorf("9 more bytes: %v", err)
+	}
+	// The same content in a second entry counts again: quota is about
+	// what a member keeps, not about disk blocks.
+	in = input(games, "Same again")
+	in.Uploads = []string{up.staged(f.ulli, "a.bin", "12345678")}
+	f.create(f.ulli, in)
+	if st, _ := up.svc.Storage(ctx, f.ulli); st.Used != 20 {
+		t.Errorf("used = %d, want 20", st.Used)
+	}
+
+	// Removing a file or deleting the entry frees the room.
+	if err := f.svc.Delete(ctx, f.ulli, id); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := up.svc.Storage(ctx, f.ulli); st.Used != 8 {
+		t.Errorf("used after deleting = %d, want 8", st.Used)
+	}
+	up.staged(f.ulli, "c.bin", "123456789012")
+}
+
+func TestFilesAddedBySomeoneElseCountForTheOwner(t *testing.T) {
+	f := newFixture(t)
+	up := newUploader(f)
+	games := f.category(0, "Games", store.CategoryInherit)
+	f.quota(store.RoleUploader, 10)
+
+	in := input(games, "Ulli's entry")
+	in.Uploads = []string{up.staged(f.ulli, "a.bin", "123456")}
+	id := f.create(f.ulli, in)
+
+	// The moderator has no quota, but the entry is ulli's.
+	edit := input(games, "Ulli's entry")
+	edit.Uploads = []string{up.staged(f.mona, "extra.bin", "12345")}
+	err := f.svc.Update(ctx, f.mona, id, edit)
+	if got := problems(t, err)["files"]; got != "The owner of this entry does not have enough storage left for these files." {
+		t.Errorf("message = %q", got)
+	}
+	if got := f.get(f.ulli, id); fileNames(got) != "a.bin" {
+		t.Errorf("files after the rejected change: %s", fileNames(got))
+	}
+
+	edit.Uploads = []string{up.staged(f.mona, "small.bin", "1234")}
+	if err := f.svc.Update(ctx, f.mona, id, edit); err != nil {
+		t.Fatalf("a file that fits: %v", err)
+	}
+	if st, _ := up.svc.Storage(ctx, f.ulli); st.Used != 10 {
+		t.Errorf("owner uses %d, want 10", st.Used)
+	}
+	// What mona still holds are her two rejected or unused uploads.
+	if st, _ := up.svc.Storage(ctx, f.mona); st.Used != 5 {
+		t.Errorf("moderator uses %d, want 5", st.Used)
 	}
 }

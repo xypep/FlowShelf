@@ -51,3 +51,10 @@ SELECT * FROM roles WHERE key = ?;
 
 -- name: UpdateCustomRole :execrows
 UPDATE roles SET name = ?, level = ? WHERE key = ? AND is_custom = 1;
+
+-- name: SetRoleQuota :execrows
+UPDATE roles SET quota_bytes = ? WHERE key = ?;
+
+-- name: UserQuota :one
+-- The storage quota of the member's role; NULL = unlimited.
+SELECT r.quota_bytes FROM users u JOIN roles r ON r.key = u.role WHERE u.id = ?;

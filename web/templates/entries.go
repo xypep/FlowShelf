@@ -96,8 +96,11 @@ type EntryForm struct {
 	// that become files when the form is saved.
 	Files   []EntryFormFile
 	Uploads []EntryFormUpload
-	// MaxUploadBytes is the size limit of one file.
-	MaxUploadBytes int64
+	// Upload are the rules for files in the chosen category.
+	Upload UploadHintData
+	// Storage says how much of their quota the member uses; empty when
+	// their role has no quota.
+	Storage string
 
 	// Published says how the entry is stored right now.
 	Published bool
@@ -288,4 +291,12 @@ func updatedLabel(unix int64) string {
 
 func initialOf(name string) string {
 	return Viewer{Username: name}.Initial()
+}
+
+// UploadHintData is what the dropzone says about the rules of the chosen
+// category (or of the instance while no category is chosen).
+type UploadHintData struct {
+	MaxBytes int64
+	// Types are the allowed file endings ("zip, png"); empty = every type.
+	Types string
 }

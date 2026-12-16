@@ -35,13 +35,14 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/registration/` | Selbstregistrierung nach Modus (`invite`, `approval`, `invite+approval`, `closed`), Einladungslinks (nur Hash gespeichert, Einmal-Nutzung) |
 | `internal/ratelimit/` | Token-Bucket-Limiter im Speicher mit begrenzter Schlüsselzahl (Login, Registrierung, Kommentare, Uploads) |
 | `internal/validation/` | Fehlertyp für Formularfelder (`Feld → Meldung`), von allen Diensten genutzt |
-| `internal/categories/` | Kategorie-Baum: Slug-Pfade, Reihenfolge, Verschieben, Löschschutz, vererbte Sichtbarkeit |
+| `internal/categories/` | Kategorie-Baum: Slug-Pfade, Reihenfolge, Verschieben, Löschschutz, vererbte Sichtbarkeit, vererbte Upload-Regeln (Limit je Datei, Dateitypen) |
 | `internal/fields/` | Felder pro Kategorie: Definition (mit Vererbung), Prüfen/Speichern der Werte eines Eintrags, Filter aus URL-Parametern als SQL-Bedingung |
 | `internal/tags/` | Freie Tags: Normalisieren und Prüfen der Eingabe, Speichern je Eintrag, Vorschläge (nur aus Einträgen, die die Person auflisten darf), Aufräumen unbenutzter Tags |
 | `internal/markdown/` | Markdown → sicheres HTML (goldmark + bluemonday-Liste erlaubter Elemente), reiner Text und Auszüge für Listen/Suche |
 | `internal/youtube/` | YouTube-Links: Video-ID erkennen/prüfen, Vorschaubilder serverseitig holen und lokal ablegen (abschaltbar) |
 | `internal/storage/` | Dateispeicher: Inhalte nach SHA-256 unter `DATA_DIR/blobs` (gestreamt, dedupliziert), Referenzzähler in der Datenbank, Aufräumen von Inhalten ohne Verweis, verwaisten und temporären Dateien nach einer Schonfrist |
-| `internal/uploads/` | Fortsetzbare Uploads (tus 1.0.0): Teil-Dateien unter `DATA_DIR/tmp`, mitgeführter SHA-256 mit gespeichertem Zwischenstand, Übergabe an den Dateispeicher, Verfall ungenutzter Uploads. Das Anhängen an Einträge macht `internal/entries` (`entry_files`) |
+| `internal/limits/` | Vokabular der Upload-Regeln ohne eigene Entscheidungen: Größenangaben lesen/anzeigen (`500 MB`), Listen erlaubter Dateiendungen, `Rules` (Limit + Typen eines Ortes) |
+| `internal/uploads/` | Fortsetzbare Uploads (tus 1.0.0): Teil-Dateien unter `DATA_DIR/tmp`, mitgeführter SHA-256 mit gespeichertem Zwischenstand, Übergabe an den Dateispeicher, Verfall ungenutzter Uploads. Das Anhängen an Einträge macht `internal/entries` (`entry_files`). Setzt die Upload-Regeln durch: Größe und Dateityp je Ort (`RulesIn`, `Check`), Kontingent je Mitglied (`StorageOf`, `CheckQuota`) |
 | `internal/search/` | Volltext-Index (SQLite FTS5): Dokument je Eintrag schreiben/entfernen, getippte Suche in eine sichere `MATCH`-Abfrage übersetzen, Trefferausschnitte. Entscheidet nicht über Sichtbarkeit – das macht die Eintragsliste über `authz` |
 | `internal/entries/` | Einträge: Anlegen, Ändern, Löschen, Einzelansicht und Listen – setzt Sichtbarkeits- und Besitzregeln über `authz` durch, bindet Felder, Tags und Videos an |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |

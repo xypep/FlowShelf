@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -195,7 +196,6 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 		Published:               published,
 		Errors:                  errs,
 		Uploads:                 s.stagedUploads(r, in.Uploads),
-		MaxUploadBytes:          s.uploads.MaxBytes(),
 	}
 	removing := map[int64]bool{}
 	for _, fileID := range in.RemoveFiles {
@@ -206,6 +206,14 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 	}
 	if node := tree.ByID(in.CategoryID); node != nil && authz.CanSee(who, node.Audience) {
 		form.CategoryID = node.ID
+	}
+	if form.Upload, err = s.uploadHint(r.Context(), tree, who, form.CategoryID); err != nil {
+		s.serverError(w, r, "load upload rules", err)
+		return
+	}
+	if form.Storage, err = s.storageLine(r.Context(), who); err != nil {
+		s.serverError(w, r, "load storage use", err)
+		return
 	}
 	if form.FieldsLegend, form.Fields, err = s.entryFieldset(r.Context(), tree, who, form.CategoryID, in.Form, errs); err != nil {
 		s.serverError(w, r, "load category fields", err)
@@ -279,12 +287,43 @@ func (s *Server) handleEntryFields(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest)
 		return
 	}
-	legend, inputs, err := s.entryFieldset(r.Context(), tree, subject(r), positiveID(r.PostFormValue("category")), r.PostForm, nil)
+	who, categoryID := subject(r), positiveID(r.PostFormValue("category"))
+	legend, inputs, err := s.entryFieldset(r.Context(), tree, who, categoryID, r.PostForm, nil)
 	if err != nil {
 		s.serverError(w, r, "load category fields", err)
 		return
 	}
-	s.render(w, r, http.StatusOK, templates.EntryFieldset(legend, inputs))
+	hint, err := s.uploadHint(r.Context(), tree, who, categoryID)
+	if err != nil {
+		s.serverError(w, r, "load upload rules", err)
+		return
+	}
+	s.render(w, r, http.StatusOK, templates.EntryCategoryParts(legend, inputs, hint))
+}
+
+// uploadHint returns the rules for files in a category as the entry form
+// shows them. A category the subject cannot see, or none, gives the rules
+// of the instance, like for an upload that names no category.
+func (s *Server) uploadHint(ctx context.Context, tree *categories.Tree, who authz.Subject, categoryID int64) (templates.UploadHintData, error) {
+	node := tree.ByID(categoryID)
+	if node != nil && !authz.CanSee(who, node.Audience) {
+		node = nil
+	}
+	rules, err := s.uploads.Rules(ctx, node)
+	if err != nil {
+		return templates.UploadHintData{}, err
+	}
+	return templates.UploadHintData{MaxBytes: rules.MaxBytes, Types: rules.Types.String()}, nil
+}
+
+// storageLine says how much of their quota a member uses; empty when the
+// role has no quota.
+func (s *Server) storageLine(ctx context.Context, who authz.Subject) (string, error) {
+	st, err := s.uploads.Storage(ctx, who)
+	if err != nil || !st.Limited {
+		return "", err
+	}
+	return fmt.Sprintf("Your storage: %s of %s in use.", templates.FormatBytes(st.Used), templates.FormatBytes(st.Quota)), nil
 }
 
 // ---- Read --------------------------------------------------------------------

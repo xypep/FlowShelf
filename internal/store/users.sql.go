@@ -94,7 +94,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 }
 
 const getRole = `-- name: GetRole :one
-SELECT "key", name, level, is_custom, sort FROM roles WHERE key = ?
+SELECT "key", name, level, is_custom, sort, quota_bytes FROM roles WHERE key = ?
 `
 
 func (q *Queries) GetRole(ctx context.Context, key string) (Role, error) {
@@ -106,6 +106,7 @@ func (q *Queries) GetRole(ctx context.Context, key string) (Role, error) {
 		&i.Level,
 		&i.IsCustom,
 		&i.Sort,
+		&i.QuotaBytes,
 	)
 	return i, err
 }
@@ -153,7 +154,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT "key", name, level, is_custom, sort FROM roles ORDER BY sort
+SELECT "key", name, level, is_custom, sort, quota_bytes FROM roles ORDER BY sort
 `
 
 func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
@@ -171,6 +172,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 			&i.Level,
 			&i.IsCustom,
 			&i.Sort,
+			&i.QuotaBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -257,6 +259,23 @@ func (q *Queries) ListUsersByStatus(ctx context.Context, status UserStatus) ([]U
 		return nil, err
 	}
 	return items, nil
+}
+
+const setRoleQuota = `-- name: SetRoleQuota :execrows
+UPDATE roles SET quota_bytes = ? WHERE key = ?
+`
+
+type SetRoleQuotaParams struct {
+	QuotaBytes *int64
+	Key        string
+}
+
+func (q *Queries) SetRoleQuota(ctx context.Context, arg SetRoleQuotaParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setRoleQuota, arg.QuotaBytes, arg.Key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const touchUserLogin = `-- name: TouchUserLogin :exec
@@ -349,4 +368,16 @@ type UpdateUserStatusParams struct {
 func (q *Queries) UpdateUserStatus(ctx context.Context, arg UpdateUserStatusParams) error {
 	_, err := q.db.ExecContext(ctx, updateUserStatus, arg.Status, arg.UpdatedAt, arg.ID)
 	return err
+}
+
+const userQuota = `-- name: UserQuota :one
+SELECT r.quota_bytes FROM users u JOIN roles r ON r.key = u.role WHERE u.id = ?
+`
+
+// The storage quota of the member's role; NULL = unlimited.
+func (q *Queries) UserQuota(ctx context.Context, id int64) (*int64, error) {
+	row := q.db.QueryRowContext(ctx, userQuota, id)
+	var quota_bytes *int64
+	err := row.Scan(&quota_bytes)
+	return quota_bytes, err
 }

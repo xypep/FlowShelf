@@ -446,6 +446,7 @@ func TestSettingsTabsMarkTheCurrentPage(t *testing.T) {
 	cases := map[string]string{
 		"/settings/users":      `href="/settings/users" aria-current="page"`,
 		"/settings/categories": `href="/settings/categories" aria-current="page"`,
+		"/settings/storage":    `href="/settings/storage" aria-current="page"`,
 	}
 	for path, want := range cases {
 		body := admin.get(path).Body.String()

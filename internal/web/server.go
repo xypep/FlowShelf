@@ -70,6 +70,10 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	if cfg.YouTubeThumbnails {
 		thumbnailSource = youtube.DefaultSource
 	}
+	entryService := entries.NewService(conn)
+	uploadService := uploads.NewService(conn, files, cfg.UploadMaxBytes)
+	// Files attached to an entry must fit the rules of its category.
+	entryService.LimitFiles(uploadService.RulesIn)
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -80,9 +84,9 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		categories:   categoryService,
 		fields:       fields.NewService(conn),
 		tags:         tags.NewService(conn),
-		entries:      entries.NewService(conn),
+		entries:      entryService,
 		files:        files,
-		uploads:      uploads.NewService(conn, files, cfg.UploadMaxBytes),
+		uploads:      uploadService,
 		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
 		limits:       newLimits(),
 		log:          logger,
@@ -176,6 +180,12 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/settings/users/{id}/disable", s.userChange("user-disabled", s.changeDisable))
 			r.Post("/settings/users/{id}/enable", s.userChange("user-enabled", s.changeEnable))
 			r.Post("/settings/users/{id}/role", s.userChange("role-changed", s.changeRole))
+		})
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ManageSettings))
+			r.Get(templates.StorageAdminPath, s.handleStorageAdmin)
+			r.Post(templates.StorageTypesPath, s.handleStorageTypes)
+			r.With(s.requirePermission(authz.ManageRoles)).Post(templates.StorageQuotasPath, s.handleStorageQuotas)
 		})
 		r.With(s.requirePermission(authz.ManageRoles)).Post("/settings/roles/{key}", s.handleRoleUpdate)
 		r.Group(func(r chi.Router) {

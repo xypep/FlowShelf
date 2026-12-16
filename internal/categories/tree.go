@@ -2,6 +2,7 @@ package categories
 
 import (
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 )
 
@@ -32,6 +33,41 @@ func (n *Node) Ancestors() []*Node {
 		chain[i], chain[j] = chain[j], chain[i]
 	}
 	return chain
+}
+
+// Params returns the editable properties as they are stored, ready to be
+// changed and passed to Update.
+func (n *Node) Params() Params {
+	p := Params{
+		ParentID: n.ParentID, Name: n.Name, Slug: n.Slug, Description: n.Description,
+		Visibility: n.Visibility, Roles: n.Roles, UploadTypes: n.UploadTypes,
+	}
+	if n.UploadMaxBytes != nil {
+		p.UploadLimit = limits.InputBytes(*n.UploadMaxBytes)
+	}
+	return p
+}
+
+// UploadRules returns what applies to files in this category: its own size
+// limit and file types where it has them, otherwise those of the nearest
+// category above that has, otherwise the instance's. The two are looked up
+// independently of each other.
+func (n *Node) UploadRules(instance limits.Rules) limits.Rules {
+	rules := instance
+	limited, typed := false, false
+	for cur := n; cur != nil && !(limited && typed); cur = cur.Parent {
+		if !limited && cur.UploadMaxBytes != nil {
+			rules.MaxBytes, limited = *cur.UploadMaxBytes, true
+		}
+		if !typed && cur.UploadTypes != "" {
+			// Stored lists were written by ParseTypes. One that does not
+			// read back (edited by hand) counts as "no list of its own".
+			if types, err := limits.ParseTypes(cur.UploadTypes); err == nil && len(types) > 0 {
+				rules.Types, typed = types, true
+			}
+		}
+	}
+	return rules
 }
 
 // IsWithin reports whether n is other or lies somewhere below it.

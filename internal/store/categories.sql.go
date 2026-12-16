@@ -35,21 +35,23 @@ func (q *Queries) CountChildCategories(ctx context.Context, parentID *int64) (in
 }
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO categories (parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?9, ?9)
-RETURNING id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at
+INSERT INTO categories (parent_id, slug, name, description, path, depth, sort, visibility, upload_max_bytes, upload_types, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?11, ?11)
+RETURNING id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at, upload_max_bytes, upload_types
 `
 
 type CreateCategoryParams struct {
-	ParentID    *int64
-	Slug        string
-	Name        string
-	Description string
-	Path        string
-	Depth       int64
-	Sort        int64
-	Visibility  CategoryVisibility
-	Now         int64
+	ParentID       *int64
+	Slug           string
+	Name           string
+	Description    string
+	Path           string
+	Depth          int64
+	Sort           int64
+	Visibility     CategoryVisibility
+	UploadMaxBytes *int64
+	UploadTypes    string
+	Now            int64
 }
 
 func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
@@ -62,6 +64,8 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		arg.Depth,
 		arg.Sort,
 		arg.Visibility,
+		arg.UploadMaxBytes,
+		arg.UploadTypes,
 		arg.Now,
 	)
 	var i Category
@@ -77,6 +81,8 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.Visibility,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UploadMaxBytes,
+		&i.UploadTypes,
 	)
 	return i, err
 }
@@ -103,7 +109,7 @@ func (q *Queries) DeleteCategoryRoles(ctx context.Context, categoryID int64) err
 }
 
 const getCategory = `-- name: GetCategory :one
-SELECT id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at FROM categories WHERE id = ?
+SELECT id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at, upload_max_bytes, upload_types FROM categories WHERE id = ?
 `
 
 func (q *Queries) GetCategory(ctx context.Context, id int64) (Category, error) {
@@ -121,12 +127,14 @@ func (q *Queries) GetCategory(ctx context.Context, id int64) (Category, error) {
 		&i.Visibility,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UploadMaxBytes,
+		&i.UploadTypes,
 	)
 	return i, err
 }
 
 const getCategoryByPath = `-- name: GetCategoryByPath :one
-SELECT id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at FROM categories WHERE path = ?
+SELECT id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at, upload_max_bytes, upload_types FROM categories WHERE path = ?
 `
 
 func (q *Queries) GetCategoryByPath(ctx context.Context, path string) (Category, error) {
@@ -144,12 +152,14 @@ func (q *Queries) GetCategoryByPath(ctx context.Context, path string) (Category,
 		&i.Visibility,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UploadMaxBytes,
+		&i.UploadTypes,
 	)
 	return i, err
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at FROM categories ORDER BY depth, sort, id
+SELECT id, parent_id, slug, name, description, path, depth, sort, visibility, created_at, updated_at, upload_max_bytes, upload_types FROM categories ORDER BY depth, sort, id
 `
 
 // Parents always come before their children (depth), siblings in their
@@ -175,6 +185,8 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 			&i.Visibility,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UploadMaxBytes,
+			&i.UploadTypes,
 		); err != nil {
 			return nil, err
 		}
@@ -295,17 +307,19 @@ func (q *Queries) SetCategorySort(ctx context.Context, arg SetCategorySortParams
 
 const updateCategory = `-- name: UpdateCategory :exec
 UPDATE categories
-SET slug = ?, name = ?, description = ?, visibility = ?, updated_at = ?
+SET slug = ?, name = ?, description = ?, visibility = ?, upload_max_bytes = ?, upload_types = ?, updated_at = ?
 WHERE id = ?
 `
 
 type UpdateCategoryParams struct {
-	Slug        string
-	Name        string
-	Description string
-	Visibility  CategoryVisibility
-	UpdatedAt   int64
-	ID          int64
+	Slug           string
+	Name           string
+	Description    string
+	Visibility     CategoryVisibility
+	UploadMaxBytes *int64
+	UploadTypes    string
+	UpdatedAt      int64
+	ID             int64
 }
 
 func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error {
@@ -314,6 +328,8 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 		arg.Name,
 		arg.Description,
 		arg.Visibility,
+		arg.UploadMaxBytes,
+		arg.UploadTypes,
 		arg.UpdatedAt,
 		arg.ID,
 	)

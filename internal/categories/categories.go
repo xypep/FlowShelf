@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/xypep/flowshelf/internal/db"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/validation"
 )
@@ -65,6 +66,15 @@ type Params struct {
 	Description string
 	Visibility  store.CategoryVisibility
 	Roles       []string // role keys, only used with visibility "roles"
+	// UploadLimit is the largest size of one file as typed ("500 MB");
+	// empty uses the parent's limit, at the top level the instance's.
+	UploadLimit string
+	// UploadTypes are the allowed file endings as typed ("zip, png");
+	// empty uses the parent's list, at the top level the instance's.
+	UploadTypes string
+
+	// uploadMaxBytes is UploadLimit after validation (nil = no own limit).
+	uploadMaxBytes *int64
 }
 
 // Tree loads a snapshot of all categories.
@@ -110,7 +120,8 @@ func (s *Service) Create(ctx context.Context, p Params) (store.Category, error) 
 		created, err = q.CreateCategory(ctx, store.CreateCategoryParams{
 			ParentID: clean.ParentID, Slug: clean.Slug, Name: clean.Name, Description: clean.Description,
 			Path: joinPath(parent, clean.Slug), Depth: depthBelow(parent), Sort: position,
-			Visibility: clean.Visibility, Now: s.now().Unix(),
+			Visibility: clean.Visibility, UploadMaxBytes: clean.uploadMaxBytes, UploadTypes: clean.UploadTypes,
+			Now: s.now().Unix(),
 		})
 		if err != nil {
 			return fmt.Errorf("insert category: %w", err)
@@ -164,7 +175,8 @@ func (s *Service) Update(ctx context.Context, id int64, p Params) error {
 		}
 		if err := q.UpdateCategory(ctx, store.UpdateCategoryParams{
 			Slug: clean.Slug, Name: clean.Name, Description: clean.Description,
-			Visibility: clean.Visibility, UpdatedAt: now, ID: id,
+			Visibility: clean.Visibility, UploadMaxBytes: clean.uploadMaxBytes, UploadTypes: clean.UploadTypes,
+			UpdatedAt: now, ID: id,
 		}); err != nil {
 			return fmt.Errorf("update category: %w", err)
 		}
@@ -183,10 +195,9 @@ func (s *Service) Move(ctx context.Context, id int64, parentID *int64) error {
 	if node == nil {
 		return ErrNotFound
 	}
-	return s.Update(ctx, id, Params{
-		ParentID: parentID, Name: node.Name, Slug: node.Slug, Description: node.Description,
-		Visibility: node.Visibility, Roles: node.Roles,
-	})
+	p := node.Params()
+	p.ParentID = parentID
+	return s.Update(ctx, id, p)
 }
 
 // Shift moves the category one place up (direction < 0) or down
@@ -317,6 +328,8 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, tree *Tree, no
 		errs.Add("visibility", "Choose who can see this category.")
 	}
 
+	p = checkUploadRules(p, errs)
+
 	if p.Slug != "" && errs["slug"] == "" && errs["parent"] == "" {
 		path := joinPath(parent, p.Slug)
 		if len(path) > PathMaxLen {
@@ -326,6 +339,31 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, tree *Tree, no
 		}
 	}
 	return p, parent, errs.OrNil()
+}
+
+// checkUploadRules reads the size limit and the file types as typed and
+// normalises them for storing.
+func checkUploadRules(p Params, errs validation.Errors) Params {
+	p.UploadLimit = strings.TrimSpace(p.UploadLimit)
+	p.uploadMaxBytes = nil
+	if p.UploadLimit != "" {
+		size, err := limits.ParseBytes(p.UploadLimit)
+		switch {
+		case err != nil:
+			errs.Add("upload_limit", "Enter a size with a unit, for example 500 MB or 2 GB.")
+		case size <= 0:
+			errs.Add("upload_limit", "Enter a size above zero, or leave the field empty.")
+		default:
+			p.uploadMaxBytes = &size
+		}
+	}
+	types, err := limits.ParseTypes(p.UploadTypes)
+	if err != nil {
+		errs.Add("upload_types", fmt.Sprintf("Enter up to %d file endings of letters and digits, separated by commas, for example zip, png.", limits.TypesMax))
+	} else {
+		p.UploadTypes = types.String()
+	}
+	return p
 }
 
 // checkRoles makes sure every key names an existing, non-admin role. Admins

@@ -308,3 +308,19 @@ func (q *Queries) SaveUploadProgress(ctx context.Context, arg SaveUploadProgress
 	)
 	return err
 }
+
+const storageUsedByUser = `-- name: StorageUsedByUser :one
+SELECT CAST(
+    COALESCE((SELECT SUM(f.size) FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE e.owner_id = ?1), 0)
+  + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = ?1), 0)
+AS INTEGER) AS used
+`
+
+// What counts against a member's quota: the files of their entries and
+// their uploads, finished or not, at their full declared size.
+func (q *Queries) StorageUsedByUser(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, storageUsedByUser, userID)
+	var used int64
+	err := row.Scan(&used)
+	return used, err
+}

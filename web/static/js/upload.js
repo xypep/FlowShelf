@@ -25,12 +25,26 @@
   var picker = zone.querySelector("input[type=file]");
   var status = document.getElementById(zone.getAttribute("data-status"));
   var endpoint = zone.getAttribute("data-endpoint");
-  var maxBytes = Number(zone.getAttribute("data-max-bytes"));
-  var maxLabel = zone.getAttribute("data-max-label");
+  var rulesId = zone.getAttribute("data-rules");
 
   var queue = [];      // uploads waiting for their turn
   var current = null;  // the upload being sent
   var open = 0;        // uploads that are not finished, failed or removed
+
+  // The size limit depends on the chosen category; the server replaces the
+  // element that carries it when the category changes.
+  function sizeLimit() {
+    var rules = document.getElementById(rulesId);
+    return {
+      bytes: rules ? Number(rules.getAttribute("data-max-bytes")) : Infinity,
+      label: rules ? rules.getAttribute("data-max-label") : ""
+    };
+  }
+
+  function chosenCategory() {
+    var field = form.elements.namedItem("category");
+    return field && /^[0-9]+$/.test(field.value) ? field.value : "";
+  }
 
   function csrfToken() {
     try {
@@ -154,8 +168,9 @@
   Upload.prototype.start = function () {
     var self = this;
     this.state = "sending";
-    if (this.file.size > maxBytes) {
-      this.fail("Larger than the limit of " + maxLabel + " per file.");
+    var limit = sizeLimit();
+    if (this.file.size > limit.bytes) {
+      this.fail("Larger than the limit of " + limit.label + " per file.");
       return;
     }
     var earlier = recall(this.key);
@@ -171,9 +186,12 @@
   Upload.prototype.create = function () {
     var self = this;
     this.offset = 0;
+    var metadata = "filename " + base64(this.file.name);
+    var category = chosenCategory();
+    if (category) metadata += ",category " + base64(category);
     this.request("POST", endpoint, {
       "Upload-Length": String(this.file.size),
-      "Upload-Metadata": "filename " + base64(this.file.name)
+      "Upload-Metadata": metadata
     }, null, null, function (code, xhr) {
       if (self.state !== "sending") return;
       if (code === 201) {
@@ -183,7 +201,7 @@
         self.offset = Number(xhr.getResponseHeader("Upload-Offset")) || 0;
         self.next();
       } else {
-        self.problem(code, function () { self.create(); });
+        self.problem(code, function () { self.create(); }, xhr);
       }
     });
   };
@@ -240,10 +258,15 @@
   };
 
   // problem decides between trying again and giving up.
-  Upload.prototype.problem = function (code, retry) {
+  // xhr is given where the server may explain a refusal (size, file type,
+  // storage): its text is shown as it is.
+  Upload.prototype.problem = function (code, retry, xhr) {
     var self = this;
     if (code === 401 || code === 403) return this.fail("You are signed out or may not upload. Sign in and add the file again.");
-    if (code === 413) return this.fail("Larger than the limit of " + maxLabel + " per file.");
+    if (code === 413 || code === 415) {
+      var reason = xhr && xhr.responseText ? xhr.responseText.trim() : "";
+      return this.fail(reason || "This file cannot be uploaded here.");
+    }
     if (code === 404) return this.restart();
     if (code === 429 && this.failures === 0) this.note.textContent = "Too many uploads at once · Waiting";
     this.failures++;
