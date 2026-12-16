@@ -15,10 +15,18 @@ type FieldProps struct {
 	Autofocus    bool
 	MinLength    int
 	MaxLength    int
+	// IDPrefix replaces the default "f-" when two forms on one page have
+	// an input of the same name.
+	IDPrefix string
 }
 
 // ID is the element id, derived from the field name.
-func (f FieldProps) ID() string { return "f-" + f.Name }
+func (f FieldProps) ID() string {
+	if f.IDPrefix != "" {
+		return f.IDPrefix + f.Name
+	}
+	return "f-" + f.Name
+}
 
 // InputType returns the input type with its default.
 func (f FieldProps) InputType() string {

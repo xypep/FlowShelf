@@ -19,3 +19,12 @@ sql:
           - column: categories.visibility
             go_type:
               type: CategoryVisibility
+          - column: category_fields.type
+            go_type:
+              type: FieldType
+          - column: entries.visibility
+            go_type:
+              type: EntryVisibility
+          - column: entries.status
+            go_type:
+              type: EntryStatus

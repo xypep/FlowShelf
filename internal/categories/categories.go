@@ -34,11 +34,22 @@ var (
 	ErrNotEmpty    = errors.New("category still has entries")
 )
 
+// MoveCheck can veto moving a category below a new parent (nil for the top
+// level), for example because inherited settings would clash. It runs inside
+// the transaction of the move; a validation.Errors result is shown in the form.
+type MoveCheck func(ctx context.Context, q *store.Queries, node, newParent *Node) error
+
 // Service manages categories.
 type Service struct {
-	db  *sql.DB
-	q   *store.Queries
-	now func() time.Time
+	db         *sql.DB
+	q          *store.Queries
+	now        func() time.Time
+	moveChecks []MoveCheck
+}
+
+// OnMove registers a check that runs before a category changes its parent.
+func (s *Service) OnMove(check MoveCheck) {
+	s.moveChecks = append(s.moveChecks, check)
 }
 
 // NewService creates a Service.
@@ -59,6 +70,12 @@ type Params struct {
 // Tree loads a snapshot of all categories.
 func (s *Service) Tree(ctx context.Context) (*Tree, error) {
 	return loadTree(ctx, s.q)
+}
+
+// LoadTree loads the tree through q, so other packages can read it inside
+// their own transaction.
+func LoadTree(ctx context.Context, q *store.Queries) (*Tree, error) {
+	return loadTree(ctx, q)
 }
 
 func loadTree(ctx context.Context, q *store.Queries) (*Tree, error) {
@@ -123,6 +140,11 @@ func (s *Service) Update(ctx context.Context, id int64, p Params) error {
 		}
 		now := s.now().Unix()
 		if !sameParent(node.ParentID, clean.ParentID) {
+			for _, check := range s.moveChecks {
+				if err := check(ctx, q, node, parent); err != nil {
+					return err
+				}
+			}
 			position, err := nextSort(ctx, q, clean.ParentID)
 			if err != nil {
 				return err

@@ -40,3 +40,33 @@ const (
 	CategoryMembers CategoryVisibility = "members" // signed-in members only
 	CategoryRoles   CategoryVisibility = "roles"   // only the listed roles
 )
+
+// FieldType is the kind of value a category field holds. It is fixed when
+// the field is created.
+type FieldType string
+
+const (
+	FieldText        FieldType = "text"
+	FieldNumber      FieldType = "number"
+	FieldSelect      FieldType = "select"      // one of the field's options
+	FieldMultiSelect FieldType = "multiselect" // any number of the field's options
+	FieldBool        FieldType = "bool"        // yes / no
+	FieldDimensions  FieldType = "dimensions"  // width × height × depth
+)
+
+// EntryVisibility says who may see a published entry.
+type EntryVisibility string
+
+const (
+	EntryPublic   EntryVisibility = "public"   // listed and findable
+	EntryUnlisted EntryVisibility = "unlisted" // reachable by link only
+	EntryPrivate  EntryVisibility = "private"  // owner and staff only
+)
+
+// EntryStatus tells a draft from a published entry.
+type EntryStatus string
+
+const (
+	EntryDraft     EntryStatus = "draft"
+	EntryPublished EntryStatus = "published"
+)

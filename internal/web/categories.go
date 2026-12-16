@@ -256,8 +256,9 @@ func categoryIDParam(r *http.Request) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-// renderCategoryEdit shows the edit page. form is nil to show the stored values.
-func (s *Server) renderCategoryEdit(w http.ResponseWriter, r *http.Request, status int, id int64, form *templates.CategoryForm) {
+// renderCategoryEdit shows the edit page. form is nil to show the stored
+// values; fieldForm is the state of the "Add field" form, nil when untouched.
+func (s *Server) renderCategoryEdit(w http.ResponseWriter, r *http.Request, status int, id int64, form *templates.CategoryForm, fieldForm *templates.FieldForm) {
 	tree, err := s.categories.Tree(r.Context())
 	if err != nil {
 		s.serverError(w, r, "load categories", err)
@@ -285,10 +286,20 @@ func (s *Server) renderCategoryEdit(w http.ResponseWriter, r *http.Request, stat
 			form.Roles[key] = true
 		}
 	}
+	own, inherited, err := s.categoryFieldRows(r, tree, node)
+	if err != nil {
+		s.serverError(w, r, "load fields", err)
+		return
+	}
 	data := templates.CategoryEdit{
 		Name: node.Name, URL: node.URL(),
 		Parents: parentOptions(tree, node), Roles: roles, Form: *form,
 		HasChildren: len(node.Children) > 0,
+		Fields:      own, InheritedFields: inherited,
+		FieldTypes: fieldTypeNames, FieldForm: templates.FieldForm{Type: string(store.FieldText)},
+	}
+	if fieldForm != nil {
+		data.FieldForm = *fieldForm
 	}
 	s.render(w, r, status, templates.CategoryEditPage(s.pageWithFlash(w, r, "Edit "+node.Name), data))
 }
@@ -299,7 +310,7 @@ func (s *Server) handleCategoryEdit(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound)
 		return
 	}
-	s.renderCategoryEdit(w, r, http.StatusOK, id, nil)
+	s.renderCategoryEdit(w, r, http.StatusOK, id, nil, nil)
 }
 
 func (s *Server) handleCategoryUpdate(w http.ResponseWriter, r *http.Request) {
@@ -324,7 +335,7 @@ func (s *Server) handleCategoryUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if form.Errors != nil {
-		s.renderCategoryEdit(w, r, http.StatusUnprocessableEntity, id, &form)
+		s.renderCategoryEdit(w, r, http.StatusUnprocessableEntity, id, &form, nil)
 		return
 	}
 	s.log.Info("category updated", "category_id", id, "by", subject(r).UserID)

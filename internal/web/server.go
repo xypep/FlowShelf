@@ -18,6 +18,7 @@ import (
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/config"
+	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/users"
@@ -34,6 +35,7 @@ type Server struct {
 	sessions     *auth.Sessions
 	registration *registration.Service
 	categories   *categories.Service
+	fields       *fields.Service
 	limits       *limits
 	log          *slog.Logger
 
@@ -46,6 +48,9 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 	userService := users.NewService(conn)
+	categoryService := categories.NewService(conn)
+	// A move must not make a field name appear twice along one branch.
+	categoryService.OnMove(fields.CheckMove)
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -53,7 +58,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		users:        userService,
 		sessions:     auth.NewSessions(conn, cfg.SessionTTL),
 		registration: registration.NewService(conn, userService, cfg.Registration),
-		categories:   categories.NewService(conn),
+		categories:   categoryService,
+		fields:       fields.NewService(conn),
 		limits:       newLimits(),
 		log:          logger,
 	}
@@ -128,6 +134,12 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/settings/categories/{id}/up", s.handleCategoryShift(-1))
 			r.Post("/settings/categories/{id}/down", s.handleCategoryShift(+1))
 			r.Post("/settings/categories/{id}/delete", s.handleCategoryDelete)
+			r.Post("/settings/categories/{id}/fields", s.handleFieldCreate)
+			r.Get("/settings/fields/{fieldID}", s.handleFieldEdit)
+			r.Post("/settings/fields/{fieldID}", s.handleFieldUpdate)
+			r.Post("/settings/fields/{fieldID}/up", s.handleFieldShift(-1))
+			r.Post("/settings/fields/{fieldID}/down", s.handleFieldShift(+1))
+			r.Post("/settings/fields/{fieldID}/delete", s.handleFieldDelete)
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageInvites))

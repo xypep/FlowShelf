@@ -83,6 +83,12 @@ type CategoryEdit struct {
 	Roles       []RoleOption
 	Form        CategoryForm
 	HasChildren bool
+	// Fields are the category's own fields, InheritedFields the ones that
+	// apply from the categories above.
+	Fields          []FieldRow
+	InheritedFields []FieldRow
+	FieldTypes      []FieldTypeOption
+	FieldForm       FieldForm
 }
 
 func categoryAction(id int64, action string) templ.SafeURL {
@@ -251,6 +257,7 @@ templ CategoryEditPage(p Page, d CategoryEdit) {
 				</div>
 			</form>
 		</section>
+		@FieldsPanel(p, d.Form.ID, d)
 		<section class="panel panel-danger panel-split" aria-labelledby="delete-h">
 			<div class="panel-head">
 				<h2 class="panel-title" id="delete-h">Delete category</h2>

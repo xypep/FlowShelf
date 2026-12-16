@@ -467,6 +467,7 @@
 .tree-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
 .tree-name { font-weight: var(--fw-semibold); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .tree-path { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-subtle); text-decoration: none; overflow-wrap: anywhere; }
+.tree-sub { font-size: var(--fs-sm); color: var(--text-subtle); overflow-wrap: anywhere; }
 .tree-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .tree-actions { display: flex; align-items: center; gap: 2px; }
 .tree-actions .btn:disabled { opacity: 0.28; }
@@ -493,6 +494,16 @@
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: 6px; }
+
+/* ---------- Field admin ---------- */
+
+.option-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: var(--space-2); }
+/* Options and unit only apply to some field types. Without :has() both
+   simply stay visible; the server ignores what does not apply. */
+@supports selector(:has(*)) {
+  .field-form:not(:has(select[name="type"] option:is([value="select"], [value="multiselect"]):checked)) .only-options,
+  .field-form:not(:has(select[name="type"] option:is([value="number"], [value="dimensions"]):checked)) .only-unit { display: none; }
+}
 
 /* ---------- Danger zone ---------- */
 

@@ -146,3 +146,18 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Reiter oben (bisher) – verworfen, weicht vom Mockup ab und skaliert nicht auf die acht geplanten Abschnitte. Eigene Detailseite je Konto – verschoben, bis es mehr pro Konto zu verwalten gibt (Speicherlimit in 3.3).
 - **Folgen:** Weitere Einstellungsseiten (4.8) hängen sich in `SettingsLayout` und die Abschnittsliste ein. Wo der Skill dem Design-Guide widerspricht, gilt der Guide.
 - **Annahme?** ja (Überschrift je Seite statt „Settings“; keine Selbstbedienung fürs eigene Konto in der Liste)
+
+## D-12: Felder pro Kategorie – Typen, Vererbung, Werte, Filter (2026-12-16)
+- **Kontext:** Admins definieren je Kategorie feste Felder zum Filtern (Text, Zahl, Auswahl, Mehrfachauswahl, Ja/Nein, Maße B×H×T), Pflicht/optional, mit Reihenfolge und Vererbung an Unterkategorien.
+- **Entscheidung:**
+  - Ein Feld gehört zu **einer** Kategorie und gilt dort und in allen Unterkategorien. Wirksame Felder = Felder der Vorfahren von oben nach unten, dann die eigenen, jeweils in eingestellter Reihenfolge.
+  - Ein Feldname darf entlang eines Astes (darüber, auf gleicher Ebene, darunter) **nur einmal** vorkommen – eine Kategorie zeigt nie zwei gleichnamige Felder. Geschwister-Äste sind unabhängig. Würde ein Verschieben einer Kategorie einen Namen doppeln, wird es mit Hinweis abgelehnt.
+  - Der **Typ ist nach dem Anlegen fest** (gespeicherte Werte verlören sonst ihre Bedeutung). Änderbar: Name, Pflicht, Einheit, Optionen.
+  - **Optionen** haben eigene IDs; Werte zeigen auf die Option. Umbenennen erhält alle Werte, Entfernen löscht genau die Werte dieser Option. Feld löschen entfernt seine Werte, nie die Einträge.
+  - **Werte:** Text höchstens 200 Zeichen, einzeilig. Zahlen als Dezimalzahl mit Punkt oder Komma, keine Exponenten. Maße: Breite und Höhe nötig, Tiefe freiwillig, alles > 0. Ja/Nein kennt drei Zustände (ja, nein, nicht beantwortet). **Pflichtfelder** blockieren nur das Veröffentlichen, nicht das Speichern eines Entwurfs; fehlerhafte Eingaben werden immer abgelehnt.
+  - **Filter** kommen als URL-Parameter (`f<ID>`, `f<ID>_min/_max`, bei Maßen `f<ID>_w_max` usw.) und werden zu `EXISTS`-Bedingungen mit Platzhaltern. Text = „enthält“, Auswahl = eine der gewählten, Mehrfachauswahl = alle gewählten, Zahl/Maße = Bereich. Unbekannte oder kaputte Parameter werden ignoriert statt gemeldet (URLs werden von Hand bearbeitet). Filterbar sind nur die wirksamen Felder der gerade angezeigten Kategorie.
+  - Die Tabelle **`entries`** wird schon mit dieser Aufgabe angelegt (Kernspalten laut 2.4), weil Feldwerte und Filterabfragen einen Eintrag brauchen. Seiten und Regeln für Einträge folgen in 2.4.
+  - Grenzen: 50 Felder je Kategorie, 100 Optionen je Feld, Namen 40, Optionen 60, Einheit 16 Zeichen.
+- **Alternativen:** Optionen als JSON im Feld – verworfen (Umbenennen würde Werte verwaisen lassen). Werte als JSON am Eintrag – verworfen (nicht indexierbar filterbar). Felder in Unterkategorien überschreibbar – verworfen (unklar, welches Feld beim Filtern gilt).
+- **Folgen:** „Text enthält“ unterscheidet Groß/Klein nur bei ASCII nicht (SQLite-`LIKE`); Umlaute müssen in der Schreibweise passen. Die Filter-Bedienung für Besucher entsteht mit den Eintragslisten (2.4/4.3) auf Basis von `fields.ParseFilter`/`Filter.Where`.
+- **Annahme?** ja (Namensregel entlang des Astes, fester Typ, Tiefe freiwillig, alle Grenzen)

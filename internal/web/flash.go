@@ -28,6 +28,9 @@ var flashMessages = map[string]templates.Flash{
 	"category-deleted":      {Kind: "success", Text: "Category deleted."},
 	"category-has-children": {Kind: "danger", Text: "This category has subcategories. Move or delete them first."},
 	"category-not-empty":    {Kind: "danger", Text: "This category still has entries. Move or delete them first."},
+	"field-created":         {Kind: "success", Text: "Field added."},
+	"field-saved":           {Kind: "success", Text: "Field saved."},
+	"field-deleted":         {Kind: "success", Text: "Field deleted."},
 }
 
 // setFlash stores a message key to be shown on the next page.

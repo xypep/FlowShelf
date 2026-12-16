@@ -18,9 +18,56 @@ type Category struct {
 	UpdatedAt   int64
 }
 
+type CategoryField struct {
+	ID         int64
+	CategoryID int64
+	Label      string
+	Type       FieldType
+	Required   bool
+	Unit       string
+	Sort       int64
+	CreatedAt  int64
+	UpdatedAt  int64
+}
+
+type CategoryFieldOption struct {
+	ID      int64
+	FieldID int64
+	Label   string
+	Sort    int64
+}
+
 type CategoryRole struct {
 	CategoryID int64
 	RoleKey    string
+}
+
+type Entry struct {
+	ID                int64
+	CategoryID        int64
+	OwnerID           int64
+	Title             string
+	Description       string
+	Visibility        EntryVisibility
+	Status            EntryStatus
+	OriginalAuthor    string
+	SourceUrl         string
+	License           string
+	AnonymousDownload bool
+	CreatedAt         int64
+	UpdatedAt         int64
+	PublishedAt       *int64
+}
+
+type EntryFieldValue struct {
+	EntryID   int64
+	FieldID   int64
+	Position  int64
+	OptionID  *int64
+	TextValue *string
+	NumValue  *float64
+	NumValue2 *float64
+	NumValue3 *float64
 }
 
 type Invite struct {

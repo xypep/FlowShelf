@@ -66,7 +66,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 
 - [x] **2.1 Kategorie-Baum.** Beliebige Tiefe, Sortierung, Slug-Pfade (`/c/games/minecraft/schematics`), nur Admins verwalten. Sichtbarkeit pro Kategorie (siehe Annahmen).
   - DoD: Tests für Baumoperationen (anlegen, verschieben, löschen mit Schutz bei Inhalt) und Sichtbarkeits-Vererbung.
-- [ ] **2.2 Felder pro Kategorie.** Admin definiert Felder (Typen: Text, Zahl, Auswahl, Mehrfachauswahl, Ja/Nein, Maße B×H×T), Pflicht/optional, Reihenfolge, Vererbung an Unterkategorien. Werte filterbar.
+- [x] **2.2 Felder pro Kategorie.** Admin definiert Felder (Typen: Text, Zahl, Auswahl, Mehrfachauswahl, Ja/Nein, Maße B×H×T), Pflicht/optional, Reihenfolge, Vererbung an Unterkategorien. Werte filterbar.
   - DoD: Tests für Definition, Validierung von Werten, Filterabfragen.
 - [ ] **2.3 Tags.** Freie Tags, normalisiert (klein, getrimmt), Autovervollständigung.
 - [ ] **2.4 Einträge.** CRUD, Titel, Markdown-Beschreibung (sicher gerendert, kein rohes HTML), Kategorie, Felder, Tags, Sichtbarkeit (`public`/`unlisted`/`private`), Entwurf, Felder „Original-Autor“, „Quelle“, „Lizenz“, YouTube-Links (nur Link + Thumbnail, kein Player), Schalter „Download ohne Konto erlaubt“ pro Eintrag. **Upload standardmäßig privat.**
