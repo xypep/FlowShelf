@@ -140,12 +140,13 @@ Steht seit 2026-12-15. Details: [`design-guide.md`](design-guide.md), Mockups: [
 - Bau **in Phasen**, jede Phase für sich lauffähig und getestet (grob: Kern → Sync → Community → Import → Add-ons)
 - Arbeitsweise: Chat plant, Claude Code baut. **In der Planungsphase wird kein Code geschrieben.**
 - Projekt startet erst nach **Nova**
+- Umsetzung über [`ROADMAP.md`](../ROADMAP.md) + [`CLAUDE.md`](../CLAUDE.md) mit `/goal` in einer Cloud-Sitzung; Nicht-Ziel-Punkte in [`backlog.md`](backlog.md)
 
 ---
 
 ## 3. Offene Fragen
 
-- [ ] **Sichtbarkeit pro Kategorie:** Einstellung an der Kategorie, die für alle Einträge darin gilt (z. B. `Medien` immer nur intern, auch im öffentlichen Modus)? Wichtig, wenn Episoden/Musik und öffentlicher Modus zusammenkommen.
+- [ ] **Sichtbarkeit pro Kategorie** (vorläufig als Annahme „ja“ in `ROADMAP.md` gesetzt): Einstellung an der Kategorie, die für alle Einträge darin gilt (z. B. `Medien` immer nur intern, auch im öffentlichen Modus)? Wichtig, wenn Episoden/Musik und öffentlicher Modus zusammenkommen.
 - [x] ~~YouTube-Darstellung~~ → entschieden: Galerie-Thumbnail mit externem Link, kein eingebetteter Player
 - [ ] **Offene Design-Fragen** (Schrift, Dark Mode prüfen, fehlende Screens, Mobile, Navbar-Overflow/Sticky, globale Suche, Bildformat für Musik, Icon-Set, viele Hauptkategorien): siehe [`design-guide.md`](design-guide.md#offene-design-fragen)
 - [ ] Format für Spezifikation/Decision Log festlegen (`docs/*.md` im Repo oder Doc)
