@@ -113,3 +113,11 @@ func TestDownloadBoxSyncHint(t *testing.T) {
 		t.Error("an entry without a repository shows a sync hint")
 	}
 }
+
+func TestEntryAxisShort(t *testing.T) {
+	for label, want := range map[string]string{"Width": "W", "Height": "H", "Depth": "D", "": ""} {
+		if got := (EntryAxis{Label: label}).Short(); got != want {
+			t.Errorf("Short(%q) = %q, want %q", label, got, want)
+		}
+	}
+}

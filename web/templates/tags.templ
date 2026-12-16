@@ -3,40 +3,89 @@ package templates
 // TagSuggestPath is the address of the autocomplete endpoint.
 const TagSuggestPath = "/tags/suggest"
 
-// TagsField is the tag input of the entry form: one text field, tags
-// separated by commas. While typing, existing tags are offered through a
-// <datalist> that HTMX refills from the server; without JavaScript it is a
-// plain text field.
-templ TagsField(value string, errorText string) {
-	<div class={ "field", templ.KV("has-error", errorText != "") }>
+// TagsFieldData is the state of the tag field of the entry form.
+type TagsFieldData struct {
+	// Chips are the tags that are set, in their stored form.
+	Chips []string
+	// Text is what stands in the text field: what was typed and could
+	// not become a tag.
+	Text  string
+	Error string
+}
+
+// TagsField is the tag input of the entry form: the tags that are set as
+// chips, a text field for more and "Add tag", which turns what was typed
+// into chips (HTMX replaces just this field; without JavaScript the form
+// comes back whole). A chip is a ticked checkbox: unticking it removes
+// the tag when the form is saved. "Add tag" is the first submit button of
+// the form and so what the Enter key triggers in every text field: Enter
+// never saves or publishes by accident. While typing, existing tags are
+// offered through a <datalist> that HTMX refills from the server.
+templ TagsField(d TagsFieldData) {
+	<div class={ "field", templ.KV("has-error", d.Error != "") } id="f-tags-field">
 		<label for="f-tags">Tags <span class="optional">(optional)</span></label>
-		<input
-			class="input"
-			id="f-tags"
-			name="tags"
-			type="text"
-			value={ value }
-			list="tag-suggestions"
-			autocomplete="off"
-			autocapitalize="none"
-			spellcheck="false"
-			maxlength="840"
-			aria-invalid?={ errorText != "" }
-			if errorText != "" {
-				aria-describedby="f-tags-hint f-tags-error"
-			} else {
-				aria-describedby="f-tags-hint"
-			}
-			hx-get={ TagSuggestPath }
-			hx-trigger="input changed delay:200ms, focus once"
-			hx-target="#tag-suggestions"
-			hx-swap="innerHTML"
-			hx-sync="this:replace"
-		/>
+		<div class="tag-row">
+			<div class="tag-box">
+				if len(d.Chips) > 0 {
+					<span class="tag-chips" role="group" aria-label="Tags of this entry">
+						for _, chip := range d.Chips {
+							<label class="tag-chip">
+								<input class="visually-hidden" type="checkbox" name="tag" value={ chip } checked/>
+								<span class="tag-chip-face">
+									{ chip }
+									@IconClose()
+								</span>
+							</label>
+						}
+					</span>
+				}
+				<input
+					class="tag-input"
+					id="f-tags"
+					name="tags"
+					type="text"
+					value={ d.Text }
+					placeholder="Add tag"
+					list="tag-suggestions"
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					maxlength="840"
+					aria-invalid?={ d.Error != "" }
+					if d.Error != "" {
+						aria-describedby="f-tags-hint f-tags-error"
+					} else {
+						aria-describedby="f-tags-hint"
+					}
+					hx-get={ TagSuggestPath }
+					hx-include="#f-tags-field"
+					hx-trigger="input changed delay:200ms, focus once"
+					hx-target="#tag-suggestions"
+					hx-swap="innerHTML"
+					hx-sync="this:replace"
+				/>
+			</div>
+			<button
+				class="btn btn-secondary"
+				type="submit"
+				name="action"
+				value="tags"
+				formnovalidate
+				hx-post={ EntryTagsPath }
+				hx-target="#f-tags-field"
+				hx-swap="outerHTML"
+				hx-disabled-elt="this"
+			>Add tag</button>
+		</div>
 		<datalist id="tag-suggestions"></datalist>
-		<span class="hint" id="f-tags-hint">Separate tags with commas, for example "redstone, iron farm".</span>
-		if errorText != "" {
-			<span class="field-error" id="f-tags-error">{ errorText }</span>
+		<span class="hint" id="f-tags-hint">
+			Type a tag and press Enter; commas separate several.
+			if len(d.Chips) > 0 {
+				Untick a tag to remove it.
+			}
+		</span>
+		if d.Error != "" {
+			<span class="field-error" id="f-tags-error">{ d.Error }</span>
 		}
 	</div>
 }

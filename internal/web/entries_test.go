@@ -423,7 +423,7 @@ func TestEntryFormReportsProblemsAndKeepsInput(t *testing.T) {
 		"The entry was not saved", "Enter a title.", "Enter a web address", "Use links to YouTube videos",
 		"does not work as a tag", "Enter a number",
 		"Kept &lt;b&gt;text&lt;/b&gt;</textarea>", `value="Someone"`, `value="MIT"`, `value="many"`,
-		`value="good, &lt;bad&gt;"`, `value="javascript:alert(1)"`, "https://vimeo.com/1</textarea>",
+		`name="tag" value="good" checked`, `name="tags" type="text" value="&lt;bad&gt;"`, `value="javascript:alert(1)"`, "https://vimeo.com/1</textarea>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("form lacks %q", want)
@@ -580,7 +580,7 @@ func TestSavingAnEntryThroughTheForm(t *testing.T) {
 	// The edit form shows what is stored.
 	edit := owner.get(entryURL(id, "edit")).Body.String()
 	for _, want := range []string{
-		`value="Iron farm"`, "Makes **iron**.</textarea>", `value="redstone, iron farm"`, `value="Ilmango"`,
+		`value="Iron farm"`, "Makes **iron**.</textarea>", `name="tag" value="redstone" checked`, `name="tag" value="iron farm" checked`, `name="tags" type="text" value=""`, `value="Ilmango"`,
 		`value="https://www.example.com/farm?x=1"`, `value="CC BY 4.0"`, "https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>",
 		`value="1.21"`, `value="` + strconv.FormatInt(required.Options[0].ID, 10) + `" selected`, `value="public" checked`,
 		">Save changes</button>", ">Move to drafts</button>", ">Delete entry</button>",

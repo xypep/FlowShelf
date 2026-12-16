@@ -523,6 +523,71 @@ a.segment::after, button.segment::after { content: ""; position: absolute; inset
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 
+/* ---------- Tag field (entry form) ---------- */
+
+/* Looks like one input: the tags that are set as chips, then the text
+   field for more. A chip is a ticked checkbox. */
+.tag-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
+.tag-box {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-ctrl);
+  background: var(--surface);
+  cursor: text;
+}
+.field.has-error .tag-box { border-color: var(--danger); }
+.tag-chips { display: contents; }
+.tag-chip { position: relative; display: inline-flex; max-width: 100%; margin: 5px 0; cursor: pointer; }
+/* Looks 32px high, takes a 44px touch. */
+.tag-chip::after { content: ""; position: absolute; inset: -6px 0; }
+.tag-chip-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--space-2) 0 10px;
+  border-radius: var(--radius-chip);
+  background: var(--tonal-soft);
+  color: var(--text-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.tag-chip-face .icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-subtle); }
+/* Unticked: on its way out, and one click brings it back. */
+.tag-chip input:not(:checked) + .tag-chip-face {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-dashed);
+  color: var(--text-subtle);
+  text-decoration: line-through;
+}
+.tag-chip input:not(:checked) + .tag-chip-face .icon { visibility: hidden; }
+.tag-chip input:focus-visible + .tag-chip-face { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tag-input {
+  flex: 1 1 120px;
+  min-width: 100px;
+  height: 42px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+.tag-input::placeholder { color: var(--text-subtle); }
+/* The ring goes around the whole box, which is what looks like the field. */
+.tag-input:focus-visible { outline: none; }
+.tag-box:has(.tag-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .tag-chip input:checked + .tag-chip-face:hover { background: var(--tonal); color: var(--text); }
+}
+
 /* ---------- Field admin ---------- */
 
 .option-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: var(--space-2); }

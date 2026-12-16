@@ -99,7 +99,7 @@ func EntryFormPage(p Page, f EntryForm) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				if len(f.Errors) > 0 {
+				if f.NotSaved {
 					templ_7745c5c3_Err = Notice("danger", "The entry was not saved", "Check the marked fields and try again.").Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -431,7 +431,7 @@ func entryForm(p Page, f EntryForm) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = TagsField(f.Tags, f.Errors["tags"]).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = TagsField(f.Tags).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2076,9 +2076,9 @@ func entryFieldInput(f EntryFieldInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var95 string
-				templ_7745c5c3_Var95, templ_7745c5c3_Err = templruntime.NewAttributeExpression(axis.Label).Resolve(ctx)
+				templ_7745c5c3_Var95, templ_7745c5c3_Err = templruntime.NewAttributeExpression(axis.Short()).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/entries.templ`, Line: 448, Col: 31}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/entries.templ`, Line: 448, Col: 33}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var95)
 				if templ_7745c5c3_Err != nil {

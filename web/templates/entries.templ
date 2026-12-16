@@ -30,7 +30,7 @@ templ EntryFormPage(p Page, f EntryForm) {
 					}
 				</section>
 			} else {
-				if len(f.Errors) > 0 {
+				if f.NotSaved {
 					@Notice("danger", "The entry was not saved", "Check the marked fields and try again.")
 				}
 				@entryForm(p, f)
@@ -109,7 +109,7 @@ templ entryForm(p Page, f EntryForm) {
 			}
 		</div>
 		@EntryFieldset(f.FieldsLegend, f.Fields)
-		@TagsField(f.Tags, f.Errors["tags"])
+		@TagsField(f.Tags)
 		@entryFiles(f)
 		@entryVersion(f)
 		@entryImages(f)
@@ -445,7 +445,7 @@ templ entryFieldInput(f EntryFieldInput) {
 							type="text"
 							inputmode="decimal"
 							value={ axis.Value }
-							placeholder={ axis.Label }
+							placeholder={ axis.Short() }
 							aria-label={ f.Label + ": " + axis.Label }
 							aria-invalid?={ f.Error != "" }
 						/>

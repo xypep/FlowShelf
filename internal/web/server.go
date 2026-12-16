@@ -172,6 +172,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get(templates.NewEntryPath, s.handleEntryNew)
 			r.Post(templates.EntriesPath, s.handleEntryCreate)
 			r.Post(templates.EntryFieldsPath, s.handleEntryFields)
+			r.Post(templates.EntryTagsPath, s.handleEntryTags)
 			r.Get(templates.TagSuggestPath, s.handleTagSuggest)
 		})
 

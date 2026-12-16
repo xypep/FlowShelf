@@ -23,7 +23,10 @@ const (
 	NewEntryPath    = "/entries/new"
 	EntriesPath     = "/entries"
 	EntryFieldsPath = "/entries/fields"
-	LibraryPath     = "/library"
+	// EntryTagsPath answers the tag field of the form: what was typed
+	// comes back as chips.
+	EntryTagsPath = "/entries/tags"
+	LibraryPath   = "/library"
 )
 
 // NewEntryURL opens the entry form with a category already chosen.
@@ -46,6 +49,15 @@ type EntryAxis struct {
 	Name  string
 	Label string
 	Value string
+}
+
+// Short is the hint inside the input: the three inputs share one row and
+// are too narrow for the whole word, which the accessible name carries.
+func (a EntryAxis) Short() string {
+	if a.Label == "" {
+		return ""
+	}
+	return a.Label[:1]
 }
 
 // EntryFieldInput is one of the category's fields in the entry form.
@@ -85,7 +97,10 @@ type EntryForm struct {
 	SourceURL      string
 	License        string
 	Videos         string
-	Tags           string
+	Tags           TagsFieldData
+	// NotSaved is set when saving was tried and failed; Errors alone can
+	// also hold what a refreshed form has to say about its tags.
+	NotSaved bool
 
 	AnonymousDownload bool
 	// OffersAnonymousDownload is true on instances that are open to

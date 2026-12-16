@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -151,7 +153,7 @@ func TestHousekeepingRemovesUnusedTags(t *testing.T) {
 
 func TestTagsFieldMarkup(t *testing.T) {
 	var b strings.Builder
-	if err := templates.TagsField(`red "stone"`, "").Render(context.Background(), &b); err != nil {
+	if err := templates.TagsField(templates.TagsFieldData{Text: `red "stone"`}).Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
 	html := b.String()
@@ -169,7 +171,7 @@ func TestTagsFieldMarkup(t *testing.T) {
 	}
 
 	b.Reset()
-	if err := templates.TagsField("a,,", "Use at most 20 tags.").Render(context.Background(), &b); err != nil {
+	if err := templates.TagsField(templates.TagsFieldData{Chips: []string{"iron farm", "<b>"}, Text: "a,,", Error: "Use at most 20 tags."}).Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
 	html = b.String()
@@ -186,5 +188,205 @@ func TestTagsFieldMarkup(t *testing.T) {
 	}
 	if html := b.String(); !strings.Contains(html, `<li><a class="tag-link" href="/c/games?tag=redstone">#redstone</a></li>`) || !strings.Contains(html, "#&lt;b&gt;") || strings.Contains(html, "<b>") {
 		t.Errorf("tag links = %s", html)
+	}
+}
+
+// tagsOfEntry reads the stored tags of an entry.
+func tagsOfEntry(t *testing.T, srv *Server, id int64) []string {
+	t.Helper()
+	list, err := tags.OfEntry(context.Background(), srv.queries, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+// chipsIn lists the tag chips of a form or fragment in their order.
+func chipsIn(html string) string {
+	var chips []string
+	for _, m := range regexp.MustCompile(`<input class="visually-hidden" type="checkbox" name="tag" value="([^"]*)" checked>`).FindAllStringSubmatch(html, -1) {
+		chips = append(chips, m[1])
+	}
+	return strings.Join(chips, "|")
+}
+
+// tagText is what stands in the text field of the tag field.
+func tagText(html string) string {
+	m := regexp.MustCompile(`name="tags" type="text" value="([^"]*)"`).FindStringSubmatch(html)
+	if m == nil {
+		return "(no text field)"
+	}
+	return m[1]
+}
+
+// "Add tag" turns what was typed into chips, without saving anything.
+func TestAddTagReturnsChips(t *testing.T) {
+	srv := newTestServer(t)
+	cast(t, srv)
+	c := signedIn(t, srv, "ulli")
+	before := countEntries(t, srv)
+
+	post := func(form url.Values) (int, string) {
+		t.Helper()
+		rec := c.post("/entries/tags", form)
+		return rec.Code, rec.Body.String()
+	}
+	// Typed tags join the chips that are still ticked: stored form, no duplicates.
+	code, html := post(url.Values{"tag": {"redstone", "iron farm"}, "tags": {" #Farm,  Iron  FARM , 1.21"}, "title": {"ignored"}})
+	if code != http.StatusOK || chipsIn(html) != "redstone|iron farm|farm|1.21" || tagText(html) != "" {
+		t.Errorf("add = %d, chips %q, text %q", code, chipsIn(html), tagText(html))
+	}
+	for _, want := range []string{`id="f-tags-field"`, `hx-post="/entries/tags"`, `hx-target="#f-tags-field"`, "Untick a tag to remove it."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fragment lacks %q", want)
+		}
+	}
+	if strings.Contains(html, "<html") || strings.Contains(html, "field-error") {
+		t.Error("the answer should be the field alone, without an error")
+	}
+	// A chip that was unticked is not sent and so is gone.
+	if _, html := post(url.Values{"tag": {"iron farm"}, "tags": {""}}); chipsIn(html) != "iron farm" {
+		t.Errorf("after unticking: chips %q", chipsIn(html))
+	}
+	// What does not work as a tag stays in the text field, with the reason.
+	_, html = post(url.Values{"tag": {"redstone"}, "tags": {"good, <bad>, way/off"}})
+	if chipsIn(html) != "redstone|good" || tagText(html) != "&lt;bad&gt;, way/off" || !strings.Contains(html, "does not work as a tag") || !strings.Contains(html, `class="field has-error"`) {
+		t.Errorf("bad tag: chips %q, text %q, body %s", chipsIn(html), tagText(html), html)
+	}
+	// Too many: all stay visible so some can be unticked.
+	many := url.Values{}
+	for i := 0; i < 21; i++ {
+		many.Add("tag", "tag"+strconv.Itoa(i))
+	}
+	if _, html := post(many); len(strings.Split(chipsIn(html), "|")) != 21 || !strings.Contains(html, "Use at most 20 tags.") {
+		t.Errorf("21 tags: chips %q", chipsIn(html))
+	}
+	// Nothing typed, nothing set: the empty field.
+	if code, html := post(url.Values{}); code != http.StatusOK || chipsIn(html) != "" || strings.Contains(html, "Untick") {
+		t.Errorf("empty = %d %s", code, html)
+	}
+	if countEntries(t, srv) != before {
+		t.Error("adding tags saved an entry")
+	}
+
+	// Only who may create entries; never without the form's token.
+	if rec := signedIn(t, srv, "vera").post("/entries/tags", url.Values{"tags": {"x"}}); rec.Code != http.StatusForbidden {
+		t.Errorf("viewer = %d, want 403", rec.Code)
+	}
+	if rec := newClient(t, srv.Handler()).post("/entries/tags", url.Values{"tags": {"x"}}); rec.Code == http.StatusOK {
+		t.Errorf("visitor = %d", rec.Code)
+	}
+	if rec := c.postRaw("/entries/tags", url.Values{"tags": {"x"}}); rec.Code != http.StatusForbidden {
+		t.Errorf("without CSRF token = %d, want 403", rec.Code)
+	}
+}
+
+// Chips and typed text are saved together; an unticked chip is removed.
+// Without JavaScript "Add tag" and the Enter key show the form again
+// instead of saving it.
+func TestTagChipsThroughTheEntryForm(t *testing.T) {
+	srv := newTestServer(t)
+	cast(t, srv)
+	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
+	c := signedIn(t, srv, "ulli")
+
+	form := entryForm(games, "Iron farm", "tags")
+	form.Set("visibility", "public")
+	form.Set("description", "Kept **text**")
+	form["tag"] = []string{"redstone"}
+	form.Set("tags", "Iron Farm, bad/tag")
+	before := countEntries(t, srv)
+	rec := c.post("/entries", form)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || countEntries(t, srv) != before {
+		t.Fatalf("\"Add tag\" without JavaScript = %d, entries %d → %d", rec.Code, before, countEntries(t, srv))
+	}
+	if chipsIn(body) != "redstone|iron farm" || tagText(body) != "bad/tag" || !strings.Contains(body, "does not work as a tag") {
+		t.Errorf("refreshed form: chips %q, text %q", chipsIn(body), tagText(body))
+	}
+	if strings.Contains(body, "The entry was not saved") || !strings.Contains(body, "Kept **text**</textarea>") || !strings.Contains(body, `value="Iron farm"`) {
+		t.Error("the refreshed form claims a failed save or lost what was typed")
+	}
+
+	// Saving: chips plus typed text.
+	form.Set("action", "publish")
+	form.Set("tags", "Iron Farm, compact")
+	if rec := c.post("/entries", form); rec.Code != http.StatusSeeOther {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	id := lastEntryID(t, srv)
+	edit := c.get(entryURL(id, "edit")).Body.String()
+	if chipsIn(edit) != "redstone|iron farm|compact" || tagText(edit) != "" {
+		t.Errorf("edit form: chips %q, text %q", chipsIn(edit), tagText(edit))
+	}
+
+	// Editing: "iron farm" unticked, "storage" typed; Enter (the first
+	// submit button) only refreshes, also on a published entry.
+	form["tag"] = []string{"redstone", "compact"}
+	form.Set("tags", "storage")
+	form.Set("action", "tags")
+	rec = c.post(entryURL(id, ""), form)
+	if rec.Code != http.StatusOK || chipsIn(rec.Body.String()) != "redstone|compact|storage" {
+		t.Fatalf("refresh of the edit form = %d, chips %q", rec.Code, chipsIn(rec.Body.String()))
+	}
+	if got := strings.Join(tagsOfEntry(t, srv, id), "|"); got != "redstone|iron farm|compact" {
+		t.Errorf("tags after a refresh = %q: the refresh saved", got)
+	}
+	form.Set("action", "publish")
+	if rec := c.post(entryURL(id, ""), form); rec.Code != http.StatusSeeOther {
+		t.Fatalf("update = %d %s", rec.Code, rec.Body.String())
+	}
+	if got := strings.Join(tagsOfEntry(t, srv, id), "|"); got != "redstone|compact|storage" {
+		t.Errorf("tags after saving = %q", got)
+	}
+}
+
+// The Enter key triggers the first submit button of a form. In the entry
+// form that must never be one that saves, publishes or unpublishes.
+func TestEnterNeverSavesTheEntryForm(t *testing.T) {
+	srv := newTestServer(t)
+	cast(t, srv)
+	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
+	c := signedIn(t, srv, "ulli")
+	id := addEntry(t, srv, "ulli", games, "Published", store.EntryPublic, true)
+
+	submit := regexp.MustCompile(`(?s)<button\b[^>]*type="submit"[^>]*>`)
+	for name, target := range map[string]string{"new": "/entries/new", "edit": entryURL(id, "edit")} {
+		page := c.get(target).Body.String()
+		start := strings.Index(page, `<form class="panel form"`)
+		if start < 0 {
+			t.Fatalf("%s: no entry form", name)
+		}
+		form := page[start:]
+		form = form[:strings.Index(form, "</form>")]
+		// With JavaScript the <noscript> button is not part of the page.
+		withJS := regexp.MustCompile(`(?s)<noscript>.*?</noscript>`).ReplaceAllString(form, "")
+		for variant, html := range map[string]string{"without JavaScript": form, "with JavaScript": withJS} {
+			first := attrs(submit.FindString(html))
+			if first["name"] != "action" || (first["value"] != "tags" && first["value"] != "fields") {
+				t.Errorf("%s form %s: Enter triggers %v", name, variant, first)
+			}
+			if _, ok := first["formnovalidate"]; !ok && !strings.Contains(submit.FindString(html), "formnovalidate") {
+				t.Errorf("%s form %s: the refresh button validates the form", name, variant)
+			}
+		}
+		if !strings.Contains(withJS, `value="draft"`) || !strings.Contains(withJS, `value="publish"`) {
+			t.Errorf("%s form: the saving buttons are missing", name)
+		}
+	}
+}
+
+// The suggestions leave out what is already set as a chip.
+func TestTagSuggestionsSkipChips(t *testing.T) {
+	srv := newTestServer(t)
+	cast(t, srv)
+	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
+	owner := userByName(t, srv, "ulli").ID
+	addTaggedEntry(t, srv, games, owner, store.EntryPublic, store.EntryPublished, "farm, fabric, forge")
+	c := signedIn(t, srv, "ulli")
+
+	body := c.get("/tags/suggest?tags=f&tag=farm&tag=Forge").Body.String()
+	if !strings.Contains(body, `<option value="fabric">`) || strings.Contains(body, `"farm"`) || strings.Contains(body, `"forge"`) {
+		t.Errorf("suggestions with chips set = %s", body)
 	}
 }

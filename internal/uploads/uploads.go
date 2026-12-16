@@ -550,16 +550,39 @@ func sniff(path string) (string, error) {
 	return http.DetectContentType(head[:n]), nil
 }
 
-// Cancel removes an upload of the subject, finished or not.
+// Cancel removes an upload of the subject, finished or not. While another
+// request is writing it, Cancel waits a moment for that request to end.
 func (s *Service) Cancel(ctx context.Context, subject authz.Subject, id string) error {
 	if _, err := Own(ctx, s.q, subject, id); err != nil {
 		return err
 	}
-	if !s.lock(id) {
+	if !s.lockWithin(ctx, id, cancelWait) {
 		return ErrBusy
 	}
 	defer s.unlock(id)
 	return s.remove(ctx, id)
+}
+
+// cancelWait is how long Cancel waits for a request that is still writing.
+// A browser that cancels an upload drops the connection of that request
+// and asks for the removal right away; the writer needs a moment to notice.
+const cancelWait = 1500 * time.Millisecond
+
+// lockWithin is lock with patience: it tries until the upload is free,
+// the time is up or the request is gone.
+func (s *Service) lockWithin(ctx context.Context, id string, limit time.Duration) bool {
+	deadline := time.Now().Add(limit)
+	for !s.lock(id) {
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	return true
 }
 
 // remove deletes the row and the partial file. The content of a finished

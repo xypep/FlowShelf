@@ -47,7 +47,7 @@ func (s *Server) entryInput(r *http.Request) entries.Input {
 		SourceURL:      r.PostFormValue("source_url"),
 		License:        r.PostFormValue("license"),
 		Videos:         r.PostFormValue("videos"),
-		Tags:           r.PostFormValue("tags"),
+		Tags:           tagInput(r.PostForm),
 		Uploads:        r.PostForm["upload"],
 		VersionLabel:   r.PostFormValue("version"),
 		Changelog:      r.PostFormValue("changelog"),
@@ -245,11 +245,12 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 		ID: id, Categories: fileableCategories(tree, who),
 		Title: in.Title, Description: in.Description, Visibility: string(in.Visibility),
 		OriginalAuthor: in.OriginalAuthor, SourceURL: in.SourceURL, License: in.License,
-		Videos: in.Videos, Tags: in.Tags,
+		Videos: in.Videos, Tags: tagField(in.Tags, errs["tags"]),
 		AnonymousDownload:       in.AnonymousDownload != nil && *in.AnonymousDownload,
 		OffersAnonymousDownload: s.accessMode() == authz.Public,
 		Published:               published,
 		Errors:                  errs,
+		NotSaved:                status == http.StatusUnprocessableEntity,
 		Uploads:                 s.stagedUploads(r, uploads.KindFile, in.Uploads),
 		ImageUploads:            s.stagedUploads(r, uploads.KindImage, in.Images),
 		ImageRules:              pictureHint(s.uploads.PictureRules()),
@@ -292,6 +293,24 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 	s.render(w, r, status, templates.EntryFormPage(s.pageWithFlash(w, r, title), form))
 }
 
+// refreshes reports whether the form was sent to be shown again, not to
+// be saved: without JavaScript "Load fields" and "Add tag" work this way,
+// and so does the Enter key, which triggers the first of them.
+func refreshes(r *http.Request) bool {
+	action := r.PostFormValue("action")
+	return action == "fields" || action == "tags"
+}
+
+// refreshProblems are the problems worth showing on a form that was only
+// refreshed: those of the tags just added. Everything else waits until
+// the form is saved.
+func refreshProblems(in entries.Input) validation.Errors {
+	if problem := tagProblem(in.Tags); problem != "" {
+		return validation.Errors{"tags": problem}
+	}
+	return nil
+}
+
 // ---- Create ------------------------------------------------------------------
 
 func (s *Server) handleEntryNew(w http.ResponseWriter, r *http.Request) {
@@ -306,10 +325,8 @@ func (s *Server) handleEntryNew(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleEntryCreate(w http.ResponseWriter, r *http.Request) {
 	in := s.entryInput(r)
-	if r.PostFormValue("action") == "fields" {
-		// Without JavaScript the category's fields are loaded by sending
-		// the form; nothing is saved.
-		s.renderEntryForm(w, r, http.StatusOK, formTarget{}, in, nil)
+	if refreshes(r) {
+		s.renderEntryForm(w, r, http.StatusOK, formTarget{}, in, refreshProblems(in))
 		return
 	}
 	id, err := s.entries.Create(r.Context(), subject(r), in)
@@ -594,8 +611,8 @@ func (s *Server) handleEntryUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := s.entryInput(r)
-	if r.PostFormValue("action") == "fields" {
-		s.renderEntryForm(w, r, http.StatusOK, targetOf(entry), in, nil)
+	if refreshes(r) {
+		s.renderEntryForm(w, r, http.StatusOK, targetOf(entry), in, refreshProblems(in))
 		return
 	}
 	err := s.entries.Update(r.Context(), subject(r), entry.ID, in)

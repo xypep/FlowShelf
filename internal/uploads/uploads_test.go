@@ -313,6 +313,46 @@ func TestCancelRemovesEverything(t *testing.T) {
 	}
 }
 
+// A browser cancels a running upload by dropping the connection and asking
+// for the removal at once: Cancel waits for the writer to notice instead
+// of refusing.
+func TestCancelWaitsForAnInterruptedWrite(t *testing.T) {
+	f := newFixture(t)
+	u := f.create(f.ulli, "cancelled.bin", 6)
+	reader, writer := io.Pipe()
+	result := make(chan error, 1)
+	go func() {
+		_, err := f.svc.Append(ctx, f.ulli, u.ID, 0, reader)
+		result <- err
+	}()
+	if _, err := writer.Write([]byte("abc")); err != nil { // the upload is being written
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		writer.CloseWithError(io.ErrUnexpectedEOF) // the connection drops
+	}()
+	if err := f.svc.Cancel(ctx, f.ulli, u.ID); err != nil {
+		t.Fatalf("cancel right after the connection dropped = %v", err)
+	}
+	<-result
+	if _, err := Own(ctx, f.svc.q, f.ulli, u.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("upload after cancel = %v, want ErrNotFound", err)
+	}
+	// A request that is gone itself does not wait.
+	u = f.create(f.ulli, "held.bin", 6)
+	if !f.svc.lock(u.ID) {
+		t.Fatal("fresh upload is locked")
+	}
+	defer f.svc.unlock(u.ID)
+	gone, stop := context.WithCancel(ctx)
+	stop()
+	start := time.Now()
+	if err := f.svc.Cancel(gone, f.ulli, u.ID); err == nil || time.Since(start) > time.Second {
+		t.Errorf("cancel of a request that is gone = %v after %s", err, time.Since(start))
+	}
+}
+
 func TestOnlyOneRequestWritesAtATime(t *testing.T) {
 	f := newFixture(t)
 	u := f.create(f.ulli, "slow.bin", 6)
