@@ -150,7 +150,8 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/register", s.handleRegisterForm)
 		r.With(s.rateLimit(s.limits.register, s.keyByIP)).Post("/register", s.handleRegisterSubmit)
 		r.Get("/invite/{token}", s.handleInviteForm)
-		r.Get("/", s.handleHome)
+		r.Get(templates.HomePath, s.handleHome)
+		r.Get(templates.RandomPath, s.handleRandom)
 		r.Get("/c/*", s.handleCategoryPage)
 
 		r.Get("/e/{id}", s.handleEntryPage)

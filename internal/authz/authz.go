@@ -216,6 +216,12 @@ func EntryScopeOf(s Subject) EntryScope {
 	return scope
 }
 
+// PublicScope covers what is meant for everybody who may see a category:
+// published public entries, and nothing else – not even the subject's own
+// drafts. Showcases such as the featured entries of the home page use it,
+// so that a page shown to one member is the page every member gets.
+func PublicScope() EntryScope { return EntryScope{} }
+
 // ListedSQL returns a SQL condition, with its arguments, that holds for the
 // entries the scope covers inside the given categories: published public
 // entries, the subject's own entries, and for staff everything. alias is

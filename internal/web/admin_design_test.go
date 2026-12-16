@@ -134,10 +134,18 @@ func TestCategoryTreeActionsAreLabelled(t *testing.T) {
 func TestCategoryRowsShowTheCountOnce(t *testing.T) {
 	srv := newTestServer(t, publicAccess)
 	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
-	addCategory(t, srv, games, "Minecraft", store.CategoryInherit)
-	addCategory(t, srv, games, "Factorio", store.CategoryInherit)
-	body := newClient(t, srv.Handler()).get("/").Body.String()
+	minecraft := addCategory(t, srv, games, "Minecraft", store.CategoryInherit)
+	addCategory(t, srv, minecraft, "Farms", store.CategoryInherit)
+	addCategory(t, srv, minecraft, "Redstone", store.CategoryInherit)
+	// The rows of subcategories moved from the home page to the category
+	// page when the home page got its category viewer (4.2).
+	body := newClient(t, srv.Handler()).get("/c/games").Body.String()
 	if !strings.Contains(body, `<span class="row-link-count">2 subcategories</span>`) {
-		t.Error("home does not show the subcategory count exactly once")
+		t.Error("the category page does not show the subcategory count exactly once")
+	}
+	// The viewer of the home page names the subcategories instead of counting them.
+	home := newClient(t, srv.Handler()).get("/").Body.String()
+	if strings.Count(home, "Farms, Redstone") != 1 || strings.Contains(home, "subcategories") {
+		t.Error("home does not name the subcategories exactly once")
 	}
 }

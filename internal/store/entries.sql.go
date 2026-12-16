@@ -29,7 +29,7 @@ INSERT INTO entries (category_id, owner_id, title, description, visibility, stat
                      original_author, source_url, license, anonymous_download, keep_versions,
                      created_at, updated_at, published_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?12, ?12, ?13)
-RETURNING id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions
+RETURNING id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at
 `
 
 type CreateEntryParams struct {
@@ -82,6 +82,9 @@ func (q *Queries) CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry
 		&i.PublishedAt,
 		&i.Downloads,
 		&i.KeepVersions,
+		&i.Views,
+		&i.VerifiedAt,
+		&i.PinnedAt,
 	)
 	return i, err
 }
@@ -108,7 +111,7 @@ func (q *Queries) DeleteEntryVideos(ctx context.Context, entryID int64) error {
 }
 
 const getEntry = `-- name: GetEntry :one
-SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions FROM entries WHERE id = ?
+SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at FROM entries WHERE id = ?
 `
 
 func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
@@ -131,6 +134,9 @@ func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
 		&i.PublishedAt,
 		&i.Downloads,
 		&i.KeepVersions,
+		&i.Views,
+		&i.VerifiedAt,
+		&i.PinnedAt,
 	)
 	return i, err
 }

@@ -477,6 +477,12 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 		}
 		view.Videos = append(view.Videos, video)
 	}
+	if countsAsView(r, entry) {
+		// A counter that cannot be written must not hide the page.
+		if err := s.entries.CountView(r.Context(), entry.ID); err != nil {
+			s.log.Error("count view", "error", err)
+		}
+	}
 	s.render(w, r, http.StatusOK, templates.EntryPage(s.pageWithFlash(w, r, entry.Title), view))
 }
 

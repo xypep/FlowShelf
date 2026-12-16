@@ -69,12 +69,16 @@ type Entry struct {
 	PublishedAt       *int64
 	Downloads         int64
 	KeepVersions      bool
+	Views             int64
+	VerifiedAt        *int64
+	PinnedAt          *int64
 }
 
 type EntryDailyStat struct {
 	EntryID   int64
 	Day       string
 	Downloads int64
+	Views     int64
 }
 
 type EntryFieldValue struct {

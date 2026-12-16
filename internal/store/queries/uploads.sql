@@ -110,3 +110,11 @@ ON CONFLICT (entry_id, day) DO UPDATE SET downloads = downloads + 1;
 
 -- name: DailyDownloads :many
 SELECT day, downloads FROM entry_daily_stats WHERE entry_id = ? ORDER BY day;
+
+-- name: CountEntryView :execrows
+-- Not a change of the entry: updated_at stays.
+UPDATE entries SET views = views + 1 WHERE id = ?;
+
+-- name: CountDailyView :exec
+INSERT INTO entry_daily_stats (entry_id, day, views) VALUES (sqlc.arg(entry_id), sqlc.arg(day), 1)
+ON CONFLICT (entry_id, day) DO UPDATE SET views = views + 1;

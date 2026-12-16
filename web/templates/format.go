@@ -102,3 +102,11 @@ func noteOrDash(note string) string {
 	}
 	return note
 }
+
+// pluralWord picks the word that goes with a number shown separately.
+func pluralWord(n int64, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}

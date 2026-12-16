@@ -1,32 +1,180 @@
 package templates
 
-// HomeView is the data of the landing page.
-type HomeView struct {
-	Categories          []CategoryLink
-	CanManageCategories bool
-}
+import "strconv"
 
-// Home is the landing page.
+// Home is the landing page: the category viewer and the featured entries.
+// The address carries which category is open, the order and how much is
+// shown; with HTMX a click replaces just this part of the page.
 templ Home(p Page, v HomeView) {
 	@Layout(p.In("home")) {
 		<h1 class="visually-hidden">FlowShelf</h1>
-		<section class="panel" aria-labelledby="cats-h">
-			<h2 class="panel-title" id="cats-h">Categories</h2>
-			if len(v.Categories) > 0 {
-				@CategoryLinks(v.Categories)
+		<div id="home" class="stack-lg" hx-target="#home" hx-select="#home" hx-swap="outerHTML" hx-push-url="true">
+			if v.Active != nil {
+				@categoryViewer(v)
 			} else {
+				<section class="panel" aria-labelledby="cats-h">
+					<div class="empty">
+						<h2 id="cats-h">No categories yet</h2>
+						if v.CanManageCategories {
+							<p>Entries are filed in categories. Create the first one to get started.</p>
+							<p><a class="btn btn-primary" href="/settings/categories">Create category</a></p>
+						} else {
+							<p>Categories will appear here once an admin has set them up.</p>
+						}
+					</div>
+				</section>
+			}
+			if v.Active != nil {
+				@featured(v)
+			}
+		</div>
+	}
+}
+
+// categoryViewer lists the top-level categories on the left and opens one
+// of them on the right: its subcategories with what they hold.
+templ categoryViewer(v HomeView) {
+	<section class="viewer" aria-label="Categories">
+		<div class="viewer-side">
+			<nav class="viewer-roots" aria-label="Top-level categories">
+				for _, root := range v.Roots {
+					<a
+						class="viewer-root"
+						id={ "home-root-" + strconv.FormatInt(root.ID, 10) }
+						href={ templ.SafeURL(root.URL) }
+						hx-get={ root.URL }
+						if root.Current {
+							aria-current="location"
+						}
+					>
+						<span class="viewer-root-name">{ root.Name }</span>
+						<span class="viewer-root-side">
+							if root.Restricted {
+								@IconLock()
+								<span class="visually-hidden">Restricted</span>
+							}
+							<span class="viewer-root-count num">{ FormatCount(int64(root.Count)) }</span>
+						</span>
+					</a>
+				}
+			</nav>
+		</div>
+		<div class="viewer-main">
+			<div class="viewer-head">
+				<div class="viewer-title">
+					<h2>{ v.Active.Name }</h2>
+					if v.Active.Restricted {
+						<span class="badge badge-dark">Restricted</span>
+					}
+					<a class="viewer-all" href={ templ.SafeURL(v.Active.URL) }>
+						View all <span class="num">{ strconv.Itoa(v.Active.Count) }</span>
+						<span class="visually-hidden">{ " in " + v.Active.Name }</span>
+					</a>
+				</div>
+				if v.Active.Count > 0 {
+					<a class="btn btn-secondary" href={ templ.SafeURL(v.Active.DiceURL) } rel="nofollow" hx-boost="false">
+						@IconDice()
+						Roll the dice
+					</a>
+				}
+			</div>
+			<ul class="viewer-subs">
+				for _, sub := range v.Active.Subs {
+					<li>
+						<a class="viewer-sub" href={ templ.SafeURL(sub.URL) }>
+							<span class="viewer-sub-main">
+								<span class="viewer-sub-name">
+									{ sub.Name }
+									if sub.Restricted {
+										<span class="badge badge-dark">Restricted</span>
+									}
+								</span>
+								<span class="viewer-sub-summary num">{ sub.Summary() }</span>
+							</span>
+							<span class="viewer-sub-side">
+								for _, thumb := range sub.Thumbs {
+									<picture class={ "viewer-thumb", templ.KV("picture-whole", thumb.Whole) }>
+										<source type="image/avif" srcset={ thumb.AVIF } sizes={ rowSizes }/>
+										<source type="image/webp" srcset={ thumb.WebP } sizes={ rowSizes }/>
+										<img src={ thumb.Src } alt="" width="56" height="40" loading="lazy" decoding="async"/>
+									</picture>
+								}
+								@IconChevronRight()
+							</span>
+						</a>
+					</li>
+				}
+			</ul>
+		</div>
+	</section>
+}
+
+// featured shows what the archive puts forward: the pinned entry large,
+// the rest as cards, ranked as the switch says.
+templ featured(v HomeView) {
+	<section class="featured" aria-labelledby="featured-h">
+		<div class="featured-head">
+			<h2 id="featured-h">Featured</h2>
+			if !v.Featured.Empty() {
+				<div class="segmented" role="group" aria-label="Order of featured entries">
+					<a
+						class="segment"
+						id="featured-popular"
+						href={ templ.SafeURL(v.Featured.PopularURL) }
+						hx-get={ v.Featured.PopularURL }
+						if !v.Featured.Trending {
+							aria-current="page"
+						}
+					>Popular</a>
+					<a
+						class="segment"
+						id="featured-trending"
+						href={ templ.SafeURL(v.Featured.TrendingURL) }
+						hx-get={ v.Featured.TrendingURL }
+						if v.Featured.Trending {
+							aria-current="page"
+						}
+					>Trending</a>
+				</div>
+			}
+		</div>
+		if v.Featured.Empty() {
+			<div class="panel">
 				<div class="empty">
-					<h3>No categories yet</h3>
-					if v.CanManageCategories {
-						<p>Entries are filed in categories. Create the first one to get started.</p>
-						<p><a class="btn btn-primary" href="/settings/categories">Create category</a></p>
-					} else {
-						<p>Categories will appear here once an admin has set them up.</p>
+					<h3>No entries yet</h3>
+					<p>Published public entries show up here.</p>
+					if v.CanCreateEntry {
+						<p><a class="btn btn-primary" href={ NewEntryPath }>Upload entry</a></p>
+					}
+				</div>
+			</div>
+		} else {
+			if v.Featured.Hero != nil {
+				<div class="featured-top">
+					@HeroCard(*v.Featured.Hero)
+					if len(v.Featured.Beside()) > 0 {
+						<div class="featured-beside">
+							for _, card := range v.Featured.Beside() {
+								@Card(card, false)
+							}
+						</div>
 					}
 				</div>
 			}
-		</section>
-	}
+			if len(v.Featured.Below()) > 0 {
+				<div class="grid-cards">
+					for i, card := range v.Featured.Below() {
+						@Card(card, v.Featured.Hero != nil || i >= 4)
+					}
+				</div>
+			}
+			if v.Featured.MoreURL != "" {
+				<p class="featured-more">
+					<a class="btn btn-secondary" id="featured-more" href={ templ.SafeURL(v.Featured.MoreURL) } hx-get={ v.Featured.MoreURL }>Load more</a>
+				</p>
+			}
+		}
+	</section>
 }
 
 // ErrorPage renders a full-page error such as 404 or 500.

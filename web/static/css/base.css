@@ -282,25 +282,10 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
 
 /* ---------- Navbar menus: <details>, so they open without a script ---------- */
 
-.avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--tap-min);
-  height: var(--tap-min);
-  border-radius: var(--radius-pill);
-  background: var(--thumb);
-  color: var(--text-muted);
-  font-weight: var(--fw-bold);
-  user-select: none;
-}
-.avatar-sm { width: 40px; height: 40px; }
-
 .account { position: relative; }
 .account > summary, .nav-toggle > summary { list-style: none; cursor: pointer; }
 .account > summary::-webkit-details-marker, .nav-toggle > summary::-webkit-details-marker { display: none; }
-.account > summary { transition: box-shadow var(--dur-fast) var(--ease-out); }
+.account > summary { user-select: none; transition: box-shadow var(--dur-fast) var(--ease-out); }
 .account[open] > summary { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 /* While a menu is open its button reaches over the whole page: a click
    anywhere outside the menu lands on it and closes the menu again. */

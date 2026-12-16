@@ -1,0 +1,103 @@
+package templates
+
+// cardPicture is the cover of a card in its 16:10 box; an entry without
+// pictures gets the plain box. The picture is decoration: the title next
+// to it names the entry.
+templ cardPicture(p *Picture, sizes string, lazy bool) {
+	if p != nil {
+		<picture class={ "card-media", templ.KV("picture-whole", p.Whole) }>
+			<source type="image/avif" srcset={ p.AVIF } sizes={ sizes }/>
+			<source type="image/webp" srcset={ p.WebP } sizes={ sizes }/>
+			<img
+				src={ p.Src }
+				alt=""
+				width="640"
+				height="400"
+				if lazy {
+					loading="lazy"
+				}
+				decoding="async"
+			/>
+		</picture>
+	} else {
+		<span class="card-media"></span>
+	}
+}
+
+templ badgeVerified() {
+	<span class="badge badge-verified">
+		@IconVerified()
+		Verified
+	</span>
+}
+
+templ badgePinned() {
+	<span class="badge badge-pinned">
+		@IconPin()
+		Pinned
+	</span>
+}
+
+// Card is an entry in a grid: cover, title, category and views. The whole
+// card is one link.
+templ Card(c EntryCard, lazy bool) {
+	<a class="card" href={ templ.SafeURL(c.URL) }>
+		@cardPicture(c.Picture, cardSizes, lazy)
+		<span class="card-body">
+			if c.Verified || c.Pinned {
+				<span class="card-badges">
+					if c.Pinned {
+						@badgePinned()
+					}
+					if c.Verified {
+						@badgeVerified()
+					}
+				</span>
+			}
+			<span class="card-title">{ c.Title }</span>
+			<span class="card-meta">
+				<span class="card-where">{ c.Category }</span>
+				<span class="num">{ FormatCount(c.Views) } { pluralWord(c.Views, "view", "views") }</span>
+			</span>
+		</span>
+	</a>
+}
+
+// HeroCard is the pinned entry: twice as wide, with views and downloads.
+templ HeroCard(c EntryCard) {
+	<a class="card card-hero" href={ templ.SafeURL(c.URL) }>
+		if c.Picture != nil {
+			@cardPicture(c.Picture, heroSizes, false)
+		} else {
+			<span class="card-media card-media-empty">
+				@IconImage()
+			</span>
+		}
+		<span class="card-body">
+			<span class="card-badges">
+				if c.Pinned {
+					@badgePinned()
+				}
+				if c.Verified {
+					@badgeVerified()
+				}
+			</span>
+			<span class="card-title">{ c.Title }</span>
+			<span class="card-meta">
+				<span class="card-where">{ c.Trail }</span>
+				<span class="card-stats num">
+					<span class="card-stat">
+						@IconEye()
+						{ FormatCount(c.Views) }
+						<span class="visually-hidden">{ pluralWord(c.Views, "view", "views") }</span>
+					</span>
+					<span class="card-stat">
+						@IconDownload()
+						{ FormatCount(c.Downloads) }
+						<span class="visually-hidden">{ pluralWord(c.Downloads, "download", "downloads") }</span>
+					</span>
+				</span>
+			</span>
+		</span>
+	</a>
+}

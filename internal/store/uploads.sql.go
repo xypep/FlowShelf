@@ -169,6 +169,21 @@ func (q *Queries) CountDailyDownload(ctx context.Context, arg CountDailyDownload
 	return err
 }
 
+const countDailyView = `-- name: CountDailyView :exec
+INSERT INTO entry_daily_stats (entry_id, day, views) VALUES (?1, ?2, 1)
+ON CONFLICT (entry_id, day) DO UPDATE SET views = views + 1
+`
+
+type CountDailyViewParams struct {
+	EntryID int64
+	Day     string
+}
+
+func (q *Queries) CountDailyView(ctx context.Context, arg CountDailyViewParams) error {
+	_, err := q.db.ExecContext(ctx, countDailyView, arg.EntryID, arg.Day)
+	return err
+}
+
 const countEntryDownload = `-- name: CountEntryDownload :exec
 UPDATE entries SET downloads = downloads + 1 WHERE id = ?
 `
@@ -177,6 +192,19 @@ UPDATE entries SET downloads = downloads + 1 WHERE id = ?
 func (q *Queries) CountEntryDownload(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, countEntryDownload, id)
 	return err
+}
+
+const countEntryView = `-- name: CountEntryView :execrows
+UPDATE entries SET views = views + 1 WHERE id = ?
+`
+
+// Not a change of the entry: updated_at stays.
+func (q *Queries) CountEntryView(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, countEntryView, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const countFileDownload = `-- name: CountFileDownload :execrows

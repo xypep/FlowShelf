@@ -35,19 +35,6 @@ func categoryLinks(nodes []*categories.Node, s authz.Subject) []templates.Catego
 	return links
 }
 
-func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
-	tree, err := s.categories.Tree(r.Context())
-	if err != nil {
-		s.serverError(w, r, "load categories", err)
-		return
-	}
-	view := templates.HomeView{
-		Categories:          categoryLinks(tree.Roots(), subject(r)),
-		CanManageCategories: authz.Can(subject(r), authz.ManageCategories),
-	}
-	s.render(w, r, http.StatusOK, templates.Home(s.page(r, ""), view))
-}
-
 // visibleCategory resolves the category addressed by /c/<path>. A category
 // the visitor may not see is reported exactly like one that does not exist.
 func (s *Server) visibleCategory(w http.ResponseWriter, r *http.Request) (*categories.Node, bool) {

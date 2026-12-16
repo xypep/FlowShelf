@@ -236,10 +236,10 @@
   text-decoration: none;
   cursor: pointer;
 }
-/* A segment that is a button of its own reaches over the track's padding,
+/* A segment that is a link or a button of its own reaches over the track's padding,
    so it is a full-size tap target. */
-button.segment { position: relative; font-family: inherit; }
-button.segment::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)) 0; }
+a.segment, button.segment { position: relative; font-family: inherit; }
+a.segment::after, button.segment::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)) 0; }
 .segment[aria-current="true"], .segment[aria-current="page"], .segment[aria-checked="true"], .segment[aria-pressed="true"] {
   background: var(--surface);
   color: var(--text);
@@ -375,6 +375,7 @@ button.segment::after { content: ""; position: absolute; inset: calc(-1 * var(--
   flex-shrink: 0;
   text-decoration: none;
 }
+.avatar-md { width: 40px; height: 40px; }
 .avatar-sm { width: 36px; height: 36px; font-size: 14px; }
 .avatar-xs { width: 24px; height: 24px; font-size: 12px; }
 
@@ -391,6 +392,8 @@ button.segment::after { content: ""; position: absolute; inset: calc(-1 * var(--
 
 .icon { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon-sm { width: 14px; height: 14px; }
+.icon-xs { width: 12px; height: 12px; }
+.icon-xl { width: 40px; height: 40px; stroke-width: 1.5; }
 .icon-lg { width: 22px; height: 22px; }
 
 /* ---------- Tabs (page sections) ---------- */
@@ -897,3 +900,216 @@ mark {
 .dropzone-compact { padding: var(--space-3) var(--space-4); }
 .dropzone:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 
+
+/* ---------- Cards (entries in a grid) ---------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  text-decoration: none;
+  overflow: hidden;
+  transition: box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+/* Every cover sits in the same 16:10 box; an entry without a picture
+   shows the plain box. */
+.card-media {
+  display: block;
+  flex: none;
+  aspect-ratio: 16 / 10;
+  background: var(--thumb);
+  overflow: hidden;
+}
+.card-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card-media.picture-whole { background: var(--tonal); }
+.card-media.picture-whole img { object-fit: contain; }
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3) 14px 14px;
+}
+.card-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-title {
+  font-weight: var(--fw-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--fs-sm);
+}
+.card-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-meta > .num { flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+}
+
+/* The pinned entry: twice as wide, its picture fills the height the
+   cards beside it take. */
+.card-hero { border-radius: var(--radius-panel); }
+.card-hero .card-media { flex: 1 1 auto; aspect-ratio: auto; min-height: 300px; }
+.card-hero .card-media img { position: absolute; inset: 0; }
+.card-hero picture.card-media { position: relative; }
+.card-media-empty { display: flex; align-items: center; justify-content: center; color: var(--text-subtle); }
+.card-hero .card-body { gap: 10px; padding: var(--space-5) var(--space-6) 22px; }
+.card-hero .card-title { font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); letter-spacing: -0.01em; }
+.card-hero .card-meta { flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-size: 14px; }
+.card-stats { display: inline-flex; gap: 14px; }
+.card-stat { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* ---------- Home: category viewer ---------- */
+
+.viewer {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+/* Top-level categories. From about eight on the list scrolls inside the
+   card instead of pushing the page down (ROADMAP default); the column
+   itself is as tall as the card. */
+.viewer-side {
+  flex: 1 1 220px;
+  max-width: 100%;
+  background: var(--surface-sunk);
+  border-right: 1px solid var(--border);
+}
+.viewer-roots {
+  max-height: 392px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+}
+.viewer-root {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-item);
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.viewer-root[aria-current] { background: var(--tonal); color: var(--text); font-weight: var(--fw-semibold); }
+.viewer-root-name { min-width: 0; overflow-wrap: anywhere; }
+.viewer-root-side { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--text-subtle); }
+.viewer-root-count { color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.viewer-main {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5) var(--space-6) var(--space-3);
+}
+.viewer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding-bottom: var(--space-3);
+}
+.viewer-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-width: 0; }
+.viewer-title h2 { overflow-wrap: anywhere; }
+.viewer-title .badge { align-self: center; }
+/* The link is one line of text; its tap target is the full row height. */
+.viewer-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  color: var(--text-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.viewer-subs { margin: 0; padding: 0; list-style: none; }
+.viewer-subs > li { border-top: 1px solid var(--border); }
+.viewer-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 68px;
+  padding: 14px var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  border-radius: var(--radius-item);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.viewer-sub-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.viewer-sub-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-md); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.viewer-sub-summary { color: var(--text-subtle); font-size: var(--fs-sm); }
+.viewer-sub-side { display: flex; align-items: center; gap: 6px; flex: none; color: var(--text-subtle); }
+.viewer-thumb {
+  display: block;
+  width: 56px;
+  height: 40px;
+  border-radius: var(--radius-badge);
+  background: var(--thumb);
+  overflow: hidden;
+}
+.viewer-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.viewer-thumb.picture-whole { background: var(--tonal); }
+.viewer-thumb.picture-whole img { object-fit: contain; }
+@media (hover: hover) and (pointer: fine) {
+  .viewer-root:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
+  .viewer-sub:hover { background: var(--tonal-soft); }
+  .viewer-all:hover { color: var(--text); }
+}
+/* Stacked: the list of categories sits on top, its line moves below it. */
+@media (max-width: 791px) {
+  .viewer-side { border-right: 0; border-bottom: 1px solid var(--border); }
+  .viewer-roots { max-height: 248px; }
+}
+@media (max-width: 640px) {
+  .viewer-main { padding: var(--space-4) var(--space-4) var(--space-2); }
+  .viewer-thumb:nth-of-type(n+2) { display: none; }
+}
+
+/* ---------- Home: featured ---------- */
+
+.featured { display: flex; flex-direction: column; gap: var(--space-5); }
+.featured-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--tap-min);
+}
+.featured-top { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.featured-top > .card-hero { flex: 2 1 520px; }
+/* Alone, the pinned entry keeps the width it has next to cards. */
+.featured-top > .card-hero:only-child { flex-grow: 0; }
+.featured-beside {
+  flex: 2 1 520px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-6);
+}
+/* Rows of cards are as far apart as the cards of a row. */
+.featured-top + .grid-cards { margin-top: var(--space-1); }
+.featured-more { display: flex; justify-content: center; padding-top: var(--space-2); }
+.featured-more .btn { background: transparent; padding: 0 22px; }

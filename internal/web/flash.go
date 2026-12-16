@@ -22,6 +22,7 @@ var flashMessages = map[string]templates.Flash{
 	"last-admin":               {Kind: "danger", Text: "This is the last active admin. Promote another admin first."},
 	"not-allowed":              {Kind: "danger", Text: "That change is not possible for this account."},
 	"not-found":                {Kind: "danger", Text: "That item no longer exists."},
+	"nothing-to-roll":          {Kind: "warning", Text: "There are no entries to pick from here yet."},
 	"file-types-saved":         {Kind: "success", Text: "File types saved."},
 	"quotas-saved":             {Kind: "success", Text: "Quotas saved."},
 	"category-created":         {Kind: "success", Text: "Category created."},

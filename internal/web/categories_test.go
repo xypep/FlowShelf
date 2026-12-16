@@ -400,9 +400,22 @@ func TestCategoryVisibilityOnPages(t *testing.T) {
 	if body := visitors["vera"].get("/").Body.String(); mentionsMedia(body) {
 		t.Error("role-restricted category is listed for a member without the role")
 	}
+	// The home page lists the category for the allowed role, marked as
+	// restricted; opened in the viewer it links to its page. (Since 4.2 the
+	// list switches the viewer, so the link to the page is in the opened category.)
 	body := visitors["fam"].get("/").Body.String()
-	if !strings.Contains(body, `href="/c/media"`) || !strings.Contains(body, "Restricted") {
+	if !mentionsMedia(body) || !strings.Contains(body, "Restricted") {
 		t.Error("the allowed role should see the category, marked as restricted")
+	}
+	body = visitors["fam"].get("/?c=media").Body.String()
+	if !strings.Contains(body, `href="/c/media"`) || !strings.Contains(body, "Restricted") {
+		t.Error("the allowed role should be able to open the restricted category from the home page")
+	}
+	// Asking for a hidden category by name shows nothing of it either.
+	for _, name := range []string{"anonymous", "vera"} {
+		if body := visitors[name].get("/?c=media").Body.String(); mentionsMedia(body) || strings.Contains(body, "c=media") {
+			t.Errorf("%s: the home page opens a hidden category when asked for it by name", name)
+		}
 	}
 	// A hidden page looks exactly like a missing one.
 	hidden := visitors["anonymous"].get("/c/media").Body.String()
