@@ -37,6 +37,7 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/validation/` | Fehlertyp für Formularfelder (`Feld → Meldung`), von allen Diensten genutzt |
 | `internal/categories/` | Kategorie-Baum: Slug-Pfade, Reihenfolge, Verschieben, Löschschutz, vererbte Sichtbarkeit |
 | `internal/fields/` | Felder pro Kategorie: Definition (mit Vererbung), Prüfen/Speichern der Werte eines Eintrags, Filter aus URL-Parametern als SQL-Bedingung |
+| `internal/tags/` | Freie Tags: Normalisieren und Prüfen der Eingabe, Speichern je Eintrag, Vorschläge (nur aus Einträgen, die die Person auflisten darf), Aufräumen unbenutzter Tags |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |
 | `internal/testutil/` | Gemeinsame Test-Helfer (z. B. frisch migrierte Test-Datenbank) |
 | `web/templates/` | `templ`-Komponenten und Seiten; erzeugte `*_templ.go` werden eingecheckt |

@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"reflect"
 	"sort"
 	"testing"
 
@@ -283,5 +284,46 @@ func TestAudienceRestrictStricterRuleWins(t *testing.T) {
 	// Restrict must not modify its operands.
 	if len(familyAndMods.Roles) != 2 || len(family.Roles) != 1 {
 		t.Error("Restrict changed its input")
+	}
+}
+
+func TestEntryScopeOf(t *testing.T) {
+	cases := []struct {
+		subject Subject
+		want    EntryScope
+	}{
+		{Subject{}, EntryScope{}},
+		{Subject{UserID: 7, Level: Viewer}, EntryScope{OwnerID: 7}},
+		{Subject{UserID: 7, Level: Uploader}, EntryScope{OwnerID: 7}},
+		{Subject{UserID: 7, Level: Moderator}, EntryScope{All: true, OwnerID: 7}},
+		{Subject{UserID: 7, Level: Admin}, EntryScope{All: true, OwnerID: 7}},
+	}
+	for _, c := range cases {
+		if got := EntryScopeOf(c.subject); got != c.want {
+			t.Errorf("EntryScopeOf(%+v) = %+v, want %+v", c.subject, got, c.want)
+		}
+	}
+}
+
+func TestListedSQL(t *testing.T) {
+	cases := []struct {
+		name       string
+		scope      EntryScope
+		categories []int64
+		wantSQL    string
+		wantArgs   []any
+	}{
+		{"no category", EntryScope{All: true}, nil, "0 = 1", nil},
+		{"anonymous", EntryScope{}, []int64{3, 5},
+			"e.category_id IN (?, ?) AND e.status = 'published' AND e.visibility = 'public'", []any{int64(3), int64(5)}},
+		{"member", EntryScope{OwnerID: 9}, []int64{3},
+			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility = 'public') OR e.owner_id = ?)", []any{int64(3), int64(9)}},
+		{"staff", EntryScope{All: true, OwnerID: 9}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
+	}
+	for _, c := range cases {
+		gotSQL, gotArgs := c.scope.ListedSQL("e", c.categories)
+		if gotSQL != c.wantSQL || !reflect.DeepEqual(gotArgs, c.wantArgs) {
+			t.Errorf("%s:\n got  %s %v\n want %s %v", c.name, gotSQL, gotArgs, c.wantSQL, c.wantArgs)
+		}
 	}
 }

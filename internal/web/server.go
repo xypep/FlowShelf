@@ -21,6 +21,7 @@ import (
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
@@ -36,6 +37,7 @@ type Server struct {
 	registration *registration.Service
 	categories   *categories.Service
 	fields       *fields.Service
+	tags         *tags.Service
 	limits       *limits
 	log          *slog.Logger
 
@@ -60,6 +62,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		registration: registration.NewService(conn, userService, cfg.Registration),
 		categories:   categoryService,
 		fields:       fields.NewService(conn),
+		tags:         tags.NewService(conn),
 		limits:       newLimits(),
 		log:          logger,
 	}
@@ -113,6 +116,9 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/invite/{token}", s.handleInviteForm)
 		r.Get("/", s.handleHome)
 		r.Get("/c/*", s.handleCategoryPage)
+
+		// Tag suggestions are for people filling in an entry.
+		r.With(s.requirePermission(authz.CreateEntry)).Get(templates.TagSuggestPath, s.handleTagSuggest)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageUsers))

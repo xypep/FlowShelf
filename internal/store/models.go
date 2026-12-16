@@ -70,6 +70,12 @@ type EntryFieldValue struct {
 	NumValue3 *float64
 }
 
+type EntryTag struct {
+	EntryID  int64
+	TagID    int64
+	Position int64
+}
+
 type Invite struct {
 	ID        int64
 	TokenHash string
@@ -104,6 +110,11 @@ type Setting struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type Tag struct {
+	ID   int64
+	Name string
 }
 
 type User struct {

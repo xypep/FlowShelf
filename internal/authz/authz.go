@@ -6,6 +6,8 @@
 package authz
 
 import (
+	"strings"
+
 	"github.com/xypep/flowshelf/internal/auth"
 	"github.com/xypep/flowshelf/internal/store"
 )
@@ -190,6 +192,60 @@ const (
 // is the outermost check; what exactly they may see is decided per object.
 func CanBrowse(s Subject, mode AccessMode) bool {
 	return mode == Public || s.SignedIn()
+}
+
+// EntryScope says which entries a subject may come across in listings,
+// search results and suggestions. It always applies on top of the category
+// rule: only categories the subject can see are considered at all.
+type EntryScope struct {
+	// All includes private entries and drafts of other members (staff).
+	All bool
+	// OwnerID is the member whose own entries are always included,
+	// 0 for anonymous visitors.
+	OwnerID int64
+}
+
+// EntryScopeOf returns the scope of a subject.
+func EntryScopeOf(s Subject) EntryScope {
+	scope := EntryScope{All: Can(s, ViewAllEntries)}
+	if s.SignedIn() {
+		scope.OwnerID = s.UserID
+	}
+	return scope
+}
+
+// ListedSQL returns a SQL condition, with its arguments, that holds for the
+// entries the scope covers inside the given categories: published public
+// entries, the subject's own entries, and for staff everything. alias is
+// the name of the entries table in the surrounding query. Unlisted entries
+// of others are reachable by link only and therefore never match.
+//
+// This is the single place that turns the listing rule into SQL; queries
+// that enumerate entries must use it instead of their own conditions.
+func (sc EntryScope) ListedSQL(alias string, categoryIDs []int64) (string, []any) {
+	if len(categoryIDs) == 0 {
+		return "0 = 1", nil
+	}
+	args := make([]any, 0, len(categoryIDs)+1)
+	var sql strings.Builder
+	sql.WriteString(alias + ".category_id IN (")
+	for i, id := range categoryIDs {
+		if i > 0 {
+			sql.WriteString(", ")
+		}
+		sql.WriteString("?")
+		args = append(args, id)
+	}
+	sql.WriteString(")")
+	switch {
+	case sc.All:
+	case sc.OwnerID != 0:
+		sql.WriteString(" AND ((" + alias + ".status = 'published' AND " + alias + ".visibility = 'public') OR " + alias + ".owner_id = ?)")
+		args = append(args, sc.OwnerID)
+	default:
+		sql.WriteString(" AND " + alias + ".status = 'published' AND " + alias + ".visibility = 'public'")
+	}
+	return sql.String(), args
 }
 
 // Audience says who may see a category and everything filed under it. The

@@ -495,6 +495,19 @@
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 
+/* ---------- Chips (tags) ---------- */
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) 10px;
+  border-radius: var(--radius-chip);
+  background: var(--tonal-soft);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
 /* ---------- Field admin ---------- */
 
 .option-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: var(--space-2); }
