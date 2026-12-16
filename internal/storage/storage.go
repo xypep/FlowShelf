@@ -267,6 +267,22 @@ func (s *Store) Open(hash string) (*os.File, error) {
 	return f, nil
 }
 
+// Path returns where stored content lies on disk, for programs that read
+// it themselves (the image converter). The file must not be changed.
+func (s *Store) Path(hash string) (string, error) {
+	if !ValidHash(hash) {
+		return "", ErrNotFound
+	}
+	path := s.path(hash)
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", ErrNotFound
+		}
+		return "", fmt.Errorf("find stored content: %w", err)
+	}
+	return path, nil
+}
+
 // Stat returns what the database knows about stored content.
 func (s *Store) Stat(ctx context.Context, hash string) (store.Blob, error) {
 	blob, err := s.q.GetBlob(ctx, hash)

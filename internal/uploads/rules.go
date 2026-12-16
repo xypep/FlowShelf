@@ -8,6 +8,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
+	"github.com/xypep/flowshelf/internal/images"
 	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/validation"
@@ -25,8 +26,8 @@ var (
 )
 
 // RuleError says which rule a file broke (Rule is ErrTooLarge,
-// ErrTypeNotAllowed or ErrQuotaExceeded) and carries the numbers needed to
-// explain it.
+// ErrTypeNotAllowed, ErrQuotaExceeded, ErrNotAPicture or ErrNoPictures) and
+// carries the numbers needed to explain it.
 type RuleError struct {
 	Rule error
 	// Rules are the rules of the place, for ErrTooLarge and ErrTypeNotAllowed.
@@ -49,6 +50,10 @@ func (e *RuleError) Message() string {
 		return fmt.Sprintf("This file type is not allowed here. Allowed: %s.", e.Rules.Types)
 	case ErrQuotaExceeded:
 		return fmt.Sprintf("Not enough storage left: %s of your %s are in use.", limits.FormatBytes(e.Used), limits.FormatBytes(e.Quota))
+	case ErrNotAPicture:
+		return fmt.Sprintf("This file is not a picture that can be shown. Use a JPEG, PNG, WebP, GIF or AVIF picture of up to %d megapixels.", images.MaxPixels/1_000_000)
+	case ErrNoPictures:
+		return "Pictures cannot be added on this server."
 	}
 	return "This file cannot be uploaded."
 }

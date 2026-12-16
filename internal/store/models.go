@@ -91,6 +91,17 @@ type EntryFile struct {
 	CreatedAt   int64
 }
 
+type EntryImage struct {
+	ID        int64
+	EntryID   int64
+	BlobHash  string
+	Size      int64
+	Width     int64
+	Height    int64
+	Position  int64
+	CreatedAt int64
+}
+
 type EntrySearch struct {
 	Title       string
 	Description string
@@ -163,6 +174,9 @@ type Upload struct {
 	ContentType string
 	CreatedAt   int64
 	UpdatedAt   int64
+	Kind        string
+	Width       *int64
+	Height      *int64
 }
 
 type User struct {

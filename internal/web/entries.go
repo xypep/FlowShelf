@@ -16,8 +16,10 @@ import (
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/fields"
+	sizes "github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/markdown"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/validation"
 	"github.com/xypep/flowshelf/internal/youtube"
 	"github.com/xypep/flowshelf/web/templates"
@@ -47,12 +49,19 @@ func (s *Server) entryInput(r *http.Request) entries.Input {
 		Videos:         r.PostFormValue("videos"),
 		Tags:           r.PostFormValue("tags"),
 		Uploads:        r.PostForm["upload"],
+		Images:         r.PostForm["image"],
+		Cover:          positiveID(r.PostFormValue("cover")),
 		Form:           r.PostForm,
 		Publish:        r.PostFormValue("action") == "publish",
 	}
 	for _, raw := range r.PostForm["remove_file"] {
 		if id := positiveID(raw); id != 0 {
 			in.RemoveFiles = append(in.RemoveFiles, id)
+		}
+	}
+	for _, raw := range r.PostForm["remove_image"] {
+		if id := positiveID(raw); id != 0 {
+			in.RemoveImages = append(in.RemoveImages, id)
 		}
 	}
 	// The switch is only part of the form on an instance open to visitors
@@ -151,15 +160,16 @@ type formTarget struct {
 	// published says how the entry is stored at the moment.
 	published bool
 	files     []store.EntryFile
+	images    []store.EntryImage
 }
 
 func targetOf(e entries.Entry) formTarget {
-	return formTarget{id: e.ID, published: e.Published(), files: e.Files}
+	return formTarget{id: e.ID, published: e.Published(), files: e.Files, images: e.Images}
 }
 
-// stagedUploads lists the finished uploads of the member that a form
-// names, so a form that comes back with problems keeps them.
-func (s *Server) stagedUploads(r *http.Request, ids []string) []templates.EntryFormUpload {
+// stagedUploads lists the finished uploads of one kind that a form names,
+// so a form that comes back with problems keeps them.
+func (s *Server) stagedUploads(r *http.Request, kind string, ids []string) []templates.EntryFormUpload {
 	var staged []templates.EntryFormUpload
 	seen := map[string]bool{}
 	for _, id := range ids {
@@ -168,12 +178,41 @@ func (s *Server) stagedUploads(r *http.Request, ids []string) []templates.EntryF
 		}
 		seen[id] = true
 		upload, err := s.uploads.Get(r.Context(), subject(r), id)
-		if err != nil || !upload.Complete {
+		if err != nil || !upload.Complete || upload.Kind != kind {
 			continue // gone or unfinished: the form already says so
 		}
 		staged = append(staged, templates.EntryFormUpload{ID: upload.ID, Name: upload.Filename, Size: upload.Size})
 	}
 	return staged
+}
+
+// formImages lists the pictures of the entry for the edit form, with the
+// choices of a form that came back: which to remove, which is the cover.
+func formImages(target formTarget, in entries.Input) []templates.EntryFormImage {
+	removing := map[int64]bool{}
+	for _, id := range in.RemoveImages {
+		removing[id] = true
+	}
+	list := make([]templates.EntryFormImage, 0, len(target.images))
+	chosen := false
+	for _, image := range target.images {
+		item := templates.EntryFormImage{
+			ID: image.ID, Size: image.Size, Width: image.Width, Height: image.Height,
+			Thumbnail: templates.PictureOf(target.id, image.ID, int(image.Width), int(image.Height)),
+			Remove:    removing[image.ID], Cover: image.ID == in.Cover,
+		}
+		chosen = chosen || item.Cover
+		list = append(list, item)
+	}
+	if !chosen && len(list) > 0 {
+		list[0].Cover = true // the first picture is the cover
+	}
+	return list
+}
+
+// pictureHint turns the rules for pictures into what the form shows.
+func pictureHint(rules sizes.Rules) templates.UploadHintData {
+	return templates.UploadHintData{MaxBytes: rules.MaxBytes, Types: rules.Types.String()}
 }
 
 // renderEntryForm shows the entry form for a new entry (zero target) or an
@@ -195,8 +234,11 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 		OffersAnonymousDownload: s.accessMode() == authz.Public,
 		Published:               published,
 		Errors:                  errs,
-		Uploads:                 s.stagedUploads(r, in.Uploads),
+		Uploads:                 s.stagedUploads(r, uploads.KindFile, in.Uploads),
+		ImageUploads:            s.stagedUploads(r, uploads.KindImage, in.Images),
+		ImageRules:              pictureHint(s.uploads.PictureRules()),
 	}
+	form.Images = formImages(target, in)
 	removing := map[int64]bool{}
 	for _, fileID := range in.RemoveFiles {
 		removing[fileID] = true
@@ -257,6 +299,9 @@ func (s *Server) handleEntryCreate(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, "create entry", err)
 	default:
 		s.fetchThumbnailsOf(id)
+		if len(in.Images) > 0 {
+			s.warmImagesOf(id)
+		}
 		s.redirectWithFlash(w, r, templates.EntryURL(id), savedFlash(in.Publish, false))
 	}
 }
@@ -397,6 +442,9 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	for _, file := range entry.Files {
 		view.Files = append(view.Files, templates.EntryFile{Name: file.Name, Size: file.Size})
 	}
+	for _, image := range entry.Images {
+		view.Pictures = append(view.Pictures, templates.PictureOf(entry.ID, image.ID, int(image.Width), int(image.Height)))
+	}
 	for _, id := range entry.Videos {
 		video := templates.EntryVideo{URL: youtube.WatchURL(id)}
 		if s.thumbs.Has(id) {
@@ -449,6 +497,9 @@ func (s *Server) handleEntryUpdate(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, "update entry", err)
 	default:
 		s.fetchThumbnailsOf(entry.ID)
+		if len(in.Images) > 0 {
+			s.warmImagesOf(entry.ID)
+		}
 		s.redirectWithFlash(w, r, templates.EntryURL(entry.ID), savedFlash(in.Publish, entry.Published()))
 	}
 }

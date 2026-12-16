@@ -22,6 +22,7 @@ import (
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/fields"
+	"github.com/xypep/flowshelf/internal/images"
 	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
@@ -47,6 +48,7 @@ type Server struct {
 	entries      *entries.Service
 	files        *storage.Store
 	uploads      *uploads.Service
+	images       *images.Service
 	thumbs       *youtube.Thumbnails
 	limits       *limits
 	log          *slog.Logger
@@ -74,6 +76,9 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	uploadService := uploads.NewService(conn, files, cfg.UploadMaxBytes)
 	// Files attached to an entry must fit the rules of its category.
 	entryService.LimitFiles(uploadService.RulesIn)
+	// Previews are a cache below the data directory: losing it costs time.
+	imageService := images.New(filepath.Join(cfg.DataDir, "cache", "images"))
+	uploadService.AcceptPictures(imageService)
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -87,6 +92,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		entries:      entryService,
 		files:        files,
 		uploads:      uploadService,
+		images:       imageService,
 		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
 		limits:       newLimits(),
 		log:          logger,
@@ -143,6 +149,7 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/c/*", s.handleCategoryPage)
 
 		r.Get("/e/{id}", s.handleEntryPage)
+		r.Get("/e/{id}/images/{image}/{file}", s.handleEntryImage)
 		r.Get("/e/{id}/edit", s.handleEntryEdit)
 		r.Post("/e/{id}", s.handleEntryUpdate)
 		r.Post("/e/{id}/delete", s.handleEntryDelete)

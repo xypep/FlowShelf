@@ -32,6 +32,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/db"
+	"github.com/xypep/flowshelf/internal/limits"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
 )
@@ -77,10 +78,18 @@ var (
 	ErrInterrupted = errors.New("uploads: data stream was interrupted")
 )
 
+// Kinds of uploads: a file of an entry, or a picture that is shown on
+// its page.
+const (
+	KindFile  = "file"
+	KindImage = "image"
+)
+
 // Upload is the state of one upload.
 type Upload struct {
 	ID       string
 	OwnerID  int64
+	Kind     string
 	Filename string
 	// Size is the declared total, Received how much of it has arrived.
 	Size     int64
@@ -95,7 +104,7 @@ type Upload struct {
 
 func fromRow(row store.Upload) Upload {
 	u := Upload{
-		ID: row.ID, OwnerID: row.OwnerID, Filename: row.Filename, Size: row.Size, Received: row.Received,
+		ID: row.ID, OwnerID: row.OwnerID, Kind: row.Kind, Filename: row.Filename, Size: row.Size, Received: row.Received,
 		ContentType: row.ContentType, Expires: time.Unix(row.UpdatedAt, 0).Add(IdleTimeout),
 	}
 	if row.BlobHash != nil {
@@ -112,6 +121,8 @@ type Service struct {
 	// maxBytes is the instance-wide size limit of one file.
 	maxBytes int64
 	now      func() time.Time
+	// pictures checks picture uploads (see AcceptPictures).
+	pictures Pictures
 
 	// writing holds the uploads a request is appending to.
 	mu      sync.Mutex
@@ -180,6 +191,14 @@ func (s *Service) Create(ctx context.Context, subject authz.Subject, filename st
 // (type, size) and the member's storage quota; a broken rule is reported as
 // a *RuleError. A file of size 0 is complete at once.
 func (s *Service) CreateIn(ctx context.Context, subject authz.Subject, categoryID int64, filename string, size int64) (Upload, error) {
+	return s.create(ctx, subject, KindFile, filename, size, func(q *store.Queries) (limits.Rules, error) {
+		return s.rulesFor(ctx, q, subject, categoryID)
+	})
+}
+
+// create starts an upload of one kind. rules resolves, inside the
+// transaction, what the file has to fit.
+func (s *Service) create(ctx context.Context, subject authz.Subject, kind, filename string, size int64, rules func(q *store.Queries) (limits.Rules, error)) (Upload, error) {
 	if !authz.Can(subject, authz.CreateEntry) {
 		return Upload{}, ErrForbidden
 	}
@@ -195,11 +214,11 @@ func (s *Service) CreateIn(ctx context.Context, subject authz.Subject, categoryI
 	// same moment cannot both take the last free space of a quota.
 	err = db.InTx(ctx, s.db, func(tx *sql.Tx) error {
 		q := s.q.WithTx(tx)
-		rules, err := s.rulesFor(ctx, q, subject, categoryID)
+		place, err := rules(q)
 		if err != nil {
 			return err
 		}
-		if err := Check(rules, name, size); err != nil {
+		if err := Check(place, name, size); err != nil {
 			return err
 		}
 		open, err := q.CountOpenUploads(ctx, subject.UserID)
@@ -213,7 +232,7 @@ func (s *Service) CreateIn(ctx context.Context, subject authz.Subject, categoryI
 			return err
 		}
 		err = q.CreateUpload(ctx, store.CreateUploadParams{
-			ID: id, OwnerID: subject.UserID, Filename: name, Size: size, Now: s.now().Unix(),
+			ID: id, OwnerID: subject.UserID, Kind: kind, Filename: name, Size: size, Now: s.now().Unix(),
 		})
 		if err != nil {
 			return fmt.Errorf("create upload: %w", err)
@@ -492,13 +511,23 @@ func (s *Service) complete(ctx context.Context, row store.Upload, w *partWriter)
 	if err != nil {
 		return err
 	}
+	done := store.CompleteUploadParams{ID: row.ID, ContentType: contentType, Now: s.now().Unix()}
+	if row.Kind == KindImage {
+		// Checked while the file is still ours: what is not a picture
+		// never reaches the store.
+		info, err := s.probe(ctx, row.ID, path)
+		if err != nil {
+			return err
+		}
+		width, height := int64(info.Width), int64(info.Height)
+		done.Width, done.Height = &width, &height
+	}
 	blob := storage.Blob{Hash: hex.EncodeToString(w.hasher.Sum(nil)), Size: w.received}
 	if err := s.files.Adopt(ctx, path, blob); err != nil {
 		return err
 	}
-	err = s.q.CompleteUpload(ctx, store.CompleteUploadParams{
-		ID: row.ID, BlobHash: &blob.Hash, ContentType: contentType, Now: s.now().Unix(),
-	})
+	done.BlobHash = &blob.Hash
+	err = s.q.CompleteUpload(ctx, done)
 	if err != nil {
 		return fmt.Errorf("finish upload: %w", err)
 	}

@@ -715,6 +715,39 @@ mark {
   font-weight: var(--fw-semibold);
 }
 
+/* ---------- Pictures of an entry ---------- */
+
+/* Every picture sits in the same 16:10 box, so grids stay calm and nothing
+   shifts while pictures load. Square and portrait pictures are shown whole
+   inside it. */
+.picture-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.picture {
+  display: block;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-item);
+  background: var(--thumb);
+  overflow: hidden;
+}
+.picture picture { display: block; width: 100%; height: 100%; }
+.picture img,
+.picture-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.picture-whole img { object-fit: contain; }
+.picture-thumb {
+  display: block;
+  flex: 0 0 96px;
+  width: 96px;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-chip);
+  background: var(--thumb);
+  overflow: hidden;
+}
+
 /* ---------- Files and uploads ---------- */
 
 .file-list { margin: 0; padding: 0; list-style: none; }
@@ -774,5 +807,7 @@ mark {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* The second dropzone of a form (pictures) is lower than the one for files. */
+.dropzone-compact { padding: var(--space-3) var(--space-4); }
 .dropzone:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 

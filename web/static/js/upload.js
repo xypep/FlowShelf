@@ -1,10 +1,14 @@
-// FlowShelf – file uploads for the entry form (dropzone).
+// FlowShelf – uploads for the entry form (dropzones).
 //
 // Files are sent in pieces with the tus protocol (see internal/web/uploads.go):
 // a broken connection continues where it stopped, and a file that is chosen
 // again after the page was closed picks up its earlier upload. A finished
-// upload is added to the form as a hidden "upload" field; saving the form
-// attaches it to the entry.
+// upload is added to the form as a hidden field; saving the form attaches it
+// to the entry.
+//
+// A form can have several dropzones: one for the files of the entry, one for
+// its pictures (data-purpose="image", hidden field "image"). They share one
+// queue, so only one upload runs at a time.
 //
 // The script is loaded with the form and runs again when HTMX re-renders the
 // form, so it sets up every dropzone only once.
@@ -15,36 +19,44 @@
   var MAX_RETRIES = 8;           // consecutive failures before giving up
   var STORE_PREFIX = "flowshelf-upload:";
 
-  var zone = document.querySelector("[data-dropzone]:not([data-ready])");
-  if (!zone || !window.XMLHttpRequest || !window.File || !File.prototype.slice) return;
-  zone.setAttribute("data-ready", "");
-  zone.hidden = false;
-
-  var form = zone.closest("form");
-  var list = document.getElementById(zone.getAttribute("data-list"));
-  var picker = zone.querySelector("input[type=file]");
-  var status = document.getElementById(zone.getAttribute("data-status"));
-  var endpoint = zone.getAttribute("data-endpoint");
-  var rulesId = zone.getAttribute("data-rules");
+  if (!window.XMLHttpRequest || !window.File || !File.prototype.slice) return;
+  var zones = document.querySelectorAll("[data-dropzone]:not([data-ready])");
+  if (!zones.length) return;
 
   var queue = [];      // uploads waiting for their turn
   var current = null;  // the upload being sent
   var open = 0;        // uploads that are not finished, failed or removed
+  var places = [];     // the dropzones this run set up
 
-  // The size limit depends on the chosen category; the server replaces the
-  // element that carries it when the category changes.
-  function sizeLimit() {
-    var rules = document.getElementById(rulesId);
+  // A place is one dropzone with what belongs to it.
+  function Place(zone) {
+    this.zone = zone;
+    this.form = zone.closest("form");
+    this.list = document.getElementById(zone.getAttribute("data-list"));
+    this.picker = zone.querySelector("input[type=file]");
+    this.status = document.getElementById(zone.getAttribute("data-status"));
+    this.endpoint = zone.getAttribute("data-endpoint");
+    this.rulesId = zone.getAttribute("data-rules");
+    this.field = zone.getAttribute("data-field") || "upload";
+    this.purpose = zone.getAttribute("data-purpose") || "";
+    this.noun = zone.getAttribute("data-noun") || "file";
+    this.open = 0; // open uploads of this place
+  }
+
+  // The size limit can depend on the chosen category; the server replaces
+  // the element that carries it when the category changes.
+  Place.prototype.sizeLimit = function () {
+    var rules = document.getElementById(this.rulesId);
     return {
       bytes: rules ? Number(rules.getAttribute("data-max-bytes")) : Infinity,
       label: rules ? rules.getAttribute("data-max-label") : ""
     };
-  }
+  };
 
-  function chosenCategory() {
-    var field = form.elements.namedItem("category");
+  Place.prototype.chosenCategory = function () {
+    var field = this.form.elements.namedItem("category");
     return field && /^[0-9]+$/.test(field.value) ? field.value : "";
-  }
+  };
 
   function csrfToken() {
     try {
@@ -87,19 +99,23 @@
   }
 
   // The save buttons wait for running uploads: a form sent too early would
-  // lose the files that are still on their way.
+  // lose what is still on its way.
   function updateForm() {
     var busy = open > 0;
-    form.querySelectorAll(".entry-actions button[type=submit]").forEach(function (button) {
-      if (busy) {
-        button.setAttribute("data-upload-wait", "");
-        button.disabled = true;
-      } else if (button.hasAttribute("data-upload-wait")) {
-        button.removeAttribute("data-upload-wait");
-        button.disabled = false;
+    places.forEach(function (place) {
+      place.form.querySelectorAll(".entry-actions button[type=submit]").forEach(function (button) {
+        if (busy) {
+          button.setAttribute("data-upload-wait", "");
+          button.disabled = true;
+        } else if (button.hasAttribute("data-upload-wait")) {
+          button.removeAttribute("data-upload-wait");
+          button.disabled = false;
+        }
+      });
+      if (place.status) {
+        place.status.textContent = place.open > 0 ? "Uploading " + place.noun + "s. You can save when they are done." : "";
       }
     });
-    if (status) status.textContent = busy ? "Uploading files. You can save when they are done." : "";
   }
 
   window.addEventListener("beforeunload", function (event) {
@@ -111,9 +127,11 @@
 
   // ---- One upload -----------------------------------------------------------
 
-  function Upload(file) {
+  function Upload(place, file) {
+    this.place = place;
     this.file = file;
-    this.key = STORE_PREFIX + [file.name, file.size, file.lastModified].join("|");
+    // A picture and a file are different uploads, even of the same content.
+    this.key = STORE_PREFIX + (place.purpose ? place.purpose + ":" : "") + [file.name, file.size, file.lastModified].join("|");
     this.url = null;
     this.offset = 0;
     this.failures = 0;
@@ -140,8 +158,8 @@
     this.button.type = "button";
     this.button.addEventListener("click", function () { self.remove(); });
     this.row.appendChild(this.button);
-    list.appendChild(this.row);
-    list.hidden = false;
+    this.place.list.appendChild(this.row);
+    this.place.list.hidden = false;
   };
 
   Upload.prototype.progress = function (sent) {
@@ -168,9 +186,9 @@
   Upload.prototype.start = function () {
     var self = this;
     this.state = "sending";
-    var limit = sizeLimit();
+    var limit = this.place.sizeLimit();
     if (this.file.size > limit.bytes) {
-      this.fail("Larger than the limit of " + limit.label + " per file.");
+      this.fail("Larger than the limit of " + limit.label + " per " + this.place.noun + ".");
       return;
     }
     var earlier = recall(this.key);
@@ -187,9 +205,11 @@
     var self = this;
     this.offset = 0;
     var metadata = "filename " + base64(this.file.name);
-    var category = chosenCategory();
-    if (category) metadata += ",category " + base64(category);
-    this.request("POST", endpoint, {
+    var category = this.place.chosenCategory();
+    // Pictures have rules of their own; the category is about files.
+    if (this.place.purpose) metadata += ",purpose " + base64(this.place.purpose);
+    else if (category) metadata += ",category " + base64(category);
+    this.request("POST", this.place.endpoint, {
       "Upload-Length": String(this.file.size),
       "Upload-Metadata": metadata
     }, null, null, function (code, xhr) {
@@ -245,7 +265,7 @@
         // The server is somewhere else than we thought: ask and continue.
         self.resync(null);
       } else {
-        self.problem(code, function () { self.resync(function () { self.restart(); }); });
+        self.problem(code, function () { self.resync(function () { self.restart(); }); }, xhr);
       }
     });
   };
@@ -259,18 +279,18 @@
 
   // problem decides between trying again and giving up.
   // xhr is given where the server may explain a refusal (size, file type,
-  // storage): its text is shown as it is.
+  // storage, not a picture): its text is shown as it is.
   Upload.prototype.problem = function (code, retry, xhr) {
     var self = this;
-    if (code === 401 || code === 403) return this.fail("You are signed out or may not upload. Sign in and add the file again.");
+    if (code === 401 || code === 403) return this.fail("You are signed out or may not upload. Sign in and add the " + this.place.noun + " again.");
     if (code === 413 || code === 415) {
       var reason = xhr && xhr.responseText ? xhr.responseText.trim() : "";
-      return this.fail(reason || "This file cannot be uploaded here.");
+      return this.fail(reason || "This " + this.place.noun + " cannot be uploaded here.");
     }
     if (code === 404) return this.restart();
     if (code === 429 && this.failures === 0) this.note.textContent = "Too many uploads at once · Waiting";
     this.failures++;
-    if (this.failures > MAX_RETRIES) return this.fail("The connection keeps failing. Check it and add the file again to continue.");
+    if (this.failures > MAX_RETRIES) return this.fail("The connection keeps failing. Check it and add the " + this.place.noun + " again to continue.");
     var wait = Math.min(1000 * Math.pow(2, this.failures - 1), 30000);
     if (code !== 429) this.note.textContent = "Connection lost · Trying again";
     this.timer = setTimeout(function () {
@@ -285,13 +305,13 @@
     var id = this.url.slice(this.url.lastIndexOf("/") + 1);
     var field = el("input");
     field.type = "hidden";
-    field.name = "upload";
+    field.name = this.place.field;
     field.value = id;
     this.row.appendChild(field);
     this.row.classList.add("file-row-done");
     this.bar.remove();
     this.note.textContent = formatBytes(this.file.size) + " · Uploaded";
-    this.button.textContent = "Remove file";
+    this.button.textContent = "Remove " + this.place.noun;
     settle(this);
   };
 
@@ -300,7 +320,7 @@
     this.row.classList.add("file-row-failed");
     this.bar.remove();
     this.note.textContent = message;
-    this.button.textContent = "Remove file";
+    this.button.textContent = "Remove " + this.place.noun;
     settle(this);
   };
 
@@ -316,7 +336,7 @@
     var waiting = queue.indexOf(this);
     if (waiting >= 0) queue.splice(waiting, 1);
     if (was === "waiting" || was === "sending") settle(this);
-    if (!list.children.length) list.hidden = true;
+    if (!this.place.list.children.length) this.place.list.hidden = true;
   };
 
   function deleteUpload(url) {
@@ -330,6 +350,7 @@
   // settle is called once per upload when it stops being open.
   function settle(upload) {
     open--;
+    upload.place.open--;
     if (current === upload) current = null;
     updateForm();
     pump();
@@ -342,10 +363,11 @@
     current.start();
   }
 
-  function add(files) {
+  function add(place, files) {
     Array.prototype.forEach.call(files, function (file) {
       open++;
-      queue.push(new Upload(file));
+      place.open++;
+      queue.push(new Upload(place, file));
     });
     updateForm();
     pump();
@@ -353,34 +375,44 @@
 
   // ---- Wiring ---------------------------------------------------------------
 
-  picker.addEventListener("change", function () {
-    add(picker.files);
-    picker.value = ""; // the same file can be chosen again later
-  });
+  function setUp(zone) {
+    var place = new Place(zone);
+    if (!place.form || !place.list || !place.picker) return;
+    zone.setAttribute("data-ready", "");
+    zone.hidden = false;
+    places.push(place);
 
-  ["dragenter", "dragover"].forEach(function (name) {
-    zone.addEventListener(name, function (event) {
-      event.preventDefault();
-      zone.classList.add("dropzone-over");
+    place.picker.addEventListener("change", function () {
+      add(place, place.picker.files);
+      place.picker.value = ""; // the same file can be chosen again later
     });
-  });
-  ["dragleave", "drop"].forEach(function (name) {
-    zone.addEventListener(name, function (event) {
-      event.preventDefault();
-      zone.classList.remove("dropzone-over");
-    });
-  });
-  zone.addEventListener("drop", function (event) {
-    if (event.dataTransfer && event.dataTransfer.files.length) add(event.dataTransfer.files);
-  });
 
-  // Finished uploads the server rendered (the form came back with problems).
-  list.querySelectorAll("[data-upload-remove]").forEach(function (button) {
-    button.hidden = false;
-    button.addEventListener("click", function () {
-      deleteUpload(endpoint + "/" + button.getAttribute("data-upload-remove"));
-      button.closest("li").remove();
-      if (!list.children.length) list.hidden = true;
+    ["dragenter", "dragover"].forEach(function (name) {
+      zone.addEventListener(name, function (event) {
+        event.preventDefault();
+        zone.classList.add("dropzone-over");
+      });
     });
-  });
+    ["dragleave", "drop"].forEach(function (name) {
+      zone.addEventListener(name, function (event) {
+        event.preventDefault();
+        zone.classList.remove("dropzone-over");
+      });
+    });
+    zone.addEventListener("drop", function (event) {
+      if (event.dataTransfer && event.dataTransfer.files.length) add(place, event.dataTransfer.files);
+    });
+
+    // Finished uploads the server rendered (the form came back with problems).
+    place.list.querySelectorAll("[data-upload-remove]").forEach(function (button) {
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        deleteUpload(place.endpoint + "/" + button.getAttribute("data-upload-remove"));
+        button.closest("li").remove();
+        if (!place.list.children.length) place.list.hidden = true;
+      });
+    });
+  }
+
+  Array.prototype.forEach.call(zones, setUp);
 })();

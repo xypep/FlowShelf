@@ -1,11 +1,15 @@
 package templates
 
 import (
+	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
+
+	"github.com/xypep/flowshelf/internal/images"
 )
 
 // EntryURL is the address of an entry page.
@@ -98,6 +102,12 @@ type EntryForm struct {
 	Uploads []EntryFormUpload
 	// Upload are the rules for files in the chosen category.
 	Upload UploadHintData
+	// Images are the pictures the entry already shows, ImageUploads
+	// finished picture uploads that are added when the form is saved.
+	Images       []EntryFormImage
+	ImageUploads []EntryFormUpload
+	// ImageRules are the rules for one picture.
+	ImageRules UploadHintData
 	// Storage says how much of their quota the member uses; empty when
 	// their role has no quota.
 	Storage string
@@ -114,6 +124,23 @@ type EntryFormFile struct {
 	Size int64
 	// Remove is the state of its "Remove" checkbox.
 	Remove bool
+}
+
+// EntryFormImage is a picture of the entry in the edit form.
+type EntryFormImage struct {
+	ID            int64
+	Size          int64
+	Width, Height int64
+	Thumbnail     Picture
+	// Remove is the state of its "Remove" checkbox, Cover that of its
+	// "Cover" choice.
+	Remove bool
+	Cover  bool
+}
+
+// Measurements describes the picture: "1920 × 1080 px · 1.2 MB".
+func (i EntryFormImage) Measurements() string {
+	return fmt.Sprintf("%d × %d px · %s", i.Width, i.Height, FormatBytes(i.Size))
 }
 
 // EntryFormUpload is a finished upload waiting in the form.
@@ -274,6 +301,7 @@ type EntryView struct {
 	Tags            []string
 	Videos          []EntryVideo
 	Files           []EntryFile
+	Pictures        []Picture
 	CanEdit         bool
 }
 
@@ -299,4 +327,67 @@ type UploadHintData struct {
 	MaxBytes int64
 	// Types are the allowed file endings ("zip, png"); empty = every type.
 	Types string
+}
+
+// ---- Pictures ---------------------------------------------------------------
+
+// EntryImageURL is the address of one preview of a picture of an entry.
+func EntryImageURL(entryID, imageID int64, variant images.Variant, format images.Format) string {
+	return fmt.Sprintf("%s/images/%d/%s.%s", EntryURL(entryID), imageID, variant.Name, format)
+}
+
+// Picture is a picture of an entry, ready for a <picture> element in the
+// 16:10 box of cards and grids. Browsers pick AVIF when they can and the
+// size that fits the screen.
+type Picture struct {
+	// AVIF and WebP are the srcset values of the card sizes.
+	AVIF, WebP string
+	// Src is the picture for browsers that do not choose themselves.
+	Src string
+	// Full is the large, uncut picture.
+	Full string
+	// Whole pictures (square, portrait) are shown inside the box with
+	// space at the sides instead of filling it.
+	Whole bool
+}
+
+// pictureSizes tells browsers how wide a picture is shown in the grid of
+// the entry page: one column on phones, two on tablets, columns of about
+// 250px beside the details on wide screens.
+const pictureSizes = "(min-width: 1040px) 260px, (min-width: 640px) 45vw, 92vw"
+
+// PictureOf describes the picture imageID of an entry; width and height are
+// the measurements of the original.
+func PictureOf(entryID, imageID int64, width, height int) Picture {
+	info := images.Info{Width: width, Height: height}
+	p := Picture{
+		Src:   EntryImageURL(entryID, imageID, images.Card640, images.WebP),
+		Full:  EntryImageURL(entryID, imageID, images.Full1920, images.WebP),
+		Whole: images.Whole(width, height),
+	}
+	p.AVIF = cardSet(entryID, imageID, info, images.AVIF)
+	p.WebP = cardSet(entryID, imageID, info, images.WebP)
+	return p
+}
+
+// cardSet lists the card sizes of a picture as a srcset. Each is described
+// by the width of the 16:10 box it fills, which is what the sizes attribute
+// talks about: for a picture that is shown whole (and so is narrower than
+// its box) that is more than its own width. A small picture is not
+// enlarged, so its larger sizes are all the same: they are left out.
+func cardSet(entryID, imageID int64, info images.Info, format images.Format) string {
+	var set []string
+	last := 0
+	for _, variant := range images.CardVariants {
+		fills, h := variant.Size(info)
+		if images.Whole(info.Width, info.Height) {
+			fills = h * variant.Width / variant.Height
+		}
+		if fills <= last {
+			break
+		}
+		last = fills
+		set = append(set, fmt.Sprintf("%s %dw", EntryImageURL(entryID, imageID, variant, format), fills))
+	}
+	return strings.Join(set, ", ")
 }

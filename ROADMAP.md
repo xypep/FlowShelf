@@ -83,7 +83,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Test mit großer Datei (mehrere hundert MB, synthetisch) und simuliertem Abbruch; RAM bleibt flach.
 - [x] **3.3 Limits & Kontingente.** Globales Limit (Config), Limit pro Kategorie, Kontingent pro Rolle, erlaubte Dateitypen.
   - DoD: Tests für jede Grenze.
-- [ ] **3.4 Bild-Pipeline.** libvips: Vorschaubilder in mehreren Größen als AVIF + WebP, 16:10-Zuschnitt für Karten, EXIF entfernen. Video/Audio werden **nicht** neu kodiert.
+- [x] **3.4 Bild-Pipeline.** libvips: Vorschaubilder in mehreren Größen als AVIF + WebP, 16:10-Zuschnitt für Karten, EXIF entfernen. Video/Audio werden **nicht** neu kodiert.
   - DoD: Tests mit Beispielbildern; Ausgabegrößen geprüft.
 - [ ] **3.5 Downloads.** HTTP Range (fortsetzbar), korrekte Header, Download-Zähler, Prüfung von Rechten + „Download ohne Konto“.
   - DoD: Tests für Range-Requests und Rechte.

@@ -108,6 +108,7 @@ templ entryForm(p Page, f EntryForm) {
 		@EntryFieldset(f.FieldsLegend, f.Fields)
 		@TagsField(f.Tags, f.Errors["tags"])
 		@entryFiles(f)
+		@entryImages(f)
 		<div class={ "field", templ.KV("has-error", f.Errors["videos"] != "") }>
 			<label for="f-videos">YouTube links <span class="optional">(optional)</span></label>
 			<textarea
@@ -256,14 +257,104 @@ templ entryFiles(f EntryForm) {
 			<p class="hint" id="f-files-storage">{ f.Storage }</p>
 		}
 		<noscript>
-			<p class="hint">Adding files needs JavaScript. Everything else on this page works without.</p>
+			<p class="hint">Adding files and pictures needs JavaScript. Everything else on this page works without.</p>
 		</noscript>
 		<p class="hint" id="f-files-status" role="status"></p>
 		if f.Errors["files"] != "" {
 			<span class="field-error" id="f-files-error">{ f.Errors["files"] }</span>
 		}
+	</div>
+}
+
+// entryImages is the pictures part of the entry form: the pictures the
+// entry shows (each with "Remove", and a choice of the cover), finished
+// picture uploads waiting to be saved, and a dropzone of their own.
+templ entryImages(f EntryForm) {
+	<div class={ "field", templ.KV("has-error", f.Errors["images"] != "") } role="group" aria-labelledby="f-images-label">
+		<span class="label" id="f-images-label">Preview images <span class="optional">(optional)</span></span>
+		if len(f.Images) > 0 {
+			<ul class="file-list">
+				for i, image := range f.Images {
+					<li class="file-row file-row-done">
+						@pictureThumb(image.Thumbnail)
+						<div class="file-row-main">
+							<span class="file-name">Picture { strconv.Itoa(i + 1) }</span>
+							<span class="file-note num">{ image.Measurements() }</span>
+						</div>
+						if len(f.Images) > 1 {
+							<label class="check">
+								<input type="radio" name="cover" value={ strconv.FormatInt(image.ID, 10) } checked?={ image.Cover }/>
+								<span>Cover<span class="visually-hidden">{ ": picture " + strconv.Itoa(i+1) }</span></span>
+							</label>
+						}
+						<label class="check">
+							<input type="checkbox" name="remove_image" value={ strconv.FormatInt(image.ID, 10) } checked?={ image.Remove }/>
+							<span>Remove<span class="visually-hidden">{ " picture " + strconv.Itoa(i+1) }</span></span>
+						</label>
+					</li>
+				}
+			</ul>
+		}
+		<ul class="file-list" id="f-image-list" hidden?={ len(f.ImageUploads) == 0 }>
+			for _, upload := range f.ImageUploads {
+				<li class="file-row file-row-done">
+					<div class="file-row-main">
+						<span class="file-name">{ upload.Name }</span>
+						<span class="file-note num">{ FormatBytes(upload.Size) } · Uploaded</span>
+					</div>
+					<input type="hidden" name="image" value={ upload.ID }/>
+					<button class="btn btn-secondary btn-sm" type="button" data-upload-remove={ upload.ID } hidden>Remove picture</button>
+				</li>
+			}
+		</ul>
+		<div
+			class="dropzone dropzone-compact"
+			data-dropzone
+			data-endpoint={ UploadsPath }
+			data-list="f-image-list"
+			data-status="f-images-status"
+			data-rules="f-images-hint"
+			data-field="image"
+			data-purpose="image"
+			data-noun="picture"
+			hidden
+		>
+			<p class="dropzone-text">
+				Drop pictures here or
+				<label class="dropzone-browse" for="f-images">browse</label>
+			</p>
+			<input
+				class="visually-hidden"
+				type="file"
+				id="f-images"
+				multiple
+				accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+				aria-describedby="f-images-hint"
+			/>
+			<p
+				class="hint"
+				id="f-images-hint"
+				data-max-bytes={ strconv.FormatInt(f.ImageRules.MaxBytes, 10) }
+				data-max-label={ FormatBytes(f.ImageRules.MaxBytes) }
+			>
+				JPEG, PNG, WebP, GIF or AVIF, up to { FormatBytes(f.ImageRules.MaxBytes) } each. The first picture is the cover.
+			</p>
+		</div>
+		<p class="hint" id="f-images-status" role="status"></p>
+		if f.Errors["images"] != "" {
+			<span class="field-error" id="f-images-error">{ f.Errors["images"] }</span>
+		}
 		<script src={ static.URL("js/upload.js") } defer></script>
 	</div>
+}
+
+// pictureThumb is a small picture of an entry in a list row.
+templ pictureThumb(p Picture) {
+	<picture class={ "picture-thumb", templ.KV("picture-whole", p.Whole) }>
+		<source type="image/avif" srcset={ p.AVIF } sizes="96px"/>
+		<source type="image/webp" srcset={ p.WebP } sizes="96px"/>
+		<img src={ p.Src } alt="" width="96" height="60" loading="lazy" decoding="async"/>
+	</picture>
 }
 
 // UploadHint tells the rules for files in the chosen category. The script
@@ -578,6 +669,34 @@ templ EntryPage(p Page, v EntryView) {
 			</header>
 			<div class="split">
 				<div class="split-main stack">
+					if len(v.Pictures) > 0 {
+						<section class="panel" aria-labelledby="pictures-h">
+							<h2 class="panel-title" id="pictures-h">Pictures <span class="count">{ strconv.Itoa(len(v.Pictures)) }</span></h2>
+							<ul class="picture-grid">
+								for i, picture := range v.Pictures {
+									<li>
+										<a class={ "picture", templ.KV("picture-whole", picture.Whole) } href={ templ.SafeURL(picture.Full) }>
+											<picture>
+												<source type="image/avif" srcset={ picture.AVIF } sizes={ pictureSizes }/>
+												<source type="image/webp" srcset={ picture.WebP } sizes={ pictureSizes }/>
+												<img
+													src={ picture.Src }
+													alt={ "Picture " + strconv.Itoa(i+1) + " of " + v.Title }
+													width="640"
+													height="400"
+													if i > 0 {
+														loading="lazy"
+													}
+													decoding="async"
+												/>
+											</picture>
+											<span class="visually-hidden">(opens the full picture)</span>
+										</a>
+									</li>
+								}
+							</ul>
+						</section>
+					}
 					<section class="panel" aria-labelledby="desc-h">
 						<h2 class="panel-title" id="desc-h">Description</h2>
 						if v.DescriptionHTML != "" {

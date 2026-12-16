@@ -27,6 +27,8 @@ type fileChanges struct {
 	attach []store.Upload
 	// remove are IDs of files of this entry.
 	remove []int64
+	// added is the size of the attached files in bytes.
+	added int64
 }
 
 // filePlace describes where the files of a form will live: which entry,
@@ -81,7 +83,6 @@ func ruleProblem(name string, err error) string {
 // database failures are returned.
 func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, place filePlace, in Input, errs validation.Errors) (fileChanges, error) {
 	var changes fileChanges
-	var added int64
 	var broken []string // one sentence per file that breaks a rule
 	check := func(name string, size int64) {
 		if !place.limited {
@@ -100,7 +101,8 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, pl
 		// Only the member's own uploads count: someone else's is "gone" too.
 		row, err := uploads.Own(ctx, q, subject, id)
 		switch {
-		case errors.Is(err, uploads.ErrNotFound):
+		// A picture upload is not a file: it was checked by other rules.
+		case errors.Is(err, uploads.ErrNotFound), err == nil && row.Kind != uploads.KindFile:
 			errs.Add(filesField, "An uploaded file is no longer available. Add it again.")
 		case err != nil:
 			return changes, err
@@ -110,7 +112,7 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, pl
 			// The upload was checked when it started, but possibly for
 			// another category, or before the rules changed.
 			check(row.Filename, row.Size)
-			added += row.Size
+			changes.added += row.Size
 			changes.attach = append(changes.attach, row)
 		}
 	}
@@ -141,17 +143,6 @@ func checkFiles(ctx context.Context, q *store.Queries, subject authz.Subject, pl
 	}
 	if kept+len(changes.attach) > MaxFiles {
 		errs.Add(filesField, fmt.Sprintf("An entry can hold at most %d files.", MaxFiles))
-	}
-	// A member's own uploads already count for them. Files added to someone
-	// else's entry (by a moderator) move into the owner's storage.
-	if added > 0 && place.ownerID != subject.UserID {
-		err := uploads.CheckQuota(ctx, q, place.ownerID, added)
-		switch {
-		case errors.Is(err, uploads.ErrQuotaExceeded):
-			errs.Add(filesField, "The owner of this entry does not have enough storage left for these files.")
-		case err != nil:
-			return changes, err
-		}
 	}
 	return changes, nil
 }

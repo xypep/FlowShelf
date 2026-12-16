@@ -1,6 +1,6 @@
 -- name: CreateUpload :exec
-INSERT INTO uploads (id, owner_id, filename, size, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(owner_id), sqlc.arg(filename), sqlc.arg(size), sqlc.arg(now), sqlc.arg(now));
+INSERT INTO uploads (id, owner_id, kind, filename, size, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(owner_id), sqlc.arg(kind), sqlc.arg(filename), sqlc.arg(size), sqlc.arg(now), sqlc.arg(now));
 
 -- name: GetUpload :one
 SELECT * FROM uploads WHERE id = ?;
@@ -13,6 +13,7 @@ WHERE id = sqlc.arg(id) AND blob_hash IS NULL;
 -- name: CompleteUpload :exec
 UPDATE uploads
 SET blob_hash = sqlc.arg(blob_hash), content_type = sqlc.arg(content_type),
+    width = sqlc.arg(width), height = sqlc.arg(height),
     hash_state = NULL, updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND blob_hash IS NULL AND received = size;
 
@@ -48,10 +49,36 @@ SELECT COUNT(*) FROM entry_files WHERE entry_id = ?;
 -- name: EntryFileNames :many
 SELECT name FROM entry_files WHERE entry_id = ?;
 
+-- name: AddEntryImage :one
+INSERT INTO entry_images (entry_id, blob_hash, size, width, height, position, created_at)
+VALUES (sqlc.arg(entry_id), sqlc.arg(blob_hash), sqlc.arg(size), sqlc.arg(width), sqlc.arg(height),
+        (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_images i WHERE i.entry_id = sqlc.arg(entry_id)),
+        sqlc.arg(now))
+RETURNING *;
+
+-- name: ListEntryImages :many
+SELECT * FROM entry_images WHERE entry_id = ? ORDER BY position, id;
+
+-- name: GetEntryImage :one
+SELECT * FROM entry_images WHERE id = sqlc.arg(id) AND entry_id = sqlc.arg(entry_id);
+
+-- name: DeleteEntryImage :execrows
+DELETE FROM entry_images WHERE id = sqlc.arg(id) AND entry_id = sqlc.arg(entry_id);
+
+-- name: MoveEntryImageFirst :exec
+-- The picture with the lowest position is the cover of its entry.
+UPDATE entry_images
+SET position = (SELECT MIN(position) - 1 FROM entry_images i WHERE i.entry_id = sqlc.arg(entry_id))
+WHERE entry_images.id = sqlc.arg(id) AND entry_images.entry_id = sqlc.arg(entry_id);
+
+-- name: CountImagesOfBlob :one
+SELECT COUNT(*) FROM entry_images WHERE blob_hash = ?;
+
 -- name: StorageUsedByUser :one
--- What counts against a member's quota: the files of their entries and
--- their uploads, finished or not, at their full declared size.
+-- What counts against a member's quota: the files and pictures of their
+-- entries and their uploads, finished or not, at their full declared size.
 SELECT CAST(
     COALESCE((SELECT SUM(f.size) FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE e.owner_id = sqlc.arg(user_id)), 0)
+  + COALESCE((SELECT SUM(i.size) FROM entry_images i JOIN entries e ON e.id = i.entry_id WHERE e.owner_id = sqlc.arg(user_id)), 0)
   + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = sqlc.arg(user_id)), 0)
 AS INTEGER) AS used;

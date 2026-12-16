@@ -63,7 +63,12 @@ func (s *Server) handleUploadCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	meta := uploadMetadata(r.Header.Get("Upload-Metadata"))
-	upload, err := s.uploads.CreateIn(r.Context(), subject(r), positiveID(meta["category"]), meta["filename"], size)
+	var upload uploads.Upload
+	if meta["purpose"] == uploads.KindImage {
+		upload, err = s.uploads.CreatePicture(r.Context(), subject(r), meta["filename"], size)
+	} else {
+		upload, err = s.uploads.CreateIn(r.Context(), subject(r), positiveID(meta["category"]), meta["filename"], size)
+	}
 	if err != nil {
 		s.uploadError(w, r, "create upload", err)
 		return
@@ -74,10 +79,10 @@ func (s *Server) handleUploadCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 // uploadMetadata decodes the tus Upload-Metadata header: comma-separated
-// pairs of a key and a base64 value. FlowShelf reads "filename" and
+// pairs of a key and a base64 value. FlowShelf reads "filename",
 // "category" (the ID of the category the entry form shows, so the rules of
-// that category apply from the start). Pairs that cannot be decoded are
-// skipped.
+// that category apply from the start) and "purpose" ("image" for a picture
+// of the entry instead of a file). Pairs that cannot be decoded are skipped.
 func uploadMetadata(header string) map[string]string {
 	values := map[string]string{}
 	for _, pair := range strings.Split(header, ",") {
@@ -149,7 +154,8 @@ func (s *Server) uploadError(w http.ResponseWriter, r *http.Request, action stri
 	case errors.As(err, &broken):
 		// The text is shown to the member next to the file.
 		status, text = http.StatusRequestEntityTooLarge, broken.Message()
-		if errors.Is(err, uploads.ErrTypeNotAllowed) {
+		if !errors.Is(err, uploads.ErrTooLarge) && !errors.Is(err, uploads.ErrQuotaExceeded) {
+			// The wrong type, or not the picture it claims to be.
 			status = http.StatusUnsupportedMediaType
 		}
 	case errors.Is(err, uploads.ErrNotFound):

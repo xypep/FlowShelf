@@ -58,6 +58,8 @@ type Entry struct {
 	Videos []string
 	// Files are the files of the entry in the order they were added.
 	Files []store.EntryFile
+	// Images are the pictures of the entry; the first one is its cover.
+	Images []store.EntryImage
 }
 
 // Published reports whether the entry has left the draft state.
@@ -88,6 +90,12 @@ type Input struct {
 	// belong to the acting member. RemoveFiles are IDs of files to drop.
 	Uploads     []string
 	RemoveFiles []int64
+	// Images are IDs of finished picture uploads to show on the entry,
+	// RemoveImages IDs of pictures to drop. Cover names a picture of the
+	// entry that becomes its first one (0 keeps the order).
+	Images       []string
+	RemoveImages []int64
+	Cover        int64
 	// Form carries the inputs of the category's fields (see fields.Parse).
 	Form url.Values
 	// Publish saves the entry as published; otherwise it is a draft, which
@@ -212,7 +220,8 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 	})
 }
 
-// Delete removes an entry with its field values, tags and video links.
+// Delete removes an entry with its field values, tags, video links, files
+// and pictures.
 func (s *Service) Delete(ctx context.Context, subject authz.Subject, id int64) error {
 	return db.InTx(ctx, s.db, func(tx *sql.Tx) error {
 		q := s.q.WithTx(tx)
@@ -268,6 +277,9 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 	if entry.Files, err = s.q.ListEntryFiles(ctx, id); err != nil {
 		return Entry{}, fmt.Errorf("list entry files: %w", err)
 	}
+	if entry.Images, err = s.q.ListEntryImages(ctx, id); err != nil {
+		return Entry{}, fmt.Errorf("list entry pictures: %w", err)
+	}
 	return entry, nil
 }
 
@@ -313,6 +325,7 @@ type checked struct {
 	tags                    []string
 	videos                  []string
 	files                   fileChanges
+	images                  imageChanges
 }
 
 // validate cleans the input and reports every problem at once, keyed by
@@ -362,6 +375,12 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, subject authz.
 		return out, err
 	}
 	if out.files, err = checkFiles(ctx, q, subject, place, in, errs); err != nil {
+		return out, err
+	}
+	if out.images, err = checkImages(ctx, q, subject, place, in, errs); err != nil {
+		return out, err
+	}
+	if err := checkOwnerQuota(ctx, q, subject, place, out.files, out.images, errs); err != nil {
 		return out, err
 	}
 
@@ -426,6 +445,9 @@ func saveParts(ctx context.Context, q *store.Queries, id int64, c checked, now i
 		return err
 	}
 	if err := saveFiles(ctx, q, id, c.files, now); err != nil {
+		return err
+	}
+	if err := saveImages(ctx, q, id, c.images, now); err != nil {
 		return err
 	}
 	if err := tags.Set(ctx, q, id, c.tags); err != nil {

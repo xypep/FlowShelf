@@ -49,6 +49,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 		s.log.Info("file store cleaned up", "contents", report.Blobs, "bytes", report.Bytes,
 			"stray_files", report.Strays, "temporary_files", report.Temp)
 	}
+	s.cleanImageCache(ctx)
 	if rebuilt, err := s.entries.SyncSearchIndex(ctx); err != nil {
 		s.log.Error("check the search index", "error", err)
 	} else if rebuilt {

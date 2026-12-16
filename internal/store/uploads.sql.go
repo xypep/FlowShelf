@@ -49,16 +49,59 @@ func (q *Queries) AddEntryFile(ctx context.Context, arg AddEntryFileParams) (Ent
 	return i, err
 }
 
+const addEntryImage = `-- name: AddEntryImage :one
+INSERT INTO entry_images (entry_id, blob_hash, size, width, height, position, created_at)
+VALUES (?1, ?2, ?3, ?4, ?5,
+        (SELECT COALESCE(MAX(position), -1) + 1 FROM entry_images i WHERE i.entry_id = ?1),
+        ?6)
+RETURNING id, entry_id, blob_hash, size, width, height, position, created_at
+`
+
+type AddEntryImageParams struct {
+	EntryID  int64
+	BlobHash string
+	Size     int64
+	Width    int64
+	Height   int64
+	Now      int64
+}
+
+func (q *Queries) AddEntryImage(ctx context.Context, arg AddEntryImageParams) (EntryImage, error) {
+	row := q.db.QueryRowContext(ctx, addEntryImage,
+		arg.EntryID,
+		arg.BlobHash,
+		arg.Size,
+		arg.Width,
+		arg.Height,
+		arg.Now,
+	)
+	var i EntryImage
+	err := row.Scan(
+		&i.ID,
+		&i.EntryID,
+		&i.BlobHash,
+		&i.Size,
+		&i.Width,
+		&i.Height,
+		&i.Position,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const completeUpload = `-- name: CompleteUpload :exec
 UPDATE uploads
 SET blob_hash = ?1, content_type = ?2,
-    hash_state = NULL, updated_at = ?3
-WHERE id = ?4 AND blob_hash IS NULL AND received = size
+    width = ?3, height = ?4,
+    hash_state = NULL, updated_at = ?5
+WHERE id = ?6 AND blob_hash IS NULL AND received = size
 `
 
 type CompleteUploadParams struct {
 	BlobHash    *string
 	ContentType string
+	Width       *int64
+	Height      *int64
 	Now         int64
 	ID          string
 }
@@ -67,6 +110,8 @@ func (q *Queries) CompleteUpload(ctx context.Context, arg CompleteUploadParams) 
 	_, err := q.db.ExecContext(ctx, completeUpload,
 		arg.BlobHash,
 		arg.ContentType,
+		arg.Width,
+		arg.Height,
 		arg.Now,
 		arg.ID,
 	)
@@ -79,6 +124,17 @@ SELECT COUNT(*) FROM entry_files WHERE entry_id = ?
 
 func (q *Queries) CountEntryFiles(ctx context.Context, entryID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countEntryFiles, entryID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countImagesOfBlob = `-- name: CountImagesOfBlob :one
+SELECT COUNT(*) FROM entry_images WHERE blob_hash = ?
+`
+
+func (q *Queries) CountImagesOfBlob(ctx context.Context, blobHash string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countImagesOfBlob, blobHash)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -97,13 +153,14 @@ func (q *Queries) CountOpenUploads(ctx context.Context, ownerID int64) (int64, e
 }
 
 const createUpload = `-- name: CreateUpload :exec
-INSERT INTO uploads (id, owner_id, filename, size, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+INSERT INTO uploads (id, owner_id, kind, filename, size, created_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
 `
 
 type CreateUploadParams struct {
 	ID       string
 	OwnerID  int64
+	Kind     string
 	Filename string
 	Size     int64
 	Now      int64
@@ -113,6 +170,7 @@ func (q *Queries) CreateUpload(ctx context.Context, arg CreateUploadParams) erro
 	_, err := q.db.ExecContext(ctx, createUpload,
 		arg.ID,
 		arg.OwnerID,
+		arg.Kind,
 		arg.Filename,
 		arg.Size,
 		arg.Now,
@@ -131,6 +189,23 @@ type DeleteEntryFileParams struct {
 
 func (q *Queries) DeleteEntryFile(ctx context.Context, arg DeleteEntryFileParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteEntryFile, arg.ID, arg.EntryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteEntryImage = `-- name: DeleteEntryImage :execrows
+DELETE FROM entry_images WHERE id = ?1 AND entry_id = ?2
+`
+
+type DeleteEntryImageParams struct {
+	ID      int64
+	EntryID int64
+}
+
+func (q *Queries) DeleteEntryImage(ctx context.Context, arg DeleteEntryImageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteEntryImage, arg.ID, arg.EntryID)
 	if err != nil {
 		return 0, err
 	}
@@ -196,8 +271,33 @@ func (q *Queries) GetEntryFile(ctx context.Context, id int64) (EntryFile, error)
 	return i, err
 }
 
+const getEntryImage = `-- name: GetEntryImage :one
+SELECT id, entry_id, blob_hash, size, width, height, position, created_at FROM entry_images WHERE id = ?1 AND entry_id = ?2
+`
+
+type GetEntryImageParams struct {
+	ID      int64
+	EntryID int64
+}
+
+func (q *Queries) GetEntryImage(ctx context.Context, arg GetEntryImageParams) (EntryImage, error) {
+	row := q.db.QueryRowContext(ctx, getEntryImage, arg.ID, arg.EntryID)
+	var i EntryImage
+	err := row.Scan(
+		&i.ID,
+		&i.EntryID,
+		&i.BlobHash,
+		&i.Size,
+		&i.Width,
+		&i.Height,
+		&i.Position,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getUpload = `-- name: GetUpload :one
-SELECT id, owner_id, filename, size, received, hash_state, blob_hash, content_type, created_at, updated_at FROM uploads WHERE id = ?
+SELECT id, owner_id, filename, size, received, hash_state, blob_hash, content_type, created_at, updated_at, kind, width, height FROM uploads WHERE id = ?
 `
 
 func (q *Queries) GetUpload(ctx context.Context, id string) (Upload, error) {
@@ -214,6 +314,9 @@ func (q *Queries) GetUpload(ctx context.Context, id string) (Upload, error) {
 		&i.ContentType,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.Width,
+		&i.Height,
 	)
 	return i, err
 }
@@ -238,6 +341,42 @@ func (q *Queries) ListEntryFiles(ctx context.Context, entryID int64) ([]EntryFil
 			&i.Name,
 			&i.Size,
 			&i.ContentType,
+			&i.Position,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEntryImages = `-- name: ListEntryImages :many
+SELECT id, entry_id, blob_hash, size, width, height, position, created_at FROM entry_images WHERE entry_id = ? ORDER BY position, id
+`
+
+func (q *Queries) ListEntryImages(ctx context.Context, entryID int64) ([]EntryImage, error) {
+	rows, err := q.db.QueryContext(ctx, listEntryImages, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EntryImage{}
+	for rows.Next() {
+		var i EntryImage
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.BlobHash,
+			&i.Size,
+			&i.Width,
+			&i.Height,
 			&i.Position,
 			&i.CreatedAt,
 		); err != nil {
@@ -286,6 +425,23 @@ func (q *Queries) ListIdleUploads(ctx context.Context, arg ListIdleUploadsParams
 	return items, nil
 }
 
+const moveEntryImageFirst = `-- name: MoveEntryImageFirst :exec
+UPDATE entry_images
+SET position = (SELECT MIN(position) - 1 FROM entry_images i WHERE i.entry_id = ?1)
+WHERE entry_images.id = ?2 AND entry_images.entry_id = ?1
+`
+
+type MoveEntryImageFirstParams struct {
+	EntryID int64
+	ID      int64
+}
+
+// The picture with the lowest position is the cover of its entry.
+func (q *Queries) MoveEntryImageFirst(ctx context.Context, arg MoveEntryImageFirstParams) error {
+	_, err := q.db.ExecContext(ctx, moveEntryImageFirst, arg.EntryID, arg.ID)
+	return err
+}
+
 const saveUploadProgress = `-- name: SaveUploadProgress :exec
 UPDATE uploads
 SET received = ?1, hash_state = ?2, updated_at = ?3
@@ -312,12 +468,13 @@ func (q *Queries) SaveUploadProgress(ctx context.Context, arg SaveUploadProgress
 const storageUsedByUser = `-- name: StorageUsedByUser :one
 SELECT CAST(
     COALESCE((SELECT SUM(f.size) FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE e.owner_id = ?1), 0)
+  + COALESCE((SELECT SUM(i.size) FROM entry_images i JOIN entries e ON e.id = i.entry_id WHERE e.owner_id = ?1), 0)
   + COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.owner_id = ?1), 0)
 AS INTEGER) AS used
 `
 
-// What counts against a member's quota: the files of their entries and
-// their uploads, finished or not, at their full declared size.
+// What counts against a member's quota: the files and pictures of their
+// entries and their uploads, finished or not, at their full declared size.
 func (q *Queries) StorageUsedByUser(ctx context.Context, userID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, storageUsedByUser, userID)
 	var used int64
