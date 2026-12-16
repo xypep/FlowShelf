@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 0.4 HTTP-Server & Frontend-Basis
+- **Gemacht:** Paket `internal/web` (chi-Router, Security-Header inkl. CSP mit Hash fürs Theme-Snippet, Request-Log, Recover, gzip/Brotli), `templ`-Layout mit Navbar-Platzhalter, `web/static` eingebettet mit versionierten URLs und Cache-Headern, HTMX 2.0.11 lokal (0BSD), `base.css` mit allen Tokens (hell + dunkel), `/healthz`, Fehlerseiten, Server-Start mit Graceful Shutdown und `healthcheck`-Kommando. Entscheidung D-4.
+- **Geprüft:** `go vet ./...` sauber; `go test ./...` ok: `GET /` (200, `text/html; charset=utf-8`, Layout), Security-Header + CSP, HSTS nur bei https, keine externen/Inline-Ressourcen außer Theme-Snippet, Theme-Cookie, Assets (Cache, ETag/304, 404, Pfad-Traversal), gzip + Brotli, `/healthz` (200/503), 404/405, echter Start + Healthcheck + Shutdown. Zusätzlich im Browser (Chromium) hell und dunkel geladen: keine Konsolenfehler, keine externen Requests, HTMX aktiv.
+- **Auffälligkeiten:** keine
+
 ### 2026-12-16 – 0.3 Datenbank
 - **Gemacht:** Paket `internal/db`: `Open` (WAL, `foreign_keys`, `busy_timeout=5000`, `BEGIN IMMEDIATE`), Migrationssystem (`migrations/NNNN_name.sql`, eingebettet, automatisch, je Datei eine Transaktion, Schutz vor Lücken/Duplikaten/Downgrade), `InTx`-Helfer. Typsicherer Zugriff mit `sqlc` → `internal/store`. Erste Migration `0001_settings`. Entscheidung D-3.
 - **Geprüft:** `go vet ./...` sauber; `go test ./...` ok: Pragmas, Foreign Keys auf allen Pool-Verbindungen, FTS5 verfügbar, frische DB, bestehende DB (Daten bleiben, nur neue Migration läuft), 3× idempotent, fehlgeschlagene Migration rollt zurück, eingebettete Migrationen, Settings-Round-Trip über `sqlc`-Code.

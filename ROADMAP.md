@@ -35,7 +35,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: Unit-Tests für Defaults, Overrides, ungültige Werte. Beispiel-Config `deploy/flowshelf.example.toml`.
 - [x] **0.3 Datenbank.** SQLite (WAL, Foreign Keys an, Busy-Timeout), Migrationssystem (versionierte SQL-Dateien, beim Start automatisch), typsicherer Zugriff (`sqlc` oder gleichwertig).
   - DoD: Migrationen laufen idempotent; Test mit frischer und bestehender DB.
-- [ ] **0.4 HTTP-Server & Frontend-Basis.** Router (`chi`), `templ`, **HTMX lokal vendored** (kein CDN), `base.css` mit allen Design-Tokens aus dem Design-Guide (hell + dunkel), Layout-Template mit Navbar-Platzhalter, statische Dateien mit Cache-Headern + gzip/brotli, Security-Header (CSP ohne Inline-Skripte außer dem Theme-Snippet per Hash/Nonce).
+- [x] **0.4 HTTP-Server & Frontend-Basis.** Router (`chi`), `templ`, **HTMX lokal vendored** (kein CDN), `base.css` mit allen Design-Tokens aus dem Design-Guide (hell + dunkel), Layout-Template mit Navbar-Platzhalter, statische Dateien mit Cache-Headern + gzip/brotli, Security-Header (CSP ohne Inline-Skripte außer dem Theme-Snippet per Hash/Nonce).
   - DoD: `GET /` liefert eine Seite im Design-Grundton; Test prüft Statuscode, Content-Type, Security-Header.
 - [ ] **0.5 Docker.** Multi-Stage-Dockerfile, schlankes Runtime-Image (inkl. libvips), läuft als Non-Root-User, Volumes `/data` und `/config`, `HEALTHCHECK` auf `/healthz`. `deploy/docker-compose.yml` mit **genau einem** Service.
   - DoD: `docker build` erfolgreich (falls Docker in der Umgebung fehlt: im PROGRESS-Log vermerken und Dockerfile sorgfältig gegen die Doku prüfen). `/healthz` getestet.

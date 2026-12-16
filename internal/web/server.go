@@ -1,0 +1,140 @@
+// Package web contains the HTTP layer: routing, middleware and page handlers.
+// Handlers stay thin; business rules live in the service packages.
+package web
+
+import (
+	"database/sql"
+	"io"
+	"log/slog"
+	"net/http"
+
+	"github.com/a-h/templ"
+	"github.com/andybalholm/brotli"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/xypep/flowshelf/internal/config"
+	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/web/static"
+	"github.com/xypep/flowshelf/web/templates"
+)
+
+// Server wires configuration, database and handlers together.
+type Server struct {
+	cfg     config.Config
+	db      *sql.DB
+	queries *store.Queries
+	log     *slog.Logger
+}
+
+// New creates a Server. logger may be nil to discard logs (useful in tests).
+func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
+	if logger == nil {
+		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	return &Server{cfg: cfg, db: conn, queries: store.New(conn), log: logger}
+}
+
+// compressibleTypes are the response types worth compressing. Downloads are
+// deliberately absent: they are streamed as-is so Range requests keep working.
+var compressibleTypes = []string{
+	"text/html", "text/css", "text/plain", "text/javascript", "application/javascript",
+	"application/json", "image/svg+xml",
+}
+
+func newCompressor() *middleware.Compressor {
+	compressor := middleware.NewCompressor(5, compressibleTypes...)
+	compressor.SetEncoder("br", func(w io.Writer, level int) io.Writer {
+		return brotli.NewWriterLevel(w, level)
+	})
+	return compressor
+}
+
+// Handler returns the root HTTP handler with all routes and middleware.
+func (s *Server) Handler() http.Handler {
+	r := chi.NewRouter()
+	r.Use(s.recoverer)
+	r.Use(s.requestLogger)
+	r.Use(s.securityHeaders)
+
+	r.NotFound(s.handleNotFound)
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		s.renderError(w, r, http.StatusMethodNotAllowed)
+	})
+
+	r.Get("/healthz", s.handleHealthz)
+
+	r.Group(func(r chi.Router) {
+		r.Use(newCompressor().Handler)
+		r.Handle(static.Prefix+"*", static.Handler())
+		r.Get("/", s.handleHome)
+	})
+	return r
+}
+
+// page builds the layout data shared by every page for this request.
+func (s *Server) page(r *http.Request, title string) templates.Page {
+	return templates.Page{Title: title, Theme: themeFromRequest(r)}
+}
+
+// render writes a templ component as an HTML response.
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, component templ.Component) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if err := component.Render(r.Context(), w); err != nil {
+		s.log.Error("render page", "path", r.URL.Path, "error", err)
+	}
+}
+
+// errorTexts holds heading and explanation for the error pages.
+var errorTexts = map[int][2]string{
+	http.StatusBadRequest:            {"Bad request", "The request could not be understood. Go back and try again."},
+	http.StatusForbidden:             {"Access denied", "You do not have permission to view this page."},
+	http.StatusNotFound:              {"Page not found", "The page you are looking for does not exist or has been moved."},
+	http.StatusMethodNotAllowed:      {"Method not allowed", "This address does not support that kind of request."},
+	http.StatusRequestEntityTooLarge: {"Upload too large", "The data you sent is larger than this server accepts."},
+	http.StatusTooManyRequests:       {"Too many requests", "You are doing that too often. Wait a moment and try again."},
+	http.StatusInternalServerError:   {"Something went wrong", "The server ran into a problem. Try again in a moment."},
+}
+
+// renderError writes a full error page for the given status code.
+func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int) {
+	texts, ok := errorTexts[status]
+	if !ok {
+		texts = [2]string{http.StatusText(status), "The request could not be completed."}
+	}
+	s.render(w, r, status, templates.ErrorPage(s.page(r, texts[0]), texts[0], texts[1]))
+}
+
+func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
+	s.renderError(w, r, http.StatusNotFound)
+}
+
+func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusOK, templates.Home(s.page(r, "")))
+}
+
+// handleHealthz reports whether the process can reach its database.
+func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := s.db.PingContext(r.Context()); err != nil {
+		s.log.Error("health check failed", "error", err)
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	_, _ = io.WriteString(w, "ok\n")
+}
+
+const themeCookie = "fs_theme"
+
+// themeFromRequest reads the visitor's theme preference cookie.
+func themeFromRequest(r *http.Request) string {
+	if c, err := r.Cookie(themeCookie); err == nil {
+		switch c.Value {
+		case templates.ThemeLight, templates.ThemeDark:
+			return c.Value
+		}
+	}
+	return templates.ThemeSystem
+}

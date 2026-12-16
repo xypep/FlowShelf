@@ -1,0 +1,38 @@
+package templates
+
+import "github.com/xypep/flowshelf/web/static"
+
+// Layout is the shared page frame: head, navbar and main content area.
+templ Layout(p Page) {
+	<!DOCTYPE html>
+	<html lang="en" data-theme-pref={ p.ThemePref() } data-theme={ p.InitialTheme() }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="color-scheme" content="light dark"/>
+			<meta name="htmx-config" content={ HTMXConfig }/>
+			<title>{ p.FullTitle() }</title>
+			@templ.Raw("<script>" + ThemeScript + "</script>")
+			<link rel="stylesheet" href={ static.URL("css/base.css") }/>
+			<script src={ static.URL("js/htmx.min.js") } defer></script>
+		</head>
+		<body>
+			<a class="skip-link" href="#main">Skip to content</a>
+			<div class="page">
+				@Navbar(p)
+				<main id="main" class="stack">
+					{ children... }
+				</main>
+			</div>
+		</body>
+	</html>
+}
+
+// Navbar is the pill-shaped navigation bar at the top of every page.
+templ Navbar(p Page) {
+	<header>
+		<nav class="navbar" aria-label="Main">
+			<a class="wordmark" href="/">FlowShelf</a>
+		</nav>
+	</header>
+}

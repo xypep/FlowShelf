@@ -38,3 +38,15 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** `mattn/go-sqlite3` (braucht CGO und Build-Tag für FTS5) – verworfen. ORM – verworfen (versteckt SQL, mehr RAM). Fertige Migrationsbibliothek – verworfen, ~100 Zeilen eigener Code reichen.
 - **Folgen:** `modernc.org/sqlite` verlangt Go ≥ 1.26 (`go.mod` entsprechend). Nach Änderungen an SQL-Dateien `make generate` ausführen.
 - **Annahme?** nein
+
+## D-4: Frontend-Basis – CSP mit Hash, Theme per Cookie, versionierte Assets (2026-12-16)
+- **Kontext:** Aufgabe 0.4 verlangt Security-Header mit CSP „ohne Inline-Skripte außer dem Theme-Snippet“, HTMX lokal und statische Dateien mit Cache-Headern.
+- **Entscheidung:**
+  - **CSP:** `default-src 'none'`, nur `'self'` für Skripte, Styles, Bilder, Fonts und Verbindungen. Das Theme-Snippet ist über seinen **SHA-256-Hash** erlaubt (statisch, kein Nonce pro Request nötig). Kein `unsafe-inline`, kein `unsafe-eval`. Folge: **keine `style="…"`-Attribute und keine Inline-Event-Handler** in Templates; HTMX läuft mit `includeIndicatorStyles:false` und `allowEval:false`.
+  - **Theme:** Die Wahl (`system`/`light`/`dark`) liegt im Cookie `fs_theme`. Der Server rendert `data-theme` für `light`/`dark` direkt (funktioniert ohne JS); das Snippet löst nur `system` über `prefers-color-scheme` auf.
+  - **Assets:** in die Binary eingebettet, URL mit Inhalts-Hash (`/static/css/base.css?v=…`) → `Cache-Control: immutable` für ein Jahr; ohne Version `no-cache` + ETag.
+  - **Kompression:** gzip und Brotli für Text-Typen (HTML, CSS, JS, JSON, SVG). Downloads werden bewusst nicht komprimiert, damit Range-Requests funktionieren.
+  - **Logging:** pro Request eine Zeile mit dem **Routen-Muster** statt des Pfads, damit Tokens aus URLs (Einladungslinks) nie im Log landen.
+- **Alternativen:** Nonce pro Request – verworfen (mehr Zustand, kein Vorteil bei einem festen Snippet). Theme in `localStorage` – verworfen (Server kann dann nicht ohne Aufblitzen rendern).
+- **Folgen:** Fortschrittsbalken über `<progress>`, Diagramme über SVG-Attribute statt Inline-Styles.
+- **Annahme?** nein
