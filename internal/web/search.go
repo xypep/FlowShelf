@@ -13,16 +13,21 @@ import (
 // entries.List (authz.EntryScope), not here.
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	who := subject(r)
-	view := templates.SearchView{Query: search.Normalize(r.URL.Query().Get("q"))}
+	view := templates.SearchView{
+		Query:    search.Normalize(r.URL.Query().Get("q")),
+		Verified: r.URL.Query().Get(templates.SearchVerifiedParam) == "1",
+	}
 	if view.Query != "" {
-		listing, err := s.entries.List(r.Context(), who, entries.ListOptions{Query: view.Query, Page: pageParam(r)})
+		listing, err := s.entries.List(r.Context(), who, entries.ListOptions{
+			Query: view.Query, VerifiedOnly: view.Verified, Page: pageParam(r),
+		})
 		if err != nil {
 			s.serverError(w, r, "search entries", err)
 			return
 		}
 		view.Searched = true
 		view.Rows = entryRows(listing, who)
-		view.Pager = pagerOf(listing, templates.SearchURL(view.Query))
+		view.Pager = pagerOf(listing, view.URL())
 	}
 	// Result pages are not worth indexing and may name what was searched.
 	noIndex(w)

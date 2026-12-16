@@ -97,6 +97,7 @@ type Entry struct {
 	Views             int64
 	VerifiedAt        *int64
 	PinnedAt          *int64
+	VerifiedBy        *int64
 }
 
 type EntryDailyStat struct {

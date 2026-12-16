@@ -346,10 +346,13 @@ var visibilityChoices = []struct{ Value, Label, Hint string }{
 type EntryBadges struct {
 	Draft      bool
 	Visibility string // public, unlisted or private
+	// Verified is set where the list of badges shows the mark itself.
+	// Cards show it from their own field, beside the pin.
+	Verified bool
 }
 
 // Any reports whether there is anything to show.
-func (b EntryBadges) Any() bool { return b.Draft || b.Visibility != "public" }
+func (b EntryBadges) Any() bool { return b.Verified || b.Draft || b.Visibility != "public" }
 
 // Marked reports whether a card has a state to show. Unlike Any, the zero
 // value counts as nothing: cards of public listings do not set badges.
@@ -389,32 +392,64 @@ func UploadURL(id string) string { return UploadsPath + "/" + id }
 const SearchPath = "/search"
 
 // SearchURL is the address of the results for a query.
-func SearchURL(query string) string {
-	if query == "" {
-		return SearchPath
-	}
-	return SearchPath + "?q=" + url.QueryEscape(query)
-}
+func SearchURL(query string) string { return SearchView{Query: query}.URL() }
+
+// SearchVerifiedParam narrows a search to verified entries.
+const SearchVerifiedParam = "verified"
 
 // SearchView is the search page: the query and, once searched, its hits.
 type SearchView struct {
-	Query    string
+	Query string
+	// Verified keeps only the entries a moderator has confirmed.
+	Verified bool
 	Searched bool
 	Rows     []EntryRow
 	Pager    Pager
 }
 
-// Heading words the number of hits ("1 entry for “iron”").
+// URL is the address of this search, without a page.
+func (v SearchView) URL() string {
+	query := url.Values{}
+	if v.Query != "" {
+		query.Set("q", v.Query)
+	}
+	if v.Verified {
+		query.Set(SearchVerifiedParam, "1")
+	}
+	if len(query) == 0 {
+		return SearchPath
+	}
+	return SearchPath + "?" + query.Encode()
+}
+
+// Heading words the number of hits ("1 verified entry for “iron”").
 func (v SearchView) Heading() string {
-	count := strconv.Itoa(v.Pager.Total) + " entries"
+	count := strconv.Itoa(v.Pager.Total) + v.kind(" entries")
 	if v.Pager.Total == 1 {
-		count = "1 entry"
+		count = "1" + v.kind(" entry")
 	}
 	return count + " for “" + v.Query + "”"
 }
 
+func (v SearchView) kind(noun string) string {
+	if v.Verified {
+		return " verified" + noun
+	}
+	return noun
+}
+
 // EmptyHeading is the headline when nothing was found.
-func (v SearchView) EmptyHeading() string { return "No entries match “" + v.Query + "”" }
+func (v SearchView) EmptyHeading() string {
+	return "No" + v.kind(" entries") + " match “" + v.Query + "”"
+}
+
+// EmptyHint says what to try when nothing was found.
+func (v SearchView) EmptyHint() string {
+	if v.Verified {
+		return "Only verified entries were searched. Entries you are not allowed to see are never found."
+	}
+	return "Check the spelling or try fewer words. Entries you are not allowed to see are never found."
+}
 
 // Pager describes the pages of a list.
 type Pager struct {

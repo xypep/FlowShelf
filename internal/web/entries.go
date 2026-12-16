@@ -433,6 +433,14 @@ func badgesOf(visibility store.EntryVisibility, status store.EntryStatus) templa
 	return templates.EntryBadges{Draft: status != store.EntryPublished, Visibility: string(visibility)}
 }
 
+// markedBadges are the badges of an entry where no card shows the
+// verified mark for them: rows of a list and the entry page.
+func markedBadges(visibility store.EntryVisibility, status store.EntryStatus, verified bool) templates.EntryBadges {
+	badges := badgesOf(visibility, status)
+	badges.Verified = verified
+	return badges
+}
+
 // sourceLabel shortens a web address to its host for display.
 func sourceLabel(link string) string {
 	if u, err := url.Parse(link); err == nil && u.Host != "" {
@@ -441,7 +449,10 @@ func sourceLabel(link string) string {
 	return link
 }
 
-func entryDetails(e entries.Entry) []templates.EntryDetail {
+// entryDetails are the facts below the description. Who verified the
+// entry is told with their role to members only: visitors do not learn
+// who runs the archive (as on profiles).
+func entryDetails(e entries.Entry, who authz.Subject) []templates.EntryDetail {
 	var details []templates.EntryDetail
 	for _, f := range e.Fields {
 		if value, ok := e.Values[f.ID]; ok {
@@ -456,6 +467,13 @@ func entryDetails(e entries.Entry) []templates.EntryDetail {
 	}
 	if e.License != "" {
 		details = append(details, templates.EntryDetail{Label: "License", Value: e.License})
+	}
+	if e.Verifier != nil {
+		by := e.Verifier.Name
+		if who.SignedIn() {
+			by += " · " + e.Verifier.RoleName
+		}
+		details = append(details, templates.EntryDetail{Label: "Verified by", Value: by})
 	}
 	return details
 }
@@ -592,16 +610,19 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName,
 		UpdatedAt: entry.UpdatedAt, CreatedAt: entry.CreatedAt, Views: entry.Views, Downloads: entry.Downloads,
 		Favorites: favorites, Keep: keep,
-		Badges:          badgesOf(entry.Visibility, entry.Status),
+		Badges:          markedBadges(entry.Visibility, entry.Status, entry.Verified()),
 		Gallery:         s.entryGallery(entry, chosen),
 		DescriptionHTML: markdown.Render(entry.Description),
-		Details:         entryDetails(entry),
+		Details:         entryDetails(entry, who),
 		Tags:            entryTags(entry),
 		Versions:        versionViews(entry),
 		Similar:         similar,
 		Comments:        commentsView(r, entry.ID, entry.Published(), thread, comment),
 		CanEdit:         authz.CanOn(who, authz.EditEntry, entry.OwnerID),
 		CanDownload:     entry.CanDownload,
+	}
+	if authz.Can(who, authz.VerifyEntry) && entry.Published() {
+		view.Verify = &templates.EntryVerify{On: entry.Verified()}
 	}
 	view.Crumbs = entryCrumbs(entry)
 	if status == http.StatusOK && !samePage && countsAsView(r, entry) {
@@ -712,7 +733,7 @@ func entryRows(listing entries.Listing, who authz.Subject) []templates.EntryRow 
 			ID: item.ID, Title: item.Title, Excerpt: item.Excerpt, Snippet: snippetOf(item.Snippet),
 			Category:  categoryPath(item.Category),
 			OwnerName: item.OwnerName, UpdatedAt: item.UpdatedAt,
-			Badges:  badgesOf(item.Visibility, item.Status),
+			Badges:  markedBadges(item.Visibility, item.Status, item.Verified),
 			CanEdit: authz.CanOn(who, authz.EditEntry, item.OwnerID),
 		})
 	}

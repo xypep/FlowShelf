@@ -38,3 +38,14 @@ INSERT INTO entry_videos (entry_id, position, video_id) VALUES (?, ?, ?);
 
 -- name: ListVideoIDs :many
 SELECT DISTINCT video_id FROM entry_videos ORDER BY video_id;
+
+-- name: SetEntryVerified :exec
+-- Sets the verified mark, or removes it (both arguments NULL).
+UPDATE entries
+SET verified_at = sqlc.narg(verified_at),
+    verified_by = sqlc.narg(verified_by)
+WHERE id = sqlc.arg(id);
+
+-- name: ListEntryContentHashes :many
+-- The contents an entry offers for download, over all of its versions.
+SELECT DISTINCT blob_hash FROM entry_files WHERE entry_id = ?;

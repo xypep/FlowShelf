@@ -352,6 +352,10 @@ func (s *Service) AddVersion(ctx context.Context, subject authz.Subject, entryID
 		if err != nil {
 			return err
 		}
+		before, err := contentsOf(ctx, q, entryID)
+		if err != nil {
+			return err
+		}
 		now := s.now().Unix()
 		version, err := q.CreateVersion(ctx, store.CreateVersionParams{
 			EntryID: entryID, Label: checked.label, Changelog: checked.changelog, Now: now,
@@ -379,6 +383,9 @@ func (s *Service) AddVersion(ctx context.Context, subject authz.Subject, entryID
 			if _, err := q.DeleteOtherVersions(ctx, store.DeleteOtherVersionsParams{EntryID: entryID, KeepID: version.ID}); err != nil {
 				return fmt.Errorf("remove older versions: %w", err)
 			}
+		}
+		if err := dropStaleMark(ctx, q, subject, entry, before, false); err != nil {
+			return err
 		}
 		return touch(ctx, q, entryID, now)
 	})

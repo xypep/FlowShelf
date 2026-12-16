@@ -167,10 +167,32 @@ templ videoLink(video EntryVideo, number int) {
 
 // downloadBox is the panel beside the gallery: what the entry is called,
 // who uploaded it, its figures, the download and its versions.
+// verifyForm is the moderator's switch for the verified mark. One press
+// sends one request: further ones are dropped while it is on its way. The
+// button is not disabled for that, it would lose the keyboard focus; its
+// id lets HTMX put the focus back after the page is swapped.
+templ verifyForm(p Page, entryID int64, v EntryVerify) {
+	<form
+		class="verify-form"
+		method="post"
+		action={ templ.SafeURL(VerifyURL(entryID)) }
+		hx-boost="true"
+		hx-push-url="false"
+		hx-sync="this:drop"
+	>
+		@CSRFField(p)
+		<input type="hidden" name="on" value={ onValue(!v.On) }/>
+		<button class="btn btn-secondary btn-block" id="verify-button" type="submit">
+			@IconVerified()
+			{ v.Label() }
+		</button>
+	</form>
+}
+
 templ downloadBox(p Page, v EntryView) {
 	<section class="panel download-box">
 		if v.Badges.Any() {
-			<div class="row row-tight">
+			<div class="download-badges">
 				@EntryBadgeList(v.Badges)
 			</div>
 		}
@@ -270,10 +292,15 @@ templ downloadBox(p Page, v EntryView) {
 				<span>{ v.Sync.Line() }</span>
 			</p>
 		}
-		if v.CanEdit {
+		if v.CanEdit || v.Verify != nil {
 			<div class="download-manage">
-				<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
-				<a class="btn btn-secondary" href={ templ.SafeURL(NewVersionURL(v.ID)) }>Add version</a>
+				if v.CanEdit {
+					<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
+					<a class="btn btn-secondary" href={ templ.SafeURL(NewVersionURL(v.ID)) }>Add version</a>
+				}
+				if v.Verify != nil {
+					@verifyForm(p, v.ID, *v.Verify)
+				}
 			</div>
 		}
 	</section>

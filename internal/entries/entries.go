@@ -70,7 +70,13 @@ type Entry struct {
 	// CanDownload says whether the subject the entry was loaded for may
 	// download its files.
 	CanDownload bool
+	// Verifier is who set the verified mark; nil for an entry without the
+	// mark, or when that account no longer exists.
+	Verifier *Verifier
 }
+
+// Verified reports whether a moderator has confirmed the entry.
+func (e Entry) Verified() bool { return e.VerifiedAt != nil }
 
 // Published reports whether the entry has left the draft state.
 func (e Entry) Published() bool { return e.Status == store.EntryPublished }
@@ -218,6 +224,10 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 		if err != nil {
 			return err
 		}
+		before, err := contentsOf(ctx, q, id)
+		if err != nil {
+			return err
+		}
 		now := s.now().Unix()
 		params := store.UpdateEntryParams{
 			ID: id, CategoryID: node.ID,
@@ -240,6 +250,9 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 			return fmt.Errorf("update entry: %w", err)
 		}
 		if err := saveParts(ctx, q, id, checked, now); err != nil {
+			return err
+		}
+		if err := dropStaleMark(ctx, q, subject, current, before, !in.Publish); err != nil {
 			return err
 		}
 		return indexEntry(ctx, tx, q, id)
@@ -289,6 +302,9 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 		return Entry{}, fmt.Errorf("load entry owner: %w", err)
 	}
 	entry.OwnerName = owner.Username
+	if entry.Verifier, err = verifierOf(ctx, s.q, row); err != nil {
+		return Entry{}, err
+	}
 	if entry.Fields, err = fields.EffectiveIn(ctx, s.q, entry.Category); err != nil {
 		return Entry{}, err
 	}

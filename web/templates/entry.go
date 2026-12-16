@@ -151,12 +151,31 @@ type EntryView struct {
 	// Comments is the thread below the entry.
 	Comments CommentsView
 	// Keep is nil for someone who cannot keep entries (no account).
-	Keep    *EntryKeep
+	Keep *EntryKeep
+	// Verify is nil for someone who may not verify this entry.
+	Verify  *EntryVerify
 	CanEdit bool
 	// CanDownload is false for visitors without an account on entries
 	// whose owner did not allow downloads without one.
 	CanDownload bool
 }
+
+// EntryVerify is the control a moderator sets the verified mark with.
+type EntryVerify struct {
+	// On says whether the entry carries the mark now.
+	On bool
+}
+
+// Label names what the button does.
+func (v EntryVerify) Label() string {
+	if v.On {
+		return "Remove verified mark"
+	}
+	return "Mark as verified"
+}
+
+// VerifyURL is where the verified mark of an entry is set and removed.
+func VerifyURL(entryID int64) string { return EntryURL(entryID) + "/verify" }
 
 // Current is the version people download, nil when the entry has none.
 func (v EntryView) Current() *EntryVersion {

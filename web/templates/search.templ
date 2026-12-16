@@ -16,7 +16,7 @@ templ SearchPage(p Page, v SearchView) {
 			action={ SearchPath }
 			role="search"
 			hx-get={ SearchPath }
-			hx-trigger="submit, input changed delay:300ms from:#q"
+			hx-trigger="submit, input changed delay:300ms from:#q, change from:#verified-only"
 			hx-target="#results"
 			hx-select="#results"
 			hx-swap="outerHTML"
@@ -42,13 +42,21 @@ templ SearchPage(p Page, v SearchView) {
 				/>
 				<button class="btn btn-primary" type="submit">Search</button>
 			</div>
+			<label class="check search-check">
+				<input type="checkbox" id="verified-only" name={ SearchVerifiedParam } value="1" checked?={ v.Verified }/>
+				<span>Verified only</span>
+			</label>
 		</form>
 		<div id="results" class="stack">
 			if v.Searched && v.Pager.Total == 0 {
 				<section class="panel empty">
 					<h2>{ v.EmptyHeading() }</h2>
-					<p>Check the spelling or try fewer words. Entries you are not allowed to see are never found.</p>
-					<p><a class="btn btn-secondary" href={ SearchPath }>Clear search</a></p>
+					<p>{ v.EmptyHint() }</p>
+					if v.Verified {
+						<p><a class="btn btn-secondary" href={ templ.SafeURL(SearchURL(v.Query)) }>Search all entries</a></p>
+					} else {
+						<p><a class="btn btn-secondary" href={ SearchPath }>Clear search</a></p>
+					}
 				</section>
 			} else if v.Searched {
 				<section class="panel" aria-labelledby="results-h">

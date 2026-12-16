@@ -29,7 +29,7 @@ INSERT INTO entries (category_id, owner_id, title, description, visibility, stat
                      original_author, source_url, license, anonymous_download, keep_versions,
                      created_at, updated_at, published_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?12, ?12, ?13)
-RETURNING id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at
+RETURNING id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at, verified_by
 `
 
 type CreateEntryParams struct {
@@ -85,6 +85,7 @@ func (q *Queries) CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry
 		&i.Views,
 		&i.VerifiedAt,
 		&i.PinnedAt,
+		&i.VerifiedBy,
 	)
 	return i, err
 }
@@ -111,7 +112,7 @@ func (q *Queries) DeleteEntryVideos(ctx context.Context, entryID int64) error {
 }
 
 const getEntry = `-- name: GetEntry :one
-SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at FROM entries WHERE id = ?
+SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at, verified_by FROM entries WHERE id = ?
 `
 
 func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
@@ -137,8 +138,37 @@ func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
 		&i.Views,
 		&i.VerifiedAt,
 		&i.PinnedAt,
+		&i.VerifiedBy,
 	)
 	return i, err
+}
+
+const listEntryContentHashes = `-- name: ListEntryContentHashes :many
+SELECT DISTINCT blob_hash FROM entry_files WHERE entry_id = ?
+`
+
+// The contents an entry offers for download, over all of its versions.
+func (q *Queries) ListEntryContentHashes(ctx context.Context, entryID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listEntryContentHashes, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var blob_hash string
+		if err := rows.Scan(&blob_hash); err != nil {
+			return nil, err
+		}
+		items = append(items, blob_hash)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listEntryVideos = `-- name: ListEntryVideos :many
@@ -193,6 +223,25 @@ func (q *Queries) ListVideoIDs(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setEntryVerified = `-- name: SetEntryVerified :exec
+UPDATE entries
+SET verified_at = ?1,
+    verified_by = ?2
+WHERE id = ?3
+`
+
+type SetEntryVerifiedParams struct {
+	VerifiedAt *int64
+	VerifiedBy *int64
+	ID         int64
+}
+
+// Sets the verified mark, or removes it (both arguments NULL).
+func (q *Queries) SetEntryVerified(ctx context.Context, arg SetEntryVerifiedParams) error {
+	_, err := q.db.ExecContext(ctx, setEntryVerified, arg.VerifiedAt, arg.VerifiedBy, arg.ID)
+	return err
 }
 
 const updateEntry = `-- name: UpdateEntry :exec

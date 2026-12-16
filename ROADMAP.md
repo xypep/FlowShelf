@@ -109,7 +109,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 
 - [x] **5.1 Kommentare** (Markdown-light, sanitisiert, Bearbeiten/Löschen, Rate Limit).
 - [x] **5.2 Favoriten & Sammlungen** (öffentlich/privat).
-- [ ] **5.3 Verifizierung** (nur Admin/Moderator), Filter „Verified only“, Badge.
+- [x] **5.3 Verifizierung** (nur Admin/Moderator), Filter „Verified only“, Badge.
 - [ ] **5.4 Anpinnen & Featured-Ranking** (Beliebtheit + Trending mit Zeitabfall, Bonus für verifiziert, Admin-Pins oben).
 - [ ] **5.5 Melden & Moderations-Warteschlange** (Gründe, Status, Aktionen: ausblenden, löschen, verwerfen).
 - [ ] **5.6 Kategorie-Vorschläge** mit kleiner Diskussion; Admin nimmt an/lehnt ab.
