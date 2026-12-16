@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 0.3 Datenbank
+- **Gemacht:** Paket `internal/db`: `Open` (WAL, `foreign_keys`, `busy_timeout=5000`, `BEGIN IMMEDIATE`), Migrationssystem (`migrations/NNNN_name.sql`, eingebettet, automatisch, je Datei eine Transaktion, Schutz vor Lücken/Duplikaten/Downgrade), `InTx`-Helfer. Typsicherer Zugriff mit `sqlc` → `internal/store`. Erste Migration `0001_settings`. Entscheidung D-3.
+- **Geprüft:** `go vet ./...` sauber; `go test ./...` ok: Pragmas, Foreign Keys auf allen Pool-Verbindungen, FTS5 verfügbar, frische DB, bestehende DB (Daten bleiben, nur neue Migration läuft), 3× idempotent, fehlgeschlagene Migration rollt zurück, eingebettete Migrationen, Settings-Round-Trip über `sqlc`-Code.
+- **Auffälligkeiten:** `modernc.org/sqlite` hebt die Go-Anforderung auf 1.26 (Toolchain wurde automatisch geladen).
+
 ### 2026-12-16 – 0.2 Konfiguration
 - **Gemacht:** Paket `internal/config`: Defaults → TOML-Datei (`-config`, sonst `/config/flowshelf.toml`, optional) → Umgebungsvariablen `FLOWSHELF_*` (Env gewinnt). Schlüssel: `access_mode`, `registration`, `data_dir`, `listen_addr`, `base_url`, `upload_max_bytes` (5 GB, mit Einheiten), `secret_key` (optional, wird sonst in `data_dir/secret.key` erzeugt) plus `trust_proxy`, `session_ttl`, `backup_interval`, `backup_keep`, `sync_enabled`. Validierung sammelt alle Fehler in einer klaren Meldung. Beispiel `deploy/flowshelf.example.toml`. Entscheidung D-2.
 - **Geprüft:** `go vet ./...` sauber; `go test ./...` ok (Defaults, Datei, Env-Override, 13 ungültige Werte, unbekannter Schlüssel, kaputtes TOML, Secret-Erzeugung, Beispiel-Datei = Defaults); Binary mit ungültiger Env endet mit Exit 1 und nennt beide Fehler.

@@ -26,3 +26,15 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Variablen ohne Präfix – verworfen wegen Kollisionsgefahr. YAML – verworfen, TOML ist für flache Konfiguration einfacher und fehlertoleranter.
 - **Folgen:** In `docker-compose.yml` und Doku immer die Präfix-Schreibweise verwenden.
 - **Annahme?** ja
+
+## D-3: SQLite über `modernc.org/sqlite`, Abfragen mit `sqlc` (2026-12-16)
+- **Kontext:** Aufgabe 0.3 verlangt SQLite (WAL, Foreign Keys, Busy-Timeout), Migrationen und typsicheren Zugriff.
+- **Entscheidung:**
+  - Treiber `modernc.org/sqlite` (reines Go, FTS5 enthalten). Dadurch baut die Binary mit `CGO_ENABLED=0` und bleibt statisch.
+  - Abfragen als SQL-Dateien unter `internal/store/queries/`, `sqlc` erzeugt daraus `internal/store` (eingecheckt). Dynamische Abfragen (Filter, Suche) werden von Hand im selben Paket ergänzt.
+  - Migrationen: `migrations/NNNN_name.sql`, lückenlos nummeriert, je Datei eine Transaktion, Stand in `schema_migrations`. Eine Datenbank mit neuerem Stand als die Binary wird abgelehnt.
+  - Zeitstempel als `INTEGER` (Unix-Sekunden, UTC) – keine Parsing-Fallen, einfache Vergleiche.
+  - Schreib-Transaktionen starten mit `BEGIN IMMEDIATE` (`_txlock=immediate`), damit gleichzeitige Schreiber über den Busy-Timeout warten statt mitten in der Transaktion zu scheitern.
+- **Alternativen:** `mattn/go-sqlite3` (braucht CGO und Build-Tag für FTS5) – verworfen. ORM – verworfen (versteckt SQL, mehr RAM). Fertige Migrationsbibliothek – verworfen, ~100 Zeilen eigener Code reichen.
+- **Folgen:** `modernc.org/sqlite` verlangt Go ≥ 1.26 (`go.mod` entsprechend). Nach Änderungen an SQL-Dateien `make generate` ausführen.
+- **Annahme?** nein

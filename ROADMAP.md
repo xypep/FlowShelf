@@ -33,7 +33,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
   - DoD: `make build` erzeugt eine Binary; `go vet ./...` sauber; Struktur in `docs/architecture.md` beschrieben.
 - [x] **0.2 Konfiguration.** Laden aus Datei (`/config/flowshelf.toml` o. ä.) + Umgebungsvariablen (Env gewinnt). Mindestens: `ACCESS_MODE` (`private`/`public`), `REGISTRATION` (`invite`, `approval`, `invite+approval`, `closed`), `DATA_DIR`, `LISTEN_ADDR`, `BASE_URL`, `UPLOAD_MAX_BYTES` (Default 5 GB), `SECRET_KEY`. Validierung mit klaren Fehlermeldungen beim Start.
   - DoD: Unit-Tests für Defaults, Overrides, ungültige Werte. Beispiel-Config `deploy/flowshelf.example.toml`.
-- [ ] **0.3 Datenbank.** SQLite (WAL, Foreign Keys an, Busy-Timeout), Migrationssystem (versionierte SQL-Dateien, beim Start automatisch), typsicherer Zugriff (`sqlc` oder gleichwertig).
+- [x] **0.3 Datenbank.** SQLite (WAL, Foreign Keys an, Busy-Timeout), Migrationssystem (versionierte SQL-Dateien, beim Start automatisch), typsicherer Zugriff (`sqlc` oder gleichwertig).
   - DoD: Migrationen laufen idempotent; Test mit frischer und bestehender DB.
 - [ ] **0.4 HTTP-Server & Frontend-Basis.** Router (`chi`), `templ`, **HTMX lokal vendored** (kein CDN), `base.css` mit allen Design-Tokens aus dem Design-Guide (hell + dunkel), Layout-Template mit Navbar-Platzhalter, statische Dateien mit Cache-Headern + gzip/brotli, Security-Header (CSP ohne Inline-Skripte außer dem Theme-Snippet per Hash/Nonce).
   - DoD: `GET /` liefert eine Seite im Design-Grundton; Test prüft Statuscode, Content-Type, Security-Header.
