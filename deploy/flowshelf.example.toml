@@ -50,3 +50,9 @@ backup_keep = 7
 
 # Instance-wide switch for repository sync. Can also be toggled in the settings.
 sync_enabled = true
+
+# Entries can link YouTube videos. With this on, the server fetches each
+# video's preview picture once from i.ytimg.com and keeps a copy, so pages
+# never make the visitor's browser contact YouTube. Off: no outgoing request,
+# videos are shown without a picture.
+youtube_thumbnails = true

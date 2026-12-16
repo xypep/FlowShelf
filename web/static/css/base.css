@@ -252,6 +252,8 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
 }
 .nav-item[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: var(--fw-semibold); }
 .nav-user { padding: 0 var(--space-2); color: var(--text-muted); font-size: 14px; }
+/* The one pill-shaped button: the navbar's "New entry" */
+.btn.nav-new { border-radius: var(--radius-pill); }
 @media (hover: hover) and (pointer: fine) {
   .nav-item:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
   .nav-item[aria-current]:hover { color: var(--on-accent); }
@@ -317,6 +319,17 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
   /* The wordmark already leads home; the name returns with the account menu. */
   .wordmark { margin-right: var(--space-1); }
   .nav-item-home, .nav-user { display: none; }
+  /* "New entry" shrinks to its plus icon; the link keeps its name. */
+  .btn.nav-new { width: var(--tap-min); padding: 0; }
+  /* Two tidy rows instead of a random wrap: actions stay on the first. */
+  .nav-items { order: 3; flex-basis: 100%; }
+  .nav-new-label {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* ---------- Reduced motion ---------- */

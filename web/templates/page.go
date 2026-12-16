@@ -29,7 +29,12 @@ var ThemeScriptHash = func() string {
 
 // HTMXConfig switches off the htmx features that would need a looser CSP
 // (injected <style>, eval) and keeps requests on this origin.
-const HTMXConfig = `{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}`
+//
+// responseHandling makes a rejected form (422) replace the page like a
+// normal answer, so its messages show up; other errors keep the page as is.
+const HTMXConfig = `{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0,` +
+	`"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},` +
+	`{"code":"[45]..","swap":false,"error":true}]}`
 
 // Page carries what the shared layout needs to render any page.
 type Page struct {
@@ -46,7 +51,7 @@ type Page struct {
 	// HideSignIn drops the navbar's sign-in link on pages where it would
 	// lead nowhere new (the sign-in page itself, first-run setup).
 	HideSignIn bool
-	// Section is the navbar item the page belongs to: "home", "settings" or "".
+	// Section is the navbar item the page belongs to: "home", "library", "settings" or "".
 	Section string
 }
 
@@ -75,6 +80,8 @@ type Viewer struct {
 	RoleName string
 	// CanManageUsers shows the link to the user administration.
 	CanManageUsers bool
+	// CanCreateEntry shows the library and the "New entry" button.
+	CanCreateEntry bool
 }
 
 // Initial is the letter shown in the avatar.

@@ -838,3 +838,51 @@ func TestFilterQueryRoundTrip(t *testing.T) {
 		t.Errorf("empty filter produced SQL %q %v", where, args)
 	}
 }
+
+// Encode writes values back as the form inputs Parse reads: what was stored
+// shows up in the edit form and survives saving unchanged.
+func TestEncodeIsTheInverseOfParse(t *testing.T) {
+	f := newFixture(t)
+	games := f.category(0, "Games")
+	text := f.define(games, "Version", store.FieldText)
+	number := f.define(games, "Players", store.FieldNumber)
+	yes := f.define(games, "Survival", store.FieldBool)
+	no := f.define(games, "Mods", store.FieldBool)
+	unset := f.define(games, "Tested", store.FieldBool)
+	one := f.define(games, "Kind", store.FieldSelect, "Iron", "Gold")
+	many := f.define(games, "Biomes", store.FieldMultiSelect, "Plains", "Desert", "Ocean")
+	flat := f.define(games, "Footprint", store.FieldDimensions)
+	deep := f.define(games, "Size", store.FieldDimensions)
+	all := f.effective(games)
+
+	values := Values{
+		text.ID:   {Text: "1.21 & <more>"},
+		number.ID: {Number: 12.5},
+		yes.ID:    {Bool: true},
+		no.ID:     {Bool: false},
+		one.ID:    {Options: []int64{one.Options[1].ID}},
+		many.ID:   {Options: []int64{many.Options[0].ID, many.Options[2].ID}},
+		flat.ID:   {Size: [3]float64{16, 9, 0}},
+		deep.ID:   {Size: [3]float64{1.5, 2, 3}},
+	}
+	form := Encode(all, values)
+	if _, ok := form[unset.InputName()]; ok {
+		t.Errorf("a field without a value got an input: %v", form[unset.InputName()])
+	}
+	if got := form.Get(number.InputName()); got != "12.5" {
+		t.Errorf("number input = %q", got)
+	}
+	if got := form.Get(flat.AxisNames()[2]); got != "" {
+		t.Errorf("depth that was not given = %q", got)
+	}
+	back, errs := Parse(all, form, true)
+	if errs != nil {
+		t.Fatalf("encoded values do not parse: %v", errs)
+	}
+	if !reflect.DeepEqual(back, values) {
+		t.Errorf("round trip changed the values:\n got  %+v\n want %+v", back, values)
+	}
+	if got := Encode(all, Values{}); len(got) != 0 {
+		t.Errorf("no values encode to %v", got)
+	}
+}

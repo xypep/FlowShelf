@@ -118,6 +118,11 @@ func (s *Service) Effective(ctx context.Context, node *categories.Node) ([]Field
 	return load(ctx, s.q, lineageIDs(node))
 }
 
+// EffectiveIn is Effective inside a running transaction.
+func EffectiveIn(ctx context.Context, q *store.Queries, node *categories.Node) ([]Field, error) {
+	return load(ctx, q, lineageIDs(node))
+}
+
 // Get returns one field.
 func (s *Service) Get(ctx context.Context, id int64) (Field, error) {
 	return get(ctx, s.q, id)

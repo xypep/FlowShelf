@@ -248,6 +248,36 @@ func (sc EntryScope) ListedSQL(alias string, categoryIDs []int64) (string, []any
 	return sql.String(), args
 }
 
+// EntryFacts is what the viewing rule has to know about one entry.
+type EntryFacts struct {
+	OwnerID    int64
+	Visibility store.EntryVisibility
+	Published  bool
+}
+
+// CanViewEntry reports whether the subject may open an entry filed in a
+// category with the given audience. An entry is never more visible than its
+// category: whoever cannot see the category cannot see the entry, not even
+// its owner. Inside a visible category the owner and staff see everything,
+// everybody else sees what is published and not private. Unlisted entries
+// can be opened by link but are left out of listings (see ListedSQL).
+func CanViewEntry(s Subject, e EntryFacts, category Audience) bool {
+	if !CanSee(s, category) {
+		return false
+	}
+	if Can(s, ViewAllEntries) || (s.SignedIn() && s.UserID == e.OwnerID) {
+		return true
+	}
+	return e.Published && e.Visibility != store.EntryPrivate
+}
+
+// CanFileIn reports whether the subject may put an entry into a category
+// with the given audience: they need the right to create entries and have
+// to be able to see the category themselves.
+func CanFileIn(s Subject, category Audience) bool {
+	return Can(s, CreateEntry) && CanSee(s, category)
+}
+
 // Audience says who may see a category and everything filed under it. The
 // zero value means "no restriction".
 type Audience struct {

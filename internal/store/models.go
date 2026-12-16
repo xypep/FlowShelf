@@ -76,6 +76,12 @@ type EntryTag struct {
 	Position int64
 }
 
+type EntryVideo struct {
+	EntryID  int64
+	Position int64
+	VideoID  string
+}
+
 type Invite struct {
 	ID        int64
 	TokenHash string

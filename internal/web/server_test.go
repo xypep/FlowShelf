@@ -32,6 +32,9 @@ func newFreshServer(t *testing.T, mutate ...func(*config.Config)) *Server {
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	cfg.SecretKey = testSecret
+	// Tests never talk to other servers; tests of the thumbnail cache
+	// point it at a local stand-in.
+	cfg.YouTubeThumbnails = false
 	for _, fn := range mutate {
 		fn(&cfg)
 	}

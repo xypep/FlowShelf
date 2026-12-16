@@ -1,0 +1,532 @@
+package templates
+
+import "strconv"
+
+// ---- Form -------------------------------------------------------------------
+
+// EntryFormPage creates or changes an entry.
+templ EntryFormPage(p Page, f EntryForm) {
+	@Layout(p.In("library")) {
+		<div class="entry-edit stack">
+			<div class="page-head">
+				if f.ID == 0 {
+					<h1>New entry</h1>
+				} else {
+					<h1>Edit entry</h1>
+					<a class="btn btn-ghost" href={ templ.SafeURL(EntryURL(f.ID)) }>View entry</a>
+				}
+			</div>
+			if len(f.Categories) == 0 {
+				<section class="panel empty">
+					<h2>No categories yet</h2>
+					if p.User != nil && p.User.CanManageUsers {
+						<p>Every entry is filed in a category. Create the first one to get started.</p>
+						<p><a class="btn btn-primary" href="/settings/categories">Create category</a></p>
+					} else {
+						<p>Every entry is filed in a category. An admin has to set them up first.</p>
+					}
+				</section>
+			} else {
+				if len(f.Errors) > 0 {
+					@Notice("danger", "The entry was not saved", "Check the marked fields and try again.")
+				}
+				@entryForm(p, f)
+				if f.ID != 0 {
+					@entryDelete(p, f)
+				}
+			}
+		</div>
+	}
+}
+
+templ entryForm(p Page, f EntryForm) {
+	<form
+		class="panel form"
+		method="post"
+		action={ f.Action() }
+		hx-boost="true"
+		hx-push-url="false"
+		hx-disabled-elt=".entry-actions .btn"
+	>
+		@CSRFField(p)
+		<div class={ "field", templ.KV("has-error", f.Errors["category"] != "") }>
+			<label for="f-category">Category</label>
+			<div class="row">
+				<select
+					class="select grow"
+					id="f-category"
+					name="category"
+					required
+					aria-invalid?={ f.Errors["category"] != "" }
+					if f.Errors["category"] != "" {
+						aria-describedby="f-category-error"
+					}
+					hx-post={ EntryFieldsPath }
+					hx-trigger="change"
+					hx-target="#entry-fields"
+					hx-swap="outerHTML"
+					hx-disabled-elt="this"
+				>
+					if f.CategoryID == 0 {
+						<option value="" selected>Choose a category</option>
+					}
+					for _, opt := range f.Categories {
+						<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.CategoryID }>{ opt.Label }</option>
+					}
+				</select>
+				<noscript>
+					<button class="btn btn-secondary" type="submit" name="action" value="fields" formnovalidate>Load fields</button>
+				</noscript>
+			</div>
+			if f.Errors["category"] != "" {
+				<span class="field-error" id="f-category-error">{ f.Errors["category"] }</span>
+			}
+		</div>
+		@Field(FieldProps{Label: "Title", Name: "title", Value: f.Title, Error: f.Errors["title"], Required: true, MaxLength: 120})
+		<div class={ "field", templ.KV("has-error", f.Errors["description"] != "") }>
+			<label for="f-description">Description <span class="optional">(optional)</span></label>
+			<textarea
+				class="textarea textarea-lg"
+				id="f-description"
+				name="description"
+				rows="8"
+				aria-invalid?={ f.Errors["description"] != "" }
+				if f.Errors["description"] != "" {
+					aria-describedby="f-description-hint f-description-error"
+				} else {
+					aria-describedby="f-description-hint"
+				}
+			>{ f.Description }</textarea>
+			<span class="hint" id="f-description-hint">Markdown works: **bold**, lists, links, tables. HTML is shown as text.</span>
+			if f.Errors["description"] != "" {
+				<span class="field-error" id="f-description-error">{ f.Errors["description"] }</span>
+			}
+		</div>
+		@EntryFieldset(f.FieldsLegend, f.Fields)
+		@TagsField(f.Tags, f.Errors["tags"])
+		<div class={ "field", templ.KV("has-error", f.Errors["videos"] != "") }>
+			<label for="f-videos">YouTube links <span class="optional">(optional)</span></label>
+			<textarea
+				class="textarea textarea-sm"
+				id="f-videos"
+				name="videos"
+				rows="2"
+				spellcheck="false"
+				placeholder="https://www.youtube.com/watch?v=…"
+				aria-invalid?={ f.Errors["videos"] != "" }
+				if f.Errors["videos"] != "" {
+					aria-describedby="f-videos-hint f-videos-error"
+				} else {
+					aria-describedby="f-videos-hint"
+				}
+			>{ f.Videos }</textarea>
+			<span class="hint" id="f-videos-hint">One link per line. Shown as a picture that opens YouTube, never as a player.</span>
+			if f.Errors["videos"] != "" {
+				<span class="field-error" id="f-videos-error">{ f.Errors["videos"] }</span>
+			}
+		</div>
+		<fieldset class="fieldset">
+			<legend>Credits</legend>
+			<div class="fieldset-grid">
+				@Field(FieldProps{Label: "Original author", Name: "original_author", Value: f.OriginalAuthor, Error: f.Errors["original_author"], Optional: true, MaxLength: 100})
+				@Field(FieldProps{Label: "Source", Name: "source_url", Type: "url", Value: f.SourceURL, Error: f.Errors["source_url"], Optional: true, MaxLength: 500, Placeholder: "https://…"})
+				<div class={ "field", templ.KV("has-error", f.Errors["license"] != "") }>
+					<label for="f-license">License <span class="optional">(optional)</span></label>
+					<input
+						class="input"
+						id="f-license"
+						name="license"
+						type="text"
+						value={ f.License }
+						list="license-suggestions"
+						maxlength="80"
+						aria-invalid?={ f.Errors["license"] != "" }
+						if f.Errors["license"] != "" {
+							aria-describedby="f-license-error"
+						}
+					/>
+					<datalist id="license-suggestions">
+						for _, license := range Licenses {
+							<option value={ license }></option>
+						}
+					</datalist>
+					if f.Errors["license"] != "" {
+						<span class="field-error" id="f-license-error">{ f.Errors["license"] }</span>
+					}
+				</div>
+			</div>
+		</fieldset>
+		<fieldset class={ "field", "visibility-field", templ.KV("has-error", f.Errors["visibility"] != "") }>
+			<legend class="label">Visibility</legend>
+			<div class="segmented">
+				for _, choice := range visibilityChoices {
+					<label class="segment-option">
+						<input class="visually-hidden" type="radio" name="visibility" value={ choice.Value } checked?={ f.Visibility == choice.Value }/>
+						<span class="segment">{ choice.Label }</span>
+					</label>
+				}
+			</div>
+			<ul class="visibility-hints hint">
+				for _, choice := range visibilityChoices {
+					<li data-for={ choice.Value }><span class="visibility-hint-name">{ choice.Label }: </span>{ choice.Hint }</li>
+				}
+			</ul>
+			if f.Errors["visibility"] != "" {
+				<span class="field-error">{ f.Errors["visibility"] }</span>
+			}
+		</fieldset>
+		if f.OffersAnonymousDownload {
+			<div class="field">
+				<input type="hidden" name="anonymous_download_offered" value="1"/>
+				<label class="check">
+					<input type="checkbox" name="anonymous_download" value="1" checked?={ f.AnonymousDownload } aria-describedby="f-anonymous-hint"/>
+					<span>Allow downloads without an account</span>
+				</label>
+				<span class="hint" id="f-anonymous-hint">Visitors who are not signed in can download the files of this entry.</span>
+			</div>
+		}
+		<div class="actions entry-actions">
+			if f.Published {
+				<button class="btn btn-secondary" type="submit" name="action" value="draft">Move to drafts</button>
+				<button class="btn btn-primary" type="submit" name="action" value="publish">Save changes</button>
+			} else {
+				<button class="btn btn-secondary" type="submit" name="action" value="draft">Save draft</button>
+				<button class="btn btn-primary" type="submit" name="action" value="publish">Publish entry</button>
+			}
+		</div>
+	</form>
+}
+
+// EntryFieldset holds the inputs of the chosen category's fields. It is
+// replaced as a whole when another category is picked.
+templ EntryFieldset(legend string, inputs []EntryFieldInput) {
+	if len(inputs) == 0 {
+		<div id="entry-fields" hidden></div>
+	} else {
+		<fieldset class="fieldset" id="entry-fields">
+			<legend>{ legend }</legend>
+			<div class="fieldset-grid">
+				for _, input := range inputs {
+					@entryFieldInput(input)
+				}
+			</div>
+		</fieldset>
+	}
+}
+
+templ entryFieldInput(f EntryFieldInput) {
+	switch f.Kind {
+		case "multiselect":
+			<fieldset class={ "field", "field-wide", templ.KV("has-error", f.Error != "") }>
+				<legend class="label">
+					{ f.Caption() + " " }
+					@requiredMark(f.Required)
+				</legend>
+				<div class="checks checks-flat">
+					for _, opt := range f.Options {
+						<label class="check">
+							<input type="checkbox" name={ f.Name } value={ opt.Value } checked?={ opt.Selected }/>
+							<span>{ opt.Label }</span>
+						</label>
+					}
+				</div>
+				@entryFieldError(f)
+			</fieldset>
+		case "dimensions":
+			<fieldset class={ "field", templ.KV("has-error", f.Error != "") }>
+				<legend class="label">
+					{ f.Caption() + " " }
+					@requiredMark(f.Required)
+				</legend>
+				<div class="axes">
+					for i, axis := range f.Axes {
+						if i > 0 {
+							<span class="axes-times" aria-hidden="true">×</span>
+						}
+						<input
+							class="input"
+							name={ axis.Name }
+							type="text"
+							inputmode="decimal"
+							value={ axis.Value }
+							placeholder={ axis.Label }
+							aria-label={ f.Label + ": " + axis.Label }
+							aria-invalid?={ f.Error != "" }
+						/>
+					}
+				</div>
+				@entryFieldError(f)
+			</fieldset>
+		default:
+			<div class={ "field", templ.KV("has-error", f.Error != "") }>
+				<label for={ f.ID() }>
+					{ f.Caption() + " " }
+					@requiredMark(f.Required)
+				</label>
+				switch f.Kind {
+					case "select":
+						<select class="select" id={ f.ID() } name={ f.Name } aria-invalid?={ f.Error != "" }>
+							<option value="">–</option>
+							for _, opt := range f.Options {
+								<option value={ opt.Value } selected?={ opt.Selected }>{ opt.Label }</option>
+							}
+						</select>
+					case "bool":
+						<select class="select" id={ f.ID() } name={ f.Name } aria-invalid?={ f.Error != "" }>
+							<option value="" selected?={ f.Value == "" }>–</option>
+							<option value="yes" selected?={ f.Value == "yes" }>Yes</option>
+							<option value="no" selected?={ f.Value == "no" }>No</option>
+						</select>
+					case "number":
+						<input class="input" id={ f.ID() } name={ f.Name } type="text" inputmode="decimal" value={ f.Value } aria-invalid?={ f.Error != "" }/>
+					default:
+						<input class="input" id={ f.ID() } name={ f.Name } type="text" value={ f.Value } maxlength="200" aria-invalid?={ f.Error != "" }/>
+				}
+				@entryFieldError(f)
+			</div>
+	}
+}
+
+// requiredMark tells which fields have to be filled in before publishing.
+templ requiredMark(required bool) {
+	if !required {
+		<span class="optional">(optional)</span>
+	}
+}
+
+templ entryFieldError(f EntryFieldInput) {
+	if f.Error != "" {
+		<span class="field-error">{ f.Error }</span>
+	}
+}
+
+// entryDelete is the danger zone of the edit page. The tick box is the
+// confirmation: without it the browser does not send the form.
+templ entryDelete(p Page, f EntryForm) {
+	<section class="panel panel-danger" aria-labelledby="delete-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="delete-h">Delete entry</h2>
+			<p class="panel-desc">The entry is removed for good, with its details and tags.</p>
+		</div>
+		<form class="panel-split" method="post" action={ templ.SafeURL(EntryURL(f.ID) + "/delete") }>
+			@CSRFField(p)
+			<label class="check">
+				<input type="checkbox" name="confirm" value="yes" required/>
+				<span>Yes, delete this entry</span>
+			</label>
+			<button class="btn btn-danger" type="submit">Delete entry</button>
+		</form>
+	</section>
+}
+
+// ---- Lists ------------------------------------------------------------------
+
+// EntryBadgeList shows the state of an entry. Status is never colour alone.
+templ EntryBadgeList(b EntryBadges) {
+	if b.Draft {
+		<span class="badge badge-dashed">Draft</span>
+	}
+	switch b.Visibility {
+		case "private":
+			<span class="badge badge-dark">Private</span>
+		case "unlisted":
+			<span class="badge">Unlisted</span>
+	}
+}
+
+// EntryRows lists entries as rows.
+templ EntryRows(rows []EntryRow) {
+	<ul class="rows">
+		for _, row := range rows {
+			<li>
+				<a class="row-link" href={ templ.SafeURL(EntryURL(row.ID)) }>
+					<span class="row-link-main">
+						<span class="row-link-head">
+							<span class="row-link-title">{ row.Title }</span>
+							@EntryBadgeList(row.Badges)
+						</span>
+						if row.Excerpt != "" {
+							<span class="row-link-desc clamp-2">{ row.Excerpt }</span>
+						}
+					</span>
+					<span class="row-link-count">{ row.OwnerName } · <time datetime={ ISOTime(row.UpdatedAt) }>{ FormatDate(row.UpdatedAt) }</time></span>
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+// PagerNav moves between the pages of a list.
+templ PagerNav(p Pager) {
+	if p.Pages > 1 {
+		<nav class="pager" aria-label="Pages">
+			if p.Page > 1 {
+				<a class="btn btn-secondary" href={ p.URL(p.Page - 1) } rel="prev">Previous page</a>
+			} else {
+				<span class="btn btn-secondary" aria-disabled="true">Previous page</span>
+			}
+			<span class="pager-status num">Page { strconv.Itoa(p.Page) } of { strconv.Itoa(p.Pages) }</span>
+			if p.Page < p.Pages {
+				<a class="btn btn-secondary" href={ p.URL(p.Page + 1) } rel="next">Next page</a>
+			} else {
+				<span class="btn btn-secondary" aria-disabled="true">Next page</span>
+			}
+		</nav>
+	}
+}
+
+// LibraryPage lists the visitor's own entries, drafts included.
+templ LibraryPage(p Page, v LibraryView) {
+	@Layout(p.In("library")) {
+		<div class="page-head">
+			<h1>Library</h1>
+		</div>
+		if len(v.Rows) == 0 {
+			<section class="panel empty">
+				<h2>No entries yet</h2>
+				if v.CanCreate {
+					<p>Everything you add to the archive is listed here, drafts included.</p>
+					<p><a class="btn btn-primary" href={ NewEntryPath }>Create entry</a></p>
+				} else {
+					<p>Your role can browse and download, but not add entries.</p>
+					<p><a class="btn btn-primary" href="/">Browse categories</a></p>
+				}
+			</section>
+		} else {
+			<section class="panel panel-flush" aria-label="Your entries">
+				<div class="table-scroll table-scroll-top">
+					<table class="table table-stack">
+						<thead>
+							<tr>
+								<th scope="col">Entry</th>
+								<th scope="col">Visibility</th>
+								<th scope="col">Updated</th>
+								<th scope="col"><span class="visually-hidden">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range v.Rows {
+								<tr>
+									<td>
+										<a class="cell-title" href={ templ.SafeURL(EntryURL(row.ID)) }>{ row.Title }</a>
+										<span class="cell-sub">{ row.Category }</span>
+									</td>
+									<td data-label="Visibility">
+										<span class="row row-tight">
+											if row.Badges.Any() {
+												@EntryBadgeList(row.Badges)
+											} else {
+												<span class="badge">Public</span>
+											}
+										</span>
+									</td>
+									<td class="cell-fit num" data-label="Updated">
+										<time datetime={ ISOTime(row.UpdatedAt) }>{ FormatDate(row.UpdatedAt) }</time>
+									</td>
+									<td class="cell-fit">
+										<div class="table-actions">
+											<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(EntryEditURL(row.ID)) } aria-label={ "Edit " + row.Title }>Edit</a>
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</section>
+			@PagerNav(v.Pager)
+		}
+	}
+}
+
+// ---- Entry page -------------------------------------------------------------
+
+// EntryPage shows one entry.
+templ EntryPage(p Page, v EntryView) {
+	@Layout(p) {
+		@Breadcrumb(v.Crumbs, v.Title)
+		<article class="stack">
+			<header class="panel entry-head">
+				if v.Badges.Any() {
+					<div class="row row-tight">
+						@EntryBadgeList(v.Badges)
+					</div>
+				}
+				<div class="panel-split">
+					<h1>{ v.Title }</h1>
+					if v.CanEdit {
+						<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
+					}
+				</div>
+				<p class="byline">
+					<span class="avatar avatar-xs" aria-hidden="true">{ initialOf(v.OwnerName) }</span>
+					<span class="byline-name">{ v.OwnerName }</span>
+					<time class="subtle" datetime={ ISOTime(v.UpdatedAt) } title={ FormatDateTime(v.UpdatedAt) }>{ updatedLabel(v.UpdatedAt) }</time>
+				</p>
+			</header>
+			<div class="split">
+				<div class="split-main stack">
+					<section class="panel" aria-labelledby="desc-h">
+						<h2 class="panel-title" id="desc-h">Description</h2>
+						if v.DescriptionHTML != "" {
+							<div class="prose">
+								@templ.Raw(v.DescriptionHTML)
+							</div>
+						} else {
+							<p class="muted">No description.</p>
+						}
+					</section>
+					if len(v.Videos) > 0 {
+						<section class="panel" aria-labelledby="videos-h">
+							<h2 class="panel-title" id="videos-h">Videos</h2>
+							<ul class="video-grid">
+								for i, video := range v.Videos {
+									<li>
+										<a class="video" href={ templ.SafeURL(video.URL) } target="_blank" rel="noopener noreferrer">
+											<span class="video-thumb">
+												if video.Thumbnail != "" {
+													<img src={ video.Thumbnail } alt="" loading="lazy" width="320" height="200"/>
+												}
+												<span class="video-play">
+													@IconPlay()
+												</span>
+											</span>
+											<span class="video-label">
+												Watch video { strconv.Itoa(i + 1) } on YouTube
+												@IconExternal()
+												<span class="visually-hidden">(opens in a new tab)</span>
+											</span>
+										</a>
+									</li>
+								}
+							</ul>
+						</section>
+					}
+				</div>
+				<aside class="split-side split-side-wide">
+					<section class="panel" aria-labelledby="details-h">
+						<h2 class="panel-title" id="details-h">Details</h2>
+						<dl class="details">
+							for _, detail := range v.Details {
+								<div>
+									<dt>{ detail.Label }</dt>
+									<dd>
+										if detail.URL != "" {
+											<a href={ templ.SafeURL(detail.URL) } target="_blank" rel="nofollow noopener noreferrer">
+												{ detail.Value }
+												<span class="visually-hidden">(opens in a new tab)</span>
+											</a>
+										} else {
+											{ detail.Value }
+										}
+									</dd>
+								</div>
+							}
+						</dl>
+						@TagChips(v.Tags)
+					</section>
+				</aside>
+			</div>
+		</article>
+	}
+}

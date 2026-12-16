@@ -327,3 +327,86 @@ func TestListedSQL(t *testing.T) {
 		}
 	}
 }
+
+func TestCanViewEntry(t *testing.T) {
+	anon := Subject{}
+	viewer := Subject{UserID: 1, RoleKey: store.RoleViewer, Level: Viewer}
+	owner := Subject{UserID: 2, RoleKey: store.RoleUploader, Level: Uploader}
+	moderator := Subject{UserID: 3, RoleKey: store.RoleModerator, Level: Moderator}
+	admin := Subject{UserID: 4, RoleKey: store.RoleAdmin, Level: Admin}
+	everyone := []*Subject{&anon, &viewer, &owner, &moderator, &admin}
+
+	open := Audience{}
+	members := Audience{MembersOnly: true}
+	family := Audience{MembersOnly: true, Roles: roleSet(store.RoleCustom1)}
+
+	cases := []struct {
+		name     string
+		entry    EntryFacts
+		category Audience
+		mayView  []*Subject
+	}{
+		{"published public", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true}, open,
+			[]*Subject{&anon, &viewer, &owner, &moderator, &admin}},
+		{"published unlisted opens by link", EntryFacts{OwnerID: 2, Visibility: store.EntryUnlisted, Published: true}, open,
+			[]*Subject{&anon, &viewer, &owner, &moderator, &admin}},
+		{"published private", EntryFacts{OwnerID: 2, Visibility: store.EntryPrivate, Published: true}, open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"public draft", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic}, open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"unlisted draft", EntryFacts{OwnerID: 2, Visibility: store.EntryUnlisted}, open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"public in a members category", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true}, members,
+			[]*Subject{&viewer, &owner, &moderator, &admin}},
+		{"unlisted in a members category", EntryFacts{OwnerID: 2, Visibility: store.EntryUnlisted, Published: true}, members,
+			[]*Subject{&viewer, &owner, &moderator, &admin}},
+		// The category rule beats everything: neither owning the entry nor
+		// being a moderator opens a category one is not let into.
+		{"public in a category for another role", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true}, family,
+			[]*Subject{&admin}},
+		{"own draft in a category for another role", EntryFacts{OwnerID: 2, Visibility: store.EntryPrivate}, family,
+			[]*Subject{&admin}},
+	}
+	for _, tc := range cases {
+		allowed := map[*Subject]bool{}
+		for _, s := range tc.mayView {
+			allowed[s] = true
+		}
+		for _, s := range everyone {
+			if got := CanViewEntry(*s, tc.entry, tc.category); got != allowed[s] {
+				t.Errorf("%s: CanViewEntry(%s #%d) = %v, want %v", tc.name, s.Level, s.UserID, got, allowed[s])
+			}
+		}
+	}
+	// An anonymous subject never matches an entry by "owner 0".
+	if CanViewEntry(anon, EntryFacts{OwnerID: 0, Visibility: store.EntryPrivate}, open) {
+		t.Error("anonymous visitor is treated as owner of an ownerless entry")
+	}
+}
+
+func TestCanFileIn(t *testing.T) {
+	viewer := Subject{UserID: 1, RoleKey: store.RoleViewer, Level: Viewer}
+	uploader := Subject{UserID: 2, RoleKey: store.RoleUploader, Level: Uploader}
+	custom := Subject{UserID: 3, RoleKey: store.RoleCustom2, Level: Uploader}
+	admin := Subject{UserID: 4, RoleKey: store.RoleAdmin, Level: Admin}
+	onlyCustom := Audience{MembersOnly: true, Roles: roleSet(store.RoleCustom2)}
+
+	cases := []struct {
+		subject  Subject
+		category Audience
+		want     bool
+	}{
+		{Subject{}, Audience{}, false},
+		{viewer, Audience{}, false},
+		{uploader, Audience{}, true},
+		{uploader, Audience{MembersOnly: true}, true},
+		{uploader, onlyCustom, false},
+		{custom, onlyCustom, true},
+		{admin, onlyCustom, true},
+	}
+	for _, tc := range cases {
+		if got := CanFileIn(tc.subject, tc.category); got != tc.want {
+			t.Errorf("CanFileIn(%s/%s, %+v) = %v, want %v", tc.subject.Level, tc.subject.RoleKey, tc.category, got, tc.want)
+		}
+	}
+}

@@ -31,13 +31,16 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/store/` | Typsichere Abfragen. `queries/*.sql` ist die Quelle, der Go-Code wird von `sqlc` erzeugt |
 | `internal/auth/` | Passwort-Hashing (argon2id), Sessions, CSRF-Token |
 | `internal/users/` | Konten: Anlegen, Validierung, Status- und Rollenwechsel, Rollen umbenennen |
-| `internal/authz/` | **Zentrale Rechteprüfung:** Tabelle „Aktion → Mindeststufe“, `Can` / `CanOn` |
+| `internal/authz/` | **Zentrale Rechteprüfung:** Tabelle „Aktion → Mindeststufe“, `Can` / `CanOn`; Sichtbarkeit von Kategorien (`CanSee`) und Einträgen (`CanViewEntry`, `EntryScope`/`ListedSQL` für Listen, `CanFileIn`) |
 | `internal/registration/` | Selbstregistrierung nach Modus (`invite`, `approval`, `invite+approval`, `closed`), Einladungslinks (nur Hash gespeichert, Einmal-Nutzung) |
 | `internal/ratelimit/` | Token-Bucket-Limiter im Speicher mit begrenzter Schlüsselzahl (Login, Registrierung, Kommentare, Uploads) |
 | `internal/validation/` | Fehlertyp für Formularfelder (`Feld → Meldung`), von allen Diensten genutzt |
 | `internal/categories/` | Kategorie-Baum: Slug-Pfade, Reihenfolge, Verschieben, Löschschutz, vererbte Sichtbarkeit |
 | `internal/fields/` | Felder pro Kategorie: Definition (mit Vererbung), Prüfen/Speichern der Werte eines Eintrags, Filter aus URL-Parametern als SQL-Bedingung |
 | `internal/tags/` | Freie Tags: Normalisieren und Prüfen der Eingabe, Speichern je Eintrag, Vorschläge (nur aus Einträgen, die die Person auflisten darf), Aufräumen unbenutzter Tags |
+| `internal/markdown/` | Markdown → sicheres HTML (goldmark + bluemonday-Liste erlaubter Elemente), reiner Text und Auszüge für Listen/Suche |
+| `internal/youtube/` | YouTube-Links: Video-ID erkennen/prüfen, Vorschaubilder serverseitig holen und lokal ablegen (abschaltbar) |
+| `internal/entries/` | Einträge: Anlegen, Ändern, Löschen, Einzelansicht und Listen – setzt Sichtbarkeits- und Besitzregeln über `authz` durch, bindet Felder, Tags und Videos an |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |
 | `internal/testutil/` | Gemeinsame Test-Helfer (z. B. frisch migrierte Test-Datenbank) |
 | `web/templates/` | `templ`-Komponenten und Seiten; erzeugte `*_templ.go` werden eingecheckt |

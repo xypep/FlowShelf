@@ -325,3 +325,46 @@ func Format(f Field, v Value) string {
 func FormatNumber(n float64) string {
 	return strconv.FormatFloat(n, 'f', -1, 64)
 }
+
+// Encode is the inverse of Parse: it turns stored values back into the form
+// inputs that produce them, to pre-fill the entry form.
+func Encode(fields []Field, values Values) url.Values {
+	form := url.Values{}
+	for _, f := range fields {
+		v, ok := values[f.ID]
+		if !ok {
+			continue
+		}
+		name := f.InputName()
+		switch f.Type {
+		case store.FieldText:
+			form.Set(name, v.Text)
+		case store.FieldNumber:
+			form.Set(name, FormatNumber(v.Number))
+		case store.FieldBool:
+			if v.Bool {
+				form.Set(name, "yes")
+			} else {
+				form.Set(name, "no")
+			}
+		case store.FieldSelect, store.FieldMultiSelect:
+			for _, id := range v.Options {
+				form.Add(name, strconv.FormatInt(id, 10))
+			}
+		case store.FieldDimensions:
+			for i, axis := range axes {
+				if v.Size[i] > 0 {
+					form.Set(name+axis, FormatNumber(v.Size[i]))
+				}
+			}
+		}
+	}
+	return form
+}
+
+// AxisNames returns the three input names of a dimensions field: width,
+// height and depth.
+func (f Field) AxisNames() [3]string {
+	name := f.InputName()
+	return [3]string{name + axes[0], name + axes[1], name + axes[2]}
+}

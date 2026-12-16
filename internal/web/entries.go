@@ -1,0 +1,511 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/categories"
+	"github.com/xypep/flowshelf/internal/entries"
+	"github.com/xypep/flowshelf/internal/fields"
+	"github.com/xypep/flowshelf/internal/markdown"
+	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/validation"
+	"github.com/xypep/flowshelf/internal/youtube"
+	"github.com/xypep/flowshelf/web/templates"
+)
+
+// ---- Reading the form --------------------------------------------------------
+
+// positiveID parses an ID from user input; anything else becomes 0.
+func positiveID(raw string) int64 {
+	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil || id <= 0 {
+		return 0
+	}
+	return id
+}
+
+// entryInput reads the submitted entry form.
+func (s *Server) entryInput(r *http.Request) entries.Input {
+	in := entries.Input{
+		CategoryID:     positiveID(r.PostFormValue("category")),
+		Title:          r.PostFormValue("title"),
+		Description:    r.PostFormValue("description"),
+		Visibility:     store.EntryVisibility(r.PostFormValue("visibility")),
+		OriginalAuthor: r.PostFormValue("original_author"),
+		SourceURL:      r.PostFormValue("source_url"),
+		License:        r.PostFormValue("license"),
+		Videos:         r.PostFormValue("videos"),
+		Tags:           r.PostFormValue("tags"),
+		Form:           r.PostForm,
+		Publish:        r.PostFormValue("action") == "publish",
+	}
+	// The switch is only part of the form on an instance open to visitors
+	// without an account. Elsewhere the stored setting is left alone.
+	if s.accessMode() == authz.Public && r.PostFormValue("anonymous_download_offered") != "" {
+		allowed := r.PostFormValue("anonymous_download") != ""
+		in.AnonymousDownload = &allowed
+	}
+	return in
+}
+
+// inputOf turns a stored entry back into form input, for the edit page.
+func inputOf(e entries.Entry) entries.Input {
+	links := make([]string, len(e.Videos))
+	for i, id := range e.Videos {
+		links[i] = youtube.WatchURL(id)
+	}
+	return entries.Input{
+		CategoryID: e.CategoryID, Title: e.Title, Description: e.Description, Visibility: e.Visibility,
+		OriginalAuthor: e.OriginalAuthor, SourceURL: e.SourceUrl, License: e.License,
+		AnonymousDownload: &e.AnonymousDownload,
+		Videos:            strings.Join(links, "\n"),
+		Tags:              strings.Join(e.Tags, ", "),
+		Form:              fields.Encode(e.Fields, e.Values),
+		Publish:           e.Published(),
+	}
+}
+
+// ---- Building the form -------------------------------------------------------
+
+// categoryPath is the full name of a category: "Games / Minecraft".
+func categoryPath(n *categories.Node) string {
+	names := make([]string, 0, n.Depth+1)
+	for _, ancestor := range n.Ancestors() {
+		names = append(names, ancestor.Name)
+	}
+	return strings.Join(append(names, n.Name), " / ")
+}
+
+// fileableCategories lists the categories the subject may put an entry in.
+func fileableCategories(tree *categories.Tree, who authz.Subject) []templates.CategoryOption {
+	var options []templates.CategoryOption
+	tree.Walk(func(n *categories.Node) {
+		if authz.CanSee(who, n.Audience) {
+			options = append(options, templates.CategoryOption{ID: n.ID, Label: categoryPath(n)})
+		}
+	})
+	return options
+}
+
+var axisLabels = [3]string{"Width", "Height", "Depth"}
+
+// entryFieldInputs prepares the inputs of a category's fields, filled with
+// what was submitted (or stored).
+func entryFieldInputs(defs []fields.Field, form url.Values, errs validation.Errors) []templates.EntryFieldInput {
+	inputs := make([]templates.EntryFieldInput, 0, len(defs))
+	for _, f := range defs {
+		name := f.InputName()
+		input := templates.EntryFieldInput{
+			Name: name, Label: f.Label, Kind: string(f.Type), Unit: f.Unit, Required: f.Required,
+			Value: form.Get(name), Error: errs[name],
+		}
+		chosen := map[string]bool{}
+		for _, value := range form[name] {
+			chosen[value] = true
+		}
+		for _, option := range f.Options {
+			value := strconv.FormatInt(option.ID, 10)
+			input.Options = append(input.Options, templates.EntryFieldOption{Value: value, Label: option.Label, Selected: chosen[value]})
+		}
+		for i, axis := range f.AxisNames() {
+			input.Axes[i] = templates.EntryAxis{Name: axis, Label: axisLabels[i], Value: form.Get(axis)}
+		}
+		inputs = append(inputs, input)
+	}
+	return inputs
+}
+
+// entryFieldset returns legend and inputs for the fields of a category, or
+// nothing when the category is unknown or hidden from the subject.
+func (s *Server) entryFieldset(ctx context.Context, tree *categories.Tree, who authz.Subject, categoryID int64, form url.Values, errs validation.Errors) (string, []templates.EntryFieldInput, error) {
+	node := tree.ByID(categoryID)
+	if node == nil || !authz.CanSee(who, node.Audience) {
+		return "", nil, nil
+	}
+	defs, err := s.fields.Effective(ctx, node)
+	if err != nil {
+		return "", nil, err
+	}
+	return node.Name + " fields", entryFieldInputs(defs, form, errs), nil
+}
+
+// renderEntryForm shows the entry form. id is 0 for a new entry; published
+// says how an existing entry is stored at the moment.
+func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status int, id int64, published bool, in entries.Input, errs validation.Errors) {
+	tree, err := s.categories.Tree(r.Context())
+	if err != nil {
+		s.serverError(w, r, "load categories", err)
+		return
+	}
+	who := subject(r)
+	form := templates.EntryForm{
+		ID: id, Categories: fileableCategories(tree, who),
+		Title: in.Title, Description: in.Description, Visibility: string(in.Visibility),
+		OriginalAuthor: in.OriginalAuthor, SourceURL: in.SourceURL, License: in.License,
+		Videos: in.Videos, Tags: in.Tags,
+		AnonymousDownload:       in.AnonymousDownload != nil && *in.AnonymousDownload,
+		OffersAnonymousDownload: s.accessMode() == authz.Public,
+		Published:               published,
+		Errors:                  errs,
+	}
+	if node := tree.ByID(in.CategoryID); node != nil && authz.CanSee(who, node.Audience) {
+		form.CategoryID = node.ID
+	}
+	if form.FieldsLegend, form.Fields, err = s.entryFieldset(r.Context(), tree, who, form.CategoryID, in.Form, errs); err != nil {
+		s.serverError(w, r, "load category fields", err)
+		return
+	}
+	title := "New entry"
+	if id != 0 {
+		title = "Edit entry"
+	}
+	s.render(w, r, status, templates.EntryFormPage(s.pageWithFlash(w, r, title), form))
+}
+
+// ---- Create ------------------------------------------------------------------
+
+func (s *Server) handleEntryNew(w http.ResponseWriter, r *http.Request) {
+	in := entries.Input{
+		CategoryID: positiveID(r.URL.Query().Get("category")),
+		// Nothing becomes visible by accident: the form starts on "Private".
+		Visibility: store.EntryPrivate,
+		Form:       url.Values{},
+	}
+	s.renderEntryForm(w, r, http.StatusOK, 0, false, in, nil)
+}
+
+func (s *Server) handleEntryCreate(w http.ResponseWriter, r *http.Request) {
+	in := s.entryInput(r)
+	if r.PostFormValue("action") == "fields" {
+		// Without JavaScript the category's fields are loaded by sending
+		// the form; nothing is saved.
+		s.renderEntryForm(w, r, http.StatusOK, 0, false, in, nil)
+		return
+	}
+	id, err := s.entries.Create(r.Context(), subject(r), in)
+	var problems validation.Errors
+	switch {
+	case errors.As(err, &problems):
+		s.renderEntryForm(w, r, http.StatusUnprocessableEntity, 0, false, in, problems)
+	case errors.Is(err, entries.ErrForbidden):
+		s.renderError(w, r, http.StatusForbidden)
+	case err != nil:
+		s.serverError(w, r, "create entry", err)
+	default:
+		s.fetchThumbnailsOf(id)
+		s.redirectWithFlash(w, r, templates.EntryURL(id), savedFlash(in.Publish, false))
+	}
+}
+
+// savedFlash picks the message after saving an entry.
+func savedFlash(publish, wasPublished bool) string {
+	switch {
+	case publish && !wasPublished:
+		return "entry-published"
+	case publish:
+		return "entry-saved"
+	case wasPublished:
+		return "entry-unpublished"
+	}
+	return "entry-draft-saved"
+}
+
+// handleEntryFields answers the category select of the entry form: it
+// returns the inputs for the fields of the chosen category, keeping what
+// was already typed into fields both categories share.
+func (s *Server) handleEntryFields(w http.ResponseWriter, r *http.Request) {
+	tree, err := s.categories.Tree(r.Context())
+	if err != nil {
+		s.serverError(w, r, "load categories", err)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest)
+		return
+	}
+	legend, inputs, err := s.entryFieldset(r.Context(), tree, subject(r), positiveID(r.PostFormValue("category")), r.PostForm, nil)
+	if err != nil {
+		s.serverError(w, r, "load category fields", err)
+		return
+	}
+	s.render(w, r, http.StatusOK, templates.EntryFieldset(legend, inputs))
+}
+
+// ---- Read --------------------------------------------------------------------
+
+// loadEntry resolves /e/{id} for the visitor. An entry they may not see is
+// answered exactly like one that does not exist.
+func (s *Server) loadEntry(w http.ResponseWriter, r *http.Request) (entries.Entry, bool) {
+	entry, err := s.entries.Get(r.Context(), subject(r), positiveID(chi.URLParam(r, "id")))
+	switch {
+	case errors.Is(err, entries.ErrNotFound):
+		s.renderError(w, r, http.StatusNotFound)
+		return entries.Entry{}, false
+	case err != nil:
+		s.serverError(w, r, "load entry", err)
+		return entries.Entry{}, false
+	}
+	return entry, true
+}
+
+func badgesOf(visibility store.EntryVisibility, status store.EntryStatus) templates.EntryBadges {
+	return templates.EntryBadges{Draft: status != store.EntryPublished, Visibility: string(visibility)}
+}
+
+// sourceLabel shortens a web address to its host for display.
+func sourceLabel(link string) string {
+	if u, err := url.Parse(link); err == nil && u.Host != "" {
+		return strings.TrimPrefix(u.Host, "www.")
+	}
+	return link
+}
+
+func entryDetails(e entries.Entry) []templates.EntryDetail {
+	var details []templates.EntryDetail
+	for _, f := range e.Fields {
+		if value, ok := e.Values[f.ID]; ok {
+			details = append(details, templates.EntryDetail{Label: f.Label, Value: fields.Format(f, value)})
+		}
+	}
+	if e.OriginalAuthor != "" {
+		details = append(details, templates.EntryDetail{Label: "Original author", Value: e.OriginalAuthor})
+	}
+	if e.SourceUrl != "" {
+		details = append(details, templates.EntryDetail{Label: "Source", Value: sourceLabel(e.SourceUrl), URL: e.SourceUrl})
+	}
+	if e.License != "" {
+		details = append(details, templates.EntryDetail{Label: "License", Value: e.License})
+	}
+	return append(details, templates.EntryDetail{Label: "Created", Value: templates.FormatDate(e.CreatedAt)})
+}
+
+func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
+	entry, ok := s.loadEntry(w, r)
+	if !ok {
+		return
+	}
+	view := templates.EntryView{
+		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName, UpdatedAt: entry.UpdatedAt,
+		Badges:          badgesOf(entry.Visibility, entry.Status),
+		DescriptionHTML: markdown.Render(entry.Description),
+		Details:         entryDetails(entry),
+		Tags:            entry.Tags,
+		CanEdit:         authz.CanOn(subject(r), authz.EditEntry, entry.OwnerID),
+	}
+	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
+		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
+	}
+	for _, id := range entry.Videos {
+		video := templates.EntryVideo{URL: youtube.WatchURL(id)}
+		if s.thumbs.Has(id) {
+			video.Thumbnail = thumbnailURL(id)
+		}
+		view.Videos = append(view.Videos, video)
+	}
+	s.render(w, r, http.StatusOK, templates.EntryPage(s.pageWithFlash(w, r, entry.Title), view))
+}
+
+// ---- Update and delete -------------------------------------------------------
+
+// editableEntry is loadEntry plus the check that the visitor may change it.
+func (s *Server) editableEntry(w http.ResponseWriter, r *http.Request) (entries.Entry, bool) {
+	entry, ok := s.loadEntry(w, r)
+	if !ok || !s.allow(w, r, authz.CanOn(subject(r), authz.EditEntry, entry.OwnerID)) {
+		return entries.Entry{}, false
+	}
+	return entry, true
+}
+
+func (s *Server) handleEntryEdit(w http.ResponseWriter, r *http.Request) {
+	entry, ok := s.editableEntry(w, r)
+	if !ok {
+		return
+	}
+	s.renderEntryForm(w, r, http.StatusOK, entry.ID, entry.Published(), inputOf(entry), nil)
+}
+
+func (s *Server) handleEntryUpdate(w http.ResponseWriter, r *http.Request) {
+	entry, ok := s.editableEntry(w, r)
+	if !ok {
+		return
+	}
+	in := s.entryInput(r)
+	if r.PostFormValue("action") == "fields" {
+		s.renderEntryForm(w, r, http.StatusOK, entry.ID, entry.Published(), in, nil)
+		return
+	}
+	err := s.entries.Update(r.Context(), subject(r), entry.ID, in)
+	var problems validation.Errors
+	switch {
+	case errors.As(err, &problems):
+		s.renderEntryForm(w, r, http.StatusUnprocessableEntity, entry.ID, entry.Published(), in, problems)
+	case errors.Is(err, entries.ErrNotFound):
+		s.renderError(w, r, http.StatusNotFound)
+	case errors.Is(err, entries.ErrForbidden):
+		s.renderError(w, r, http.StatusForbidden)
+	case err != nil:
+		s.serverError(w, r, "update entry", err)
+	default:
+		s.fetchThumbnailsOf(entry.ID)
+		s.redirectWithFlash(w, r, templates.EntryURL(entry.ID), savedFlash(in.Publish, entry.Published()))
+	}
+}
+
+func (s *Server) handleEntryDelete(w http.ResponseWriter, r *http.Request) {
+	entry, ok := s.loadEntry(w, r)
+	if !ok || !s.allow(w, r, authz.CanOn(subject(r), authz.DeleteEntry, entry.OwnerID)) {
+		return
+	}
+	if r.PostFormValue("confirm") != "yes" {
+		s.redirectWithFlash(w, r, templates.EntryEditURL(entry.ID), "entry-delete-unconfirmed")
+		return
+	}
+	err := s.entries.Delete(r.Context(), subject(r), entry.ID)
+	switch {
+	case errors.Is(err, entries.ErrNotFound):
+		s.renderError(w, r, http.StatusNotFound)
+	case errors.Is(err, entries.ErrForbidden):
+		s.renderError(w, r, http.StatusForbidden)
+	case err != nil:
+		s.serverError(w, r, "delete entry", err)
+	default:
+		s.redirectWithFlash(w, r, entry.Category.URL(), "entry-deleted")
+	}
+}
+
+// ---- Lists -------------------------------------------------------------------
+
+// pageParam reads ?page=, defaulting to the first page.
+func pageParam(r *http.Request) int {
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil || page < 1 {
+		return 1
+	}
+	return page
+}
+
+func entryRows(listing entries.Listing, who authz.Subject) []templates.EntryRow {
+	rows := make([]templates.EntryRow, 0, len(listing.Items))
+	for _, item := range listing.Items {
+		rows = append(rows, templates.EntryRow{
+			ID: item.ID, Title: item.Title, Excerpt: item.Excerpt,
+			Category:  categoryPath(item.Category),
+			OwnerName: item.OwnerName, UpdatedAt: item.UpdatedAt,
+			Badges:  badgesOf(item.Visibility, item.Status),
+			CanEdit: authz.CanOn(who, authz.EditEntry, item.OwnerID),
+		})
+	}
+	return rows
+}
+
+func pagerOf(listing entries.Listing, baseURL string) templates.Pager {
+	return templates.Pager{Page: listing.Page, Pages: listing.Pages(), Total: listing.Total, BaseURL: baseURL}
+}
+
+func (s *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
+	who := subject(r)
+	listing, err := s.entries.List(r.Context(), who, entries.ListOptions{OwnerID: who.UserID, Page: pageParam(r)})
+	if err != nil {
+		s.serverError(w, r, "list own entries", err)
+		return
+	}
+	view := templates.LibraryView{
+		Rows:      entryRows(listing, who),
+		Pager:     pagerOf(listing, templates.LibraryPath),
+		CanCreate: authz.Can(who, authz.CreateEntry),
+	}
+	s.render(w, r, http.StatusOK, templates.LibraryPage(s.pageWithFlash(w, r, "Library"), view))
+}
+
+// ---- Video thumbnails --------------------------------------------------------
+
+const thumbnailPrefix = "/media/youtube/"
+
+func thumbnailURL(videoID string) string { return thumbnailPrefix + videoID + ".jpg" }
+
+// handleThumbnail serves the stored preview picture of a linked video.
+func (s *Server) handleThumbnail(w http.ResponseWriter, r *http.Request) {
+	id, ok := strings.CutSuffix(chi.URLParam(r, "file"), ".jpg")
+	if !ok || !s.thumbs.Has(id) {
+		s.renderError(w, r, http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	// The picture of a video never changes; the visitor's browser may keep it.
+	w.Header().Set("Cache-Control", "private, max-age=604800, immutable")
+	http.ServeFile(w, r, s.thumbs.Path(id))
+}
+
+// thumbnailTimeout bounds one round of fetching pictures.
+const thumbnailTimeout = 2 * time.Minute
+
+// fetchThumbnailsOf fetches the pictures of an entry's videos in the
+// background, so saving never waits for another server.
+func (s *Server) fetchThumbnailsOf(entryID int64) {
+	if !s.cfg.YouTubeThumbnails {
+		return
+	}
+	s.background.Add(1)
+	go func() {
+		defer s.background.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), thumbnailTimeout)
+		defer cancel()
+		ids, err := s.queries.ListEntryVideos(ctx, entryID)
+		if err != nil {
+			s.log.Error("list entry videos", "error", err)
+			return
+		}
+		s.fetchThumbnails(ctx, ids)
+	}()
+}
+
+// fetchThumbnails stores the pictures that are still missing. A video
+// without a picture is shown without one; failures are only logged.
+func (s *Server) fetchThumbnails(ctx context.Context, ids []string) {
+	for _, id := range ids {
+		if s.thumbs.Has(id) {
+			continue
+		}
+		if err := s.thumbs.Fetch(ctx, id); err != nil {
+			s.log.Warn("fetch video thumbnail", "video", id, "error", err)
+		}
+	}
+}
+
+// syncThumbnails is the hourly housekeeping step: it retries missing
+// pictures and removes those no entry links to any more.
+func (s *Server) syncThumbnails(ctx context.Context) {
+	linked, err := s.entries.VideoIDs(ctx)
+	if err != nil {
+		s.log.Error("list linked videos", "error", err)
+		return
+	}
+	keep := make(map[string]bool, len(linked))
+	for _, id := range linked {
+		keep[id] = true
+	}
+	stored, err := s.thumbs.Stored()
+	if err != nil {
+		s.log.Error("list stored thumbnails", "error", err)
+		return
+	}
+	for _, id := range stored {
+		if !keep[id] {
+			if err := s.thumbs.Remove(id); err != nil {
+				s.log.Error("remove unused thumbnail", "error", err)
+			}
+		}
+	}
+	if s.cfg.YouTubeThumbnails {
+		s.fetchThumbnails(ctx, linked)
+	}
+}

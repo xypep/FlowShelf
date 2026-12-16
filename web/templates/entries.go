@@ -1,0 +1,213 @@
+package templates
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/a-h/templ"
+)
+
+// EntryURL is the address of an entry page.
+func EntryURL(id int64) string { return "/e/" + strconv.FormatInt(id, 10) }
+
+// EntryEditURL is the address of an entry's edit form.
+func EntryEditURL(id int64) string { return EntryURL(id) + "/edit" }
+
+// Addresses of the entry pages that do not belong to one entry.
+const (
+	NewEntryPath    = "/entries/new"
+	EntriesPath     = "/entries"
+	EntryFieldsPath = "/entries/fields"
+	LibraryPath     = "/library"
+)
+
+// NewEntryURL opens the entry form with a category already chosen.
+func NewEntryURL(categoryID int64) string {
+	if categoryID == 0 {
+		return NewEntryPath
+	}
+	return NewEntryPath + "?category=" + strconv.FormatInt(categoryID, 10)
+}
+
+// EntryFieldOption is one choice of a select or multiselect field.
+type EntryFieldOption struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+// EntryAxis is one of the three inputs of a dimensions field.
+type EntryAxis struct {
+	Name  string
+	Label string
+	Value string
+}
+
+// EntryFieldInput is one of the category's fields in the entry form.
+type EntryFieldInput struct {
+	Name     string // control name
+	Label    string
+	Kind     string // text, number, select, multiselect, bool or dimensions
+	Unit     string
+	Required bool
+	Value    string // text and number; "yes", "no" or "" for bool
+	Options  []EntryFieldOption
+	Axes     [3]EntryAxis
+	Error    string
+}
+
+// ID is the element id of the (first) control.
+func (f EntryFieldInput) ID() string { return "f-" + f.Name }
+
+// Caption is the label with the unit, if there is one.
+func (f EntryFieldInput) Caption() string {
+	if f.Unit == "" {
+		return f.Label
+	}
+	return f.Label + " (" + f.Unit + ")"
+}
+
+// EntryForm carries the state of the entry form.
+type EntryForm struct {
+	ID         int64 // 0 for a new entry
+	Categories []CategoryOption
+	CategoryID int64
+
+	Title          string
+	Description    string
+	Visibility     string
+	OriginalAuthor string
+	SourceURL      string
+	License        string
+	Videos         string
+	Tags           string
+
+	AnonymousDownload bool
+	// OffersAnonymousDownload is true on instances that are open to
+	// visitors without an account; only there the switch means something.
+	OffersAnonymousDownload bool
+
+	// FieldsLegend names the group of category fields ("Minecraft fields").
+	FieldsLegend string
+	Fields       []EntryFieldInput
+
+	// Published says how the entry is stored right now.
+	Published bool
+	Errors    map[string]string
+}
+
+// Action is where the form is sent.
+func (f EntryForm) Action() templ.SafeURL {
+	if f.ID == 0 {
+		return templ.SafeURL(EntriesPath)
+	}
+	return templ.SafeURL(EntryURL(f.ID))
+}
+
+// Licenses are offered as suggestions; any text is accepted.
+var Licenses = []string{
+	"All rights reserved", "CC0 1.0", "CC BY 4.0", "CC BY-SA 4.0", "CC BY-NC 4.0", "CC BY-NC-SA 4.0",
+	"MIT", "Apache-2.0", "GPL-3.0", "Public domain",
+}
+
+// visibilityChoices are the options of the visibility control, most
+// careful first.
+var visibilityChoices = []struct{ Value, Label, Hint string }{
+	{"private", "Private", "Only you and the moderators can see it."},
+	{"unlisted", "Unlisted", "Anyone with the link can open it. It does not show up in lists or search."},
+	{"public", "Public", "Listed for everyone who can open the category."},
+}
+
+// EntryBadges are the state markers of an entry. The normal case, a
+// published public entry, has none.
+type EntryBadges struct {
+	Draft      bool
+	Visibility string // public, unlisted or private
+}
+
+// Any reports whether there is anything to show.
+func (b EntryBadges) Any() bool { return b.Draft || b.Visibility != "public" }
+
+// EntryRow is one entry in a list.
+type EntryRow struct {
+	ID        int64
+	Title     string
+	Excerpt   string
+	Category  string // full category name path
+	OwnerName string
+	UpdatedAt int64
+	Badges    EntryBadges
+	CanEdit   bool
+}
+
+// Pager describes the pages of a list.
+type Pager struct {
+	Page  int
+	Pages int
+	Total int
+	// BaseURL is the list address without the page parameter; it may
+	// already contain a query string.
+	BaseURL string
+}
+
+// URL returns the address of a page.
+func (p Pager) URL(page int) templ.SafeURL {
+	if page <= 1 {
+		return templ.SafeURL(p.BaseURL)
+	}
+	sep := "?"
+	for _, c := range p.BaseURL {
+		if c == '?' {
+			sep = "&"
+			break
+		}
+	}
+	return templ.SafeURL(p.BaseURL + sep + "page=" + strconv.Itoa(page))
+}
+
+// EntryDetail is one line of the details list.
+type EntryDetail struct {
+	Label string
+	Value string
+	// URL turns the value into a link that leaves the site.
+	URL string
+}
+
+// EntryVideo is a linked YouTube video.
+type EntryVideo struct {
+	URL string
+	// Thumbnail is the address of the locally stored picture, "" while
+	// there is none.
+	Thumbnail string
+}
+
+// EntryView is the data of an entry page.
+type EntryView struct {
+	ID              int64
+	Title           string
+	Crumbs          []Crumb
+	OwnerName       string
+	UpdatedAt       int64
+	Badges          EntryBadges
+	DescriptionHTML string // sanitised, see package markdown
+	Details         []EntryDetail
+	Tags            []string
+	Videos          []EntryVideo
+	CanEdit         bool
+}
+
+// LibraryView is the data of the "your entries" page.
+type LibraryView struct {
+	Rows      []EntryRow
+	Pager     Pager
+	CanCreate bool
+}
+
+// updatedLabel is the "Updated 3 days ago" line.
+func updatedLabel(unix int64) string {
+	return "Updated " + RelativeTime(unix, time.Now())
+}
+
+func initialOf(name string) string {
+	return Viewer{Username: name}.Initial()
+}

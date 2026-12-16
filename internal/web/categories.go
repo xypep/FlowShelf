@@ -11,6 +11,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
+	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/validation"
 	"github.com/xypep/flowshelf/web/templates"
@@ -68,15 +69,24 @@ func (s *Server) handleCategoryPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	who := subject(r)
+	listing, err := s.entries.List(r.Context(), who, entries.ListOptions{Category: node, Page: pageParam(r)})
+	if err != nil {
+		s.serverError(w, r, "list entries", err)
+		return
+	}
 	view := templates.CategoryView{
-		Name: node.Name, Description: node.Description,
+		ID: node.ID, Name: node.Name, Description: node.Description,
 		Restricted: node.Audience.Restricted(),
-		Children:   categoryLinks(node.Children, subject(r)),
+		Children:   categoryLinks(node.Children, who),
+		Entries:    entryRows(listing, who),
+		Pager:      pagerOf(listing, node.URL()),
+		CanCreate:  authz.CanFileIn(who, node.Audience),
 	}
 	for _, ancestor := range node.Ancestors() {
 		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: ancestor.Name, URL: ancestor.URL()})
 	}
-	if authz.Can(subject(r), authz.ManageCategories) {
+	if authz.Can(who, authz.ManageCategories) {
 		view.EditURL = categoriesAdminPath + "/" + strconv.FormatInt(node.ID, 10)
 	}
 	s.render(w, r, http.StatusOK, templates.CategoryPage(s.pageWithFlash(w, r, node.Name), view))

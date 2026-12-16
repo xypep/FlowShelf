@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const addEntryVideo = `-- name: AddEntryVideo :exec
+INSERT INTO entry_videos (entry_id, position, video_id) VALUES (?, ?, ?)
+`
+
+type AddEntryVideoParams struct {
+	EntryID  int64
+	Position int64
+	VideoID  string
+}
+
+func (q *Queries) AddEntryVideo(ctx context.Context, arg AddEntryVideoParams) error {
+	_, err := q.db.ExecContext(ctx, addEntryVideo, arg.EntryID, arg.Position, arg.VideoID)
+	return err
+}
+
 const createEntry = `-- name: CreateEntry :one
 INSERT INTO entries (category_id, owner_id, title, description, visibility, status,
                      original_author, source_url, license, anonymous_download,
@@ -67,6 +82,27 @@ func (q *Queries) CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry
 	return i, err
 }
 
+const deleteEntry = `-- name: DeleteEntry :execrows
+DELETE FROM entries WHERE id = ?
+`
+
+func (q *Queries) DeleteEntry(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteEntry, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteEntryVideos = `-- name: DeleteEntryVideos :exec
+DELETE FROM entry_videos WHERE entry_id = ?
+`
+
+func (q *Queries) DeleteEntryVideos(ctx context.Context, entryID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteEntryVideos, entryID)
+	return err
+}
+
 const getEntry = `-- name: GetEntry :one
 SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at FROM entries WHERE id = ?
 `
@@ -91,4 +127,107 @@ func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
 		&i.PublishedAt,
 	)
 	return i, err
+}
+
+const listEntryVideos = `-- name: ListEntryVideos :many
+SELECT video_id FROM entry_videos WHERE entry_id = ? ORDER BY position
+`
+
+func (q *Queries) ListEntryVideos(ctx context.Context, entryID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listEntryVideos, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var video_id string
+		if err := rows.Scan(&video_id); err != nil {
+			return nil, err
+		}
+		items = append(items, video_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVideoIDs = `-- name: ListVideoIDs :many
+SELECT DISTINCT video_id FROM entry_videos ORDER BY video_id
+`
+
+func (q *Queries) ListVideoIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listVideoIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var video_id string
+		if err := rows.Scan(&video_id); err != nil {
+			return nil, err
+		}
+		items = append(items, video_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateEntry = `-- name: UpdateEntry :exec
+UPDATE entries
+SET category_id        = ?1,
+    title              = ?2,
+    description        = ?3,
+    visibility         = ?4,
+    status             = ?5,
+    original_author    = ?6,
+    source_url         = ?7,
+    license            = ?8,
+    anonymous_download = ?9,
+    updated_at         = ?10,
+    published_at       = ?11
+WHERE id = ?12
+`
+
+type UpdateEntryParams struct {
+	CategoryID        int64
+	Title             string
+	Description       string
+	Visibility        EntryVisibility
+	Status            EntryStatus
+	OriginalAuthor    string
+	SourceUrl         string
+	License           string
+	AnonymousDownload bool
+	Now               int64
+	PublishedAt       *int64
+	ID                int64
+}
+
+func (q *Queries) UpdateEntry(ctx context.Context, arg UpdateEntryParams) error {
+	_, err := q.db.ExecContext(ctx, updateEntry,
+		arg.CategoryID,
+		arg.Title,
+		arg.Description,
+		arg.Visibility,
+		arg.Status,
+		arg.OriginalAuthor,
+		arg.SourceUrl,
+		arg.License,
+		arg.AnonymousDownload,
+		arg.Now,
+		arg.PublishedAt,
+		arg.ID,
+	)
+	return err
 }

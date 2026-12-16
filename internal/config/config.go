@@ -78,6 +78,9 @@ type Config struct {
 	BackupKeep int
 	// SyncEnabled is the instance-wide default for repository sync.
 	SyncEnabled bool
+	// YouTubeThumbnails lets the server fetch the preview picture of linked
+	// YouTube videos once and keep a copy. Off: videos show without picture.
+	YouTubeThumbnails bool
 }
 
 // Default returns the built-in defaults.
@@ -93,6 +96,8 @@ func Default() Config {
 		BackupInterval: 24 * time.Hour,
 		BackupKeep:     7,
 		SyncEnabled:    true,
+
+		YouTubeThumbnails: true,
 	}
 }
 
@@ -103,7 +108,7 @@ func (c Config) Secure() bool { return strings.HasPrefix(c.BaseURL, "https://") 
 var keys = []string{
 	"access_mode", "registration", "data_dir", "listen_addr", "base_url",
 	"upload_max_bytes", "secret_key", "trust_proxy", "session_ttl",
-	"backup_interval", "backup_keep", "sync_enabled",
+	"backup_interval", "backup_keep", "sync_enabled", "youtube_thumbnails",
 }
 
 // Load reads the configuration. path may be empty, in which case
@@ -206,6 +211,8 @@ func (c *Config) set(key, value string) error {
 		}
 	case "sync_enabled":
 		c.SyncEnabled, err = parseBool(value)
+	case "youtube_thumbnails":
+		c.YouTubeThumbnails, err = parseBool(value)
 	}
 	return err
 }

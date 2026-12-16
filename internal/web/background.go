@@ -34,6 +34,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 	} else if removed > 0 {
 		s.log.Info("stale invites removed", "count", removed)
 	}
+	s.syncThumbnails(ctx)
 	if removed, err := s.tags.Cleanup(ctx); err != nil {
 		s.log.Error("clean up tags", "error", err)
 	} else if removed > 0 {

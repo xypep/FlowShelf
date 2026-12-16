@@ -41,6 +41,9 @@ templ Navbar(p Page) {
 			if p.User != nil {
 				<div class="nav-items">
 					@navItem("/", "Home", p.Section == "home")
+					if p.User.CanCreateEntry {
+						@navItem(LibraryPath, "Library", p.Section == "library")
+					}
 					if p.User.CanManageUsers {
 						@navItem("/settings/users", "Settings", p.Section == "settings")
 					}
@@ -48,6 +51,12 @@ templ Navbar(p Page) {
 			}
 			<span class="grow"></span>
 			if p.User != nil {
+				if p.User.CanCreateEntry {
+					<a class="btn btn-primary nav-new" href={ NewEntryPath }>
+						@IconPlus()
+						<span class="nav-new-label">New entry</span>
+					</a>
+				}
 				<span class="nav-user">{ p.User.Username }</span>
 				<form method="post" action="/logout">
 					@CSRFField(p)

@@ -7,6 +7,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
+	"sync"
 	"sync/atomic"
 
 	"github.com/a-h/templ"
@@ -18,11 +20,13 @@ import (
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/config"
+	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/users"
+	"github.com/xypep/flowshelf/internal/youtube"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
 )
@@ -38,10 +42,14 @@ type Server struct {
 	categories   *categories.Service
 	fields       *fields.Service
 	tags         *tags.Service
+	entries      *entries.Service
+	thumbs       *youtube.Thumbnails
 	limits       *limits
 	log          *slog.Logger
 
 	setupDone atomic.Bool // true once the first admin exists
+	// background counts running background jobs, so tests can wait for them.
+	background sync.WaitGroup
 }
 
 // New creates a Server. logger may be nil to discard logs (useful in tests).
@@ -53,6 +61,10 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	categoryService := categories.NewService(conn)
 	// A move must not make a field name appear twice along one branch.
 	categoryService.OnMove(fields.CheckMove)
+	thumbnailSource := ""
+	if cfg.YouTubeThumbnails {
+		thumbnailSource = youtube.DefaultSource
+	}
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -63,6 +75,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		categories:   categoryService,
 		fields:       fields.NewService(conn),
 		tags:         tags.NewService(conn),
+		entries:      entries.NewService(conn),
+		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
 		limits:       newLimits(),
 		log:          logger,
 	}
@@ -117,8 +131,21 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/", s.handleHome)
 		r.Get("/c/*", s.handleCategoryPage)
 
-		// Tag suggestions are for people filling in an entry.
-		r.With(s.requirePermission(authz.CreateEntry)).Get(templates.TagSuggestPath, s.handleTagSuggest)
+		r.Get("/e/{id}", s.handleEntryPage)
+		r.Get("/e/{id}/edit", s.handleEntryEdit)
+		r.Post("/e/{id}", s.handleEntryUpdate)
+		r.Post("/e/{id}/delete", s.handleEntryDelete)
+		r.Get(thumbnailPrefix+"{file}", s.handleThumbnail)
+		r.With(s.requireLogin).Get(templates.LibraryPath, s.handleLibrary)
+
+		// Everything needed to fill in an entry form.
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.CreateEntry))
+			r.Get(templates.NewEntryPath, s.handleEntryNew)
+			r.Post(templates.EntriesPath, s.handleEntryCreate)
+			r.Post(templates.EntryFieldsPath, s.handleEntryFields)
+			r.Get(templates.TagSuggestPath, s.handleTagSuggest)
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageUsers))
@@ -163,6 +190,7 @@ func (s *Server) page(r *http.Request, title string) templates.Page {
 		p.User = &templates.Viewer{
 			ID: id.User.ID, Username: id.User.Username, RoleName: id.Role.Name,
 			CanManageUsers: authz.Can(subject(r), authz.ManageUsers),
+			CanCreateEntry: authz.Can(subject(r), authz.CreateEntry),
 		}
 	}
 	return p
@@ -178,6 +206,13 @@ func (s *Server) pageWithFlash(w http.ResponseWriter, r *http.Request, title str
 // redirectWithFlash redirects after a successful POST and queues a message.
 func (s *Server) redirectWithFlash(w http.ResponseWriter, r *http.Request, target, flashKey string) {
 	s.setFlash(w, flashKey)
+	if r.Header.Get("HX-Request") == "true" {
+		// A form sent by HTMX: let the browser load the target as a whole
+		// page instead of swapping it into the old one.
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 

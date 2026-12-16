@@ -45,6 +45,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.SessionTTL != 30*24*time.Hour || cfg.BackupKeep != 7 || !cfg.SyncEnabled {
 		t.Errorf("unexpected operational defaults: %+v", cfg)
 	}
+	if !cfg.YouTubeThumbnails {
+		t.Error("YouTubeThumbnails should default to on")
+	}
 }
 
 func TestLoadMissingDefaultFileIsFine(t *testing.T) {
@@ -75,6 +78,7 @@ session_ttl = "7d"
 backup_interval = "12h"
 backup_keep = 3
 sync_enabled = false
+youtube_thumbnails = false
 `)
 	cfg, err := Load(path, env(nil))
 	if err != nil {
@@ -251,5 +255,20 @@ func TestEnsureSecretKey(t *testing.T) {
 	}
 	if fixed.SecretKey != strings.Repeat("k", 40) {
 		t.Error("configured key was replaced")
+	}
+}
+
+func TestYouTubeThumbnailsSwitch(t *testing.T) {
+	cfg, err := Load("", env(map[string]string{"FLOWSHELF_YOUTUBE_THUMBNAILS": "false"}))
+	if err != nil || cfg.YouTubeThumbnails {
+		t.Errorf("env false: %v, %v", cfg.YouTubeThumbnails, err)
+	}
+	path := writeFile(t, "youtube_thumbnails = false\n")
+	cfg, err = Load(path, env(map[string]string{"FLOWSHELF_YOUTUBE_THUMBNAILS": "true"}))
+	if err != nil || !cfg.YouTubeThumbnails {
+		t.Errorf("env wins over file: %v, %v", cfg.YouTubeThumbnails, err)
+	}
+	if _, err := Load("", env(map[string]string{"FLOWSHELF_YOUTUBE_THUMBNAILS": "maybe"})); err == nil {
+		t.Error("a value that is neither true nor false was accepted")
 	}
 }

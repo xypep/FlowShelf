@@ -69,7 +69,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 - [x] **2.2 Felder pro Kategorie.** Admin definiert Felder (Typen: Text, Zahl, Auswahl, Mehrfachauswahl, Ja/Nein, Maße B×H×T), Pflicht/optional, Reihenfolge, Vererbung an Unterkategorien. Werte filterbar.
   - DoD: Tests für Definition, Validierung von Werten, Filterabfragen.
 - [x] **2.3 Tags.** Freie Tags, normalisiert (klein, getrimmt), Autovervollständigung.
-- [ ] **2.4 Einträge.** CRUD, Titel, Markdown-Beschreibung (sicher gerendert, kein rohes HTML), Kategorie, Felder, Tags, Sichtbarkeit (`public`/`unlisted`/`private`), Entwurf, Felder „Original-Autor“, „Quelle“, „Lizenz“, YouTube-Links (nur Link + Thumbnail, kein Player), Schalter „Download ohne Konto erlaubt“ pro Eintrag. **Upload standardmäßig privat.**
+- [x] **2.4 Einträge.** CRUD, Titel, Markdown-Beschreibung (sicher gerendert, kein rohes HTML), Kategorie, Felder, Tags, Sichtbarkeit (`public`/`unlisted`/`private`), Entwurf, Felder „Original-Autor“, „Quelle“, „Lizenz“, YouTube-Links (nur Link + Thumbnail, kein Player), Schalter „Download ohne Konto erlaubt“ pro Eintrag. **Upload standardmäßig privat.**
   - DoD: Tests für Rechte (wer darf was sehen/ändern), Sichtbarkeitsregeln inkl. Kategorie-Sichtbarkeit, Markdown-Sanitizing.
 - [ ] **2.5 Suche.** FTS5 über Titel, Beschreibung, Tags, Autor; respektiert Sichtbarkeit.
   - DoD: Tests inkl. „privater Eintrag taucht nicht auf“.
