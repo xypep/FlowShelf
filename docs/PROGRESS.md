@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 1.4 Rollen & Rechte
+- **Gemacht:** Paket `internal/authz`: Stufen (anonymous < viewer < uploader < moderator < admin), **eine** Regel-Tabelle mit 31 Aktionen, `Can` (Rolle) und `CanOn` (Rolle oder Besitzer). 6 Rollen in der Datenbank, die 2 Platzhalter-Rollen sind umbenennbar und wahlweise Viewer/Uploader (`users.UpdateCustomRole`). Web: `requireLogin`, `requirePermission(action)`, `allow` für Objektprüfungen; Anonyme → Login mit Rücksprung (`next`), HTMX → `HX-Redirect`. Entscheidung D-6.
+- **Geprüft:** `go vet ./...` sauber; `go test ./...` ok. **Tabellengetriebener Matrix-Test: 7 Subjekte (anonym + 6 Rollen, Platzhalter auf beiden Stufen) × 31 Aktionen**, jeweils für fremde und eigene Objekte; Test erzwingt, dass jede Aktion der Tabelle in der Matrix steht. Zusätzlich: unbekannte Aktion immer verboten, Anonyme besitzen nie etwas, höhere Stufen schließen niedrigere ein, Middleware mit 6 Benutzern × 4 Routen, Rollenwechsel wirkt auf laufende Session.
+- **Auffälligkeiten:** keine
+
 ### 2026-12-16 – 1.3 Sessions & CSRF
 - **Gemacht:** Migration `0003_sessions` (nur SHA-256-Hash des Tokens gespeichert). `auth.Sessions`: Anlegen, Nachschlagen mit gleitendem Ablauf (`session_ttl`), Abmelden, „überall abmelden“, Aufräumen (stündlich im Hintergrund). Cookies `HttpOnly`, `SameSite=Lax`, `Secure` bei https. CSRF: signiertes Double-Submit (Cookie + HMAC-Token mit `secret_key`), Token per Formularfeld oder Header `X-CSRF-Token` (HTMX über `hx-headers` am `<body>`), zusätzlich Origin-/`Sec-Fetch-Site`-Prüfung – gilt für **alle** schreibenden Methoden auf allen Routen. Login/Logout mit sicherem `next`-Ziel; Setup meldet den Admin direkt an.
 - **Geprüft:** `go vet ./...` sauber; `go test ./...` ok. Abgedeckt: Login + Cookie-Flags + Logout, 6 Fehlfälle (falsches Passwort, unbekannt, pending, disabled … → 401, keine Session), abgelaufene Session (mit gestellter Uhr), deaktivierter Benutzer verliert Session, gefälschtes Cookie, fehlendes/falsches/fremdes CSRF-Token → 403, Cross-Site-Origin → 403, HTMX-Header-Token ok, PUT/PATCH/DELETE ohne Token → 403, Setup-Formular CSRF-geschützt, Open-Redirect-Schutz (9 Fälle), keine Cookies auf `/healthz` und `/static/`.

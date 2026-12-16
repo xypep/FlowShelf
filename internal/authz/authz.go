@@ -1,0 +1,210 @@
+// Package authz is the single place that decides who may do what.
+//
+// Handlers and services never compare role names themselves; they ask Can or
+// CanOn. Changing a permission therefore means changing one line in the
+// policy table below.
+package authz
+
+import (
+	"github.com/xypep/flowshelf/internal/auth"
+	"github.com/xypep/flowshelf/internal/store"
+)
+
+// Level is a permission tier. Higher tiers include everything lower ones may do.
+type Level int
+
+const (
+	Anonymous Level = iota // not signed in
+	Viewer                 // signed-in member: browse, download, take part in the community
+	Uploader               // may also create and manage their own entries
+	Moderator              // may also manage other people's content
+	Admin                  // may also manage users, categories and the instance
+)
+
+// String returns the tier name as stored in the roles table.
+func (l Level) String() string {
+	switch l {
+	case Viewer:
+		return string(store.LevelViewer)
+	case Uploader:
+		return string(store.LevelUploader)
+	case Moderator:
+		return string(store.LevelModerator)
+	case Admin:
+		return string(store.LevelAdmin)
+	}
+	return "anonymous"
+}
+
+// LevelOf converts a stored role level. Unknown values get no rights.
+func LevelOf(level store.RoleLevel) Level {
+	switch level {
+	case store.LevelViewer:
+		return Viewer
+	case store.LevelUploader:
+		return Uploader
+	case store.LevelModerator:
+		return Moderator
+	case store.LevelAdmin:
+		return Admin
+	}
+	return Anonymous
+}
+
+// Subject is who is acting. The zero value is an anonymous visitor.
+type Subject struct {
+	UserID  int64
+	RoleKey string
+	Level   Level
+}
+
+// SubjectOf builds the Subject for a request's identity (nil = anonymous).
+func SubjectOf(id *auth.Identity) Subject {
+	if id == nil {
+		return Subject{}
+	}
+	return Subject{UserID: id.User.ID, RoleKey: id.Role.Key, Level: LevelOf(id.Role.Level)}
+}
+
+// SignedIn reports whether the subject is a member.
+func (s Subject) SignedIn() bool { return s.UserID != 0 && s.Level >= Viewer }
+
+// Action names something a subject may want to do.
+type Action string
+
+// Instance administration.
+const (
+	ManageUsers      Action = "users.manage"      // list, approve, disable, change roles, create accounts
+	ManageInvites    Action = "invites.manage"    // create and revoke invite links
+	ManageRoles      Action = "roles.manage"      // rename the custom roles, set quotas
+	ManageSettings   Action = "settings.manage"   // instance settings
+	ManageCategories Action = "categories.manage" // category tree and per-category fields
+	ManageBackups    Action = "backups.manage"    // trigger and download backups
+	ExportInstance   Action = "export.instance"   // export everything as ZIP
+	ImportInstance   Action = "import.instance"   // import a full-instance ZIP
+	ExportCategory   Action = "export.category"   // export a whole category
+	ImportCategory   Action = "import.category"   // import a category ZIP
+	ViewInstanceStat Action = "stats.instance"    // instance-wide statistics
+)
+
+// Moderation and curation.
+const (
+	ViewAllEntries  Action = "entries.view_all"   // see private entries and drafts of others
+	VerifyEntry     Action = "entries.verify"     // set or remove the verified mark
+	PinEntry        Action = "entries.pin"        // pin entries on the home page
+	ModerateContent Action = "moderation.queue"   // work the report queue, hide content
+	DecideSuggest   Action = "suggestions.decide" // accept or reject category suggestions
+)
+
+// Actions on a specific object, where owning it matters.
+const (
+	DeleteComment  Action = "comments.delete"  // owner, or moderators for anyone's
+	EditComment    Action = "comments.edit"    // owner only
+	EditEntry      Action = "entries.edit"     // owner, or moderators for anyone's
+	DeleteEntry    Action = "entries.delete"   // owner, or moderators for anyone's
+	ExportEntry    Action = "export.entry"     // owner, or moderators for anyone's
+	ConfigureSync  Action = "entries.sync"     // owner, or moderators for anyone's
+	ViewEntryStats Action = "stats.entry"      // owner, or moderators for anyone's
+	EditCollection Action = "collections.edit" // owner only
+)
+
+// Contributing.
+const (
+	CreateEntry Action = "entries.create" // upload new entries and files
+	ImportEntry Action = "import.entry"   // smart import, URL import, entry ZIP
+)
+
+// Membership.
+const (
+	Comment           Action = "comments.create"
+	Favorite          Action = "favorites.use"
+	CreateCollection  Action = "collections.create"
+	ReportContent     Action = "reports.create"
+	SuggestCategory   Action = "suggestions.create"
+	EditOwnProfile    Action = "profile.edit"
+	ViewMemberContent Action = "members.view" // content restricted to signed-in members
+)
+
+// rule says which tier may perform an action on anything (min) and which
+// tier may perform it on things they own (ownMin, 0 = ownership gives no
+// extra right).
+type rule struct {
+	min    Level
+	ownMin Level
+}
+
+// never is used for "nobody at any tier" halves of a rule.
+const never Level = Admin + 1
+
+// policy is the complete permission table.
+var policy = map[Action]rule{
+	ManageUsers:      {min: Admin},
+	ManageInvites:    {min: Admin},
+	ManageRoles:      {min: Admin},
+	ManageSettings:   {min: Admin},
+	ManageCategories: {min: Admin},
+	ManageBackups:    {min: Admin},
+	ExportInstance:   {min: Admin},
+	ImportInstance:   {min: Admin},
+	ExportCategory:   {min: Admin},
+	ImportCategory:   {min: Admin},
+	ViewInstanceStat: {min: Admin},
+	PinEntry:         {min: Admin},
+	DecideSuggest:    {min: Admin},
+
+	ViewAllEntries:  {min: Moderator},
+	VerifyEntry:     {min: Moderator},
+	ModerateContent: {min: Moderator},
+
+	EditEntry:      {min: Moderator, ownMin: Uploader},
+	ExportEntry:    {min: Moderator, ownMin: Uploader},
+	ConfigureSync:  {min: Moderator, ownMin: Uploader},
+	DeleteEntry:    {min: Moderator, ownMin: Viewer},
+	ViewEntryStats: {min: Moderator, ownMin: Viewer},
+	DeleteComment:  {min: Moderator, ownMin: Viewer},
+	EditComment:    {min: never, ownMin: Viewer},
+	EditCollection: {min: never, ownMin: Viewer},
+
+	CreateEntry: {min: Uploader},
+	ImportEntry: {min: Uploader},
+
+	Comment:           {min: Viewer},
+	Favorite:          {min: Viewer},
+	CreateCollection:  {min: Viewer},
+	ReportContent:     {min: Viewer},
+	SuggestCategory:   {min: Viewer},
+	EditOwnProfile:    {min: Viewer},
+	ViewMemberContent: {min: Viewer},
+}
+
+// Actions returns every action the policy knows, for exhaustive tests.
+func Actions() []Action {
+	out := make([]Action, 0, len(policy))
+	for action := range policy {
+		out = append(out, action)
+	}
+	return out
+}
+
+// Can reports whether the subject may perform the action on any object,
+// regardless of who owns it. Unknown actions are always denied.
+func Can(s Subject, action Action) bool {
+	r, ok := policy[action]
+	if !ok {
+		return false
+	}
+	return s.Level >= r.min
+}
+
+// CanOn reports whether the subject may perform the action on an object
+// owned by ownerID: either through their tier alone or because they own it.
+func CanOn(s Subject, action Action, ownerID int64) bool {
+	if Can(s, action) {
+		return true
+	}
+	r, ok := policy[action]
+	if !ok || r.ownMin == 0 {
+		return false
+	}
+	return s.SignedIn() && s.UserID == ownerID && s.Level >= r.ownMin
+}

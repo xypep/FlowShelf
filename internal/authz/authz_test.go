@@ -1,0 +1,185 @@
+package authz
+
+import (
+	"sort"
+	"testing"
+
+	"github.com/xypep/flowshelf/internal/auth"
+	"github.com/xypep/flowshelf/internal/store"
+)
+
+// The six roles of the instance plus the anonymous visitor. The two custom
+// roles are tested at both tiers an admin can give them.
+var roles = []struct {
+	name    string
+	subject Subject
+}{
+	{"anonymous", Subject{}},
+	{"viewer", Subject{UserID: 10, RoleKey: store.RoleViewer, Level: Viewer}},
+	{"custom1 (viewer tier)", Subject{UserID: 11, RoleKey: store.RoleCustom1, Level: Viewer}},
+	{"custom2 (uploader tier)", Subject{UserID: 12, RoleKey: store.RoleCustom2, Level: Uploader}},
+	{"uploader", Subject{UserID: 13, RoleKey: store.RoleUploader, Level: Uploader}},
+	{"moderator", Subject{UserID: 14, RoleKey: store.RoleModerator, Level: Moderator}},
+	{"admin", Subject{UserID: 15, RoleKey: store.RoleAdmin, Level: Admin}},
+}
+
+// expectation lists, per action, which roles may act on *anything* (any) and
+// which may act on *their own* objects (own). Order matches the roles slice:
+// anonymous, viewer, custom1/viewer, custom2/uploader, uploader, moderator, admin.
+type expectation struct {
+	any [7]bool
+	own [7]bool
+}
+
+const (
+	y = true
+	n = false
+)
+
+var matrix = map[Action]expectation{
+	// Administration: admin only, ownership never helps.
+	ManageUsers:      {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ManageInvites:    {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ManageRoles:      {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ManageSettings:   {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ManageCategories: {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ManageBackups:    {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ExportInstance:   {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ImportInstance:   {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ExportCategory:   {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ImportCategory:   {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	ViewInstanceStat: {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	PinEntry:         {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+	DecideSuggest:    {any: [7]bool{n, n, n, n, n, n, y}, own: [7]bool{n, n, n, n, n, n, y}},
+
+	// Moderation: moderator and admin.
+	ViewAllEntries:  {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, n, n, y, y}},
+	VerifyEntry:     {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, n, n, y, y}},
+	ModerateContent: {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, n, n, y, y}},
+
+	// Own content from the uploader tier, anyone's from moderator.
+	EditEntry:     {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, y, y, y, y}},
+	ExportEntry:   {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, y, y, y, y}},
+	ConfigureSync: {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, y, y, y, y}},
+
+	// Own content for every member, anyone's from moderator.
+	DeleteEntry:    {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	ViewEntryStats: {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	DeleteComment:  {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+
+	// Strictly personal: only the owner, not even admins.
+	EditComment:    {any: [7]bool{n, n, n, n, n, n, n}, own: [7]bool{n, y, y, y, y, y, y}},
+	EditCollection: {any: [7]bool{n, n, n, n, n, n, n}, own: [7]bool{n, y, y, y, y, y, y}},
+
+	// Contributing: uploader tier and above.
+	CreateEntry: {any: [7]bool{n, n, n, y, y, y, y}, own: [7]bool{n, n, n, y, y, y, y}},
+	ImportEntry: {any: [7]bool{n, n, n, y, y, y, y}, own: [7]bool{n, n, n, y, y, y, y}},
+
+	// Membership: everyone who is signed in.
+	Comment:           {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	Favorite:          {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	CreateCollection:  {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	ReportContent:     {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	SuggestCategory:   {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	EditOwnProfile:    {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	ViewMemberContent: {any: [7]bool{n, y, y, y, y, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+}
+
+// Every role × every action, for someone else's object and for their own.
+func TestPermissionMatrix(t *testing.T) {
+	const someoneElse = 999
+	for action, want := range matrix {
+		for i, role := range roles {
+			if got := Can(role.subject, action); got != want.any[i] {
+				t.Errorf("Can(%s, %s) = %v, want %v", role.name, action, got, want.any[i])
+			}
+			if got := CanOn(role.subject, action, someoneElse); got != want.any[i] {
+				t.Errorf("CanOn(%s, %s, someone else's) = %v, want %v", role.name, action, got, want.any[i])
+			}
+			if got := CanOn(role.subject, action, role.subject.UserID); got != want.own[i] {
+				t.Errorf("CanOn(%s, %s, own) = %v, want %v", role.name, action, got, want.own[i])
+			}
+		}
+	}
+}
+
+// The matrix above must cover the policy completely, and vice versa: adding
+// an action without deciding its expected outcome fails this test.
+func TestMatrixCoversEveryAction(t *testing.T) {
+	actions := Actions()
+	sort.Slice(actions, func(i, j int) bool { return actions[i] < actions[j] })
+	for _, action := range actions {
+		if _, ok := matrix[action]; !ok {
+			t.Errorf("action %q is in the policy but not in the test matrix", action)
+		}
+	}
+	for action := range matrix {
+		if _, ok := policy[action]; !ok {
+			t.Errorf("action %q is in the test matrix but not in the policy", action)
+		}
+	}
+}
+
+func TestUnknownActionIsDenied(t *testing.T) {
+	admin := Subject{UserID: 1, RoleKey: store.RoleAdmin, Level: Admin}
+	if Can(admin, "made.up") || CanOn(admin, "made.up", admin.UserID) {
+		t.Error("an action missing from the policy must be denied, even for admins")
+	}
+}
+
+// Ownership must never help an anonymous visitor, even if an object's owner
+// id happens to be zero.
+func TestAnonymousNeverOwnsAnything(t *testing.T) {
+	for action := range policy {
+		if CanOn(Subject{}, action, 0) {
+			t.Errorf("anonymous visitor may %s on an object with owner 0", action)
+		}
+	}
+}
+
+// Rights only ever grow with the tier.
+func TestHigherTiersIncludeLowerOnes(t *testing.T) {
+	tiers := []Level{Anonymous, Viewer, Uploader, Moderator, Admin}
+	for action := range policy {
+		allowedBefore := false
+		for _, tier := range tiers {
+			allowed := Can(Subject{UserID: 1, Level: tier}, action)
+			if allowedBefore && !allowed {
+				t.Errorf("%s: allowed at a lower tier but denied at %s", action, tier)
+			}
+			allowedBefore = allowedBefore || allowed
+		}
+	}
+}
+
+func TestLevelOfAndString(t *testing.T) {
+	cases := map[store.RoleLevel]Level{
+		store.LevelViewer: Viewer, store.LevelUploader: Uploader,
+		store.LevelModerator: Moderator, store.LevelAdmin: Admin,
+		"": Anonymous, "root": Anonymous,
+	}
+	for stored, want := range cases {
+		if got := LevelOf(stored); got != want {
+			t.Errorf("LevelOf(%q) = %v, want %v", stored, got, want)
+		}
+	}
+	for _, level := range []Level{Viewer, Uploader, Moderator, Admin} {
+		if LevelOf(store.RoleLevel(level.String())) != level {
+			t.Errorf("String/LevelOf do not round-trip for %d", level)
+		}
+	}
+}
+
+func TestSubjectOf(t *testing.T) {
+	if s := SubjectOf(nil); s.SignedIn() || s.Level != Anonymous {
+		t.Errorf("nil identity = %+v, want anonymous", s)
+	}
+	id := &auth.Identity{
+		User: store.User{ID: 7, Username: "ada"},
+		Role: store.Role{Key: store.RoleCustom1, Level: store.LevelUploader},
+	}
+	s := SubjectOf(id)
+	if s.UserID != 7 || s.RoleKey != store.RoleCustom1 || s.Level != Uploader || !s.SignedIn() {
+		t.Errorf("SubjectOf = %+v", s)
+	}
+}

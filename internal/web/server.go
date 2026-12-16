@@ -117,6 +117,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, comp
 // errorTexts holds heading and explanation for the error pages.
 var errorTexts = map[int][2]string{
 	http.StatusBadRequest:            {"Bad request", "The request could not be understood. Go back and try again."},
+	http.StatusUnauthorized:          {"Sign in required", "Sign in to continue."},
 	http.StatusForbidden:             {"Access denied", "You do not have permission to view this page."},
 	http.StatusNotFound:              {"Page not found", "The page you are looking for does not exist or has been moved."},
 	http.StatusMethodNotAllowed:      {"Method not allowed", "This address does not support that kind of request."},

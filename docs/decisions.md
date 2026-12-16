@@ -60,3 +60,14 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Alpine (`vips-tools` + `vips-heif`) wäre vermutlich noch kleiner. **In dieser Umgebung nicht prüfbar**, weil `dl-cdn.alpinelinux.org` von der Netzwerk-Richtlinie blockiert wird – ein ungeprüftes Dockerfile wollte ich nicht ausliefern. `govips`/CGO – verworfen (CGO-Build, Bildspeicher im Serverprozess).
 - **Folgen:** Kein SVG/PDF/TIFF als Vorschaubild-Quelle. Ein späterer Wechsel auf Alpine betrifft nur das Dockerfile.
 - **Annahme?** ja (Basis-Image; Alpine bei Gelegenheit prüfen, wenn kleiner gewünscht)
+
+## D-6: Rollen als Stufen, Rechte in einer Tabelle; Platzhalter-Rollen wahlweise Viewer- oder Uploader-Rechte (2026-12-16)
+- **Kontext:** Rollen `Admin`, `Moderator`, `Uploader`, `Viewer` plus 2 umbenennbare Platzhalter-Rollen mit „Mitgliedsrechten“. Die Rechteprüfung soll an einer zentralen Stelle liegen.
+- **Entscheidung:**
+  - Jede Rolle hat eine **Stufe** (`viewer` < `uploader` < `moderator` < `admin`). Das Paket `internal/authz` enthält **eine Tabelle** „Aktion → Mindeststufe (+ Mindeststufe für eigene Objekte)“. Handler rufen nur `authz.Can` / `authz.CanOn`; nirgends sonst wird eine Rolle verglichen.
+  - Die zwei Platzhalter-Rollen (`custom1`, `custom2`) sind umbenennbar. Der Admin legt fest, ob sie **Viewer-** (Standard) oder **Uploader-Rechte** haben. Moderator-/Admin-Rechte sind für sie ausgeschlossen. Ihr Hauptzweck ist die Kategorie-Sichtbarkeit `roles:<liste>` (z. B. „Family“ sieht `Medien`).
+  - Ein Benutzer hat genau **eine** Rolle. Rollen- und Statusänderungen wirken sofort auf laufende Sessions (Rolle wird pro Request aus der Datenbank gelesen).
+  - Rein Persönliches (Kommentar bearbeiten, Sammlung bearbeiten) darf nur der Besitzer – auch kein Admin. Löschen fremder Inhalte: ab Moderator.
+- **Alternativen:** Frei konfigurierbare Rechte pro Rolle – verworfen (viel UI, schwer zu testen, im Zwischenstand nicht verlangt). Mehrere Rollen pro Benutzer – verworfen (macht die Sichtbarkeitsregeln unübersichtlich).
+- **Folgen:** Neue Aktionen müssen in die Tabelle **und** in die Test-Matrix (ein Test erzwingt das).
+- **Annahme?** ja (Bedeutung von „Mitgliedsrechte“)

@@ -29,6 +29,9 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/config/` | Konfiguration: Defaults → TOML-Datei → `FLOWSHELF_*`-Umgebungsvariablen, Validierung |
 | `internal/db/` | SQLite öffnen (WAL, Foreign Keys, Busy-Timeout), Migrationen anwenden, Transaktions-Helfer |
 | `internal/store/` | Typsichere Abfragen. `queries/*.sql` ist die Quelle, der Go-Code wird von `sqlc` erzeugt |
+| `internal/auth/` | Passwort-Hashing (argon2id), Sessions, CSRF-Token |
+| `internal/users/` | Konten: Anlegen, Validierung, Status- und Rollenwechsel, Rollen umbenennen |
+| `internal/authz/` | **Zentrale Rechteprüfung:** Tabelle „Aktion → Mindeststufe“, `Can` / `CanOn` |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |
 | `internal/testutil/` | Gemeinsame Test-Helfer (z. B. frisch migrierte Test-Datenbank) |
 | `web/templates/` | `templ`-Komponenten und Seiten; erzeugte `*_templ.go` werden eingecheckt |
