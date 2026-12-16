@@ -43,6 +43,15 @@ type Page struct {
 	User *Viewer
 	// Flash is a one-time message from the previous request, if any.
 	Flash *Flash
+	// HideSignIn drops the navbar's sign-in link on pages where it would
+	// lead nowhere new (the sign-in page itself, first-run setup).
+	HideSignIn bool
+}
+
+// WithoutSignIn returns a copy of the page whose navbar has no sign-in link.
+func (p Page) WithoutSignIn() Page {
+	p.HideSignIn = true
+	return p
 }
 
 // Flash is a one-time message shown at the top of the next page.
@@ -97,4 +106,13 @@ func (p Page) FullTitle() string {
 		return "FlowShelf"
 	}
 	return p.Title + " · FlowShelf"
+}
+
+// messageLayout avoids offering "Sign in" twice when that already is the
+// message page's own action.
+func messageLayout(p Page, actionHref string) Page {
+	if actionHref == "/login" {
+		return p.WithoutSignIn()
+	}
+	return p
 }

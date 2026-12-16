@@ -9,7 +9,7 @@ type SetupForm struct {
 
 // SetupPage is shown until the first admin account exists.
 templ SetupPage(p Page, f SetupForm) {
-	@Layout(p) {
+	@Layout(p.WithoutSignIn()) {
 		<div class="narrow">
 			<div class="stack-sm">
 				<h1>Set up FlowShelf</h1>
@@ -43,7 +43,7 @@ type LoginForm struct {
 
 // LoginPage is the sign-in page.
 templ LoginPage(p Page, f LoginForm) {
-	@Layout(p) {
+	@Layout(p.WithoutSignIn()) {
 		<div class="narrow">
 			<h1>Sign in</h1>
 			<form class="panel form" method="post" action="/login">
@@ -123,13 +123,13 @@ templ RegisterPage(p Page, f RegisterForm) {
 // MessagePage is a small page with a heading, an explanation and one action.
 // It is used for "registration closed", invalid invite links and similar.
 templ MessagePage(p Page, heading string, text string, actionLabel string, actionHref string) {
-	@Layout(p) {
+	@Layout(messageLayout(p, actionHref)) {
 		<div class="narrow">
 			<div class="panel stack-sm">
 				<h1>{ heading }</h1>
 				<p class="muted">{ text }</p>
 				if actionLabel != "" {
-					<p><a class="btn btn-secondary" href={ templ.SafeURL(actionHref) }>{ actionLabel }</a></p>
+					<p><a class="btn btn-primary" href={ templ.SafeURL(actionHref) }>{ actionLabel }</a></p>
 				}
 			</div>
 		</div>

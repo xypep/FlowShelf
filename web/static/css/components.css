@@ -62,7 +62,8 @@
 }
 .btn-block { display: flex; width: 100%; }
 .btn-lg { min-height: 48px; }
-.btn-sm { min-height: 40px; padding: 0 14px; font-size: 14px; border-radius: var(--radius-item); }
+/* Smaller type and padding, but still a full-size tap target. */
+.btn-sm { min-height: var(--tap-min); padding: 0 14px; font-size: 14px; border-radius: var(--radius-item); }
 .btn-icon { width: var(--tap-min); padding: 0; flex-shrink: 0; }
 .btn-icon.btn-lg { width: 48px; }
 
