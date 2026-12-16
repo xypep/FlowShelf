@@ -1,0 +1,36 @@
+# FlowShelf – single-service deployment.
+#
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# Data (database, files, thumbnails, backups) lives in the "flowshelf-data"
+# volume. Configuration comes from the environment below and, optionally, from
+# ./config/flowshelf.toml (see flowshelf.example.toml). Environment wins.
+
+services:
+  flowshelf:
+    build:
+      context: ..
+    image: flowshelf:latest
+    container_name: flowshelf
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      FLOWSHELF_ACCESS_MODE: private          # private | public
+      FLOWSHELF_REGISTRATION: invite+approval # invite | approval | invite+approval | closed
+      FLOWSHELF_BASE_URL: http://localhost:8080
+      FLOWSHELF_UPLOAD_MAX_BYTES: 5GB
+      TZ: Europe/Berlin
+    volumes:
+      - flowshelf-data:/data
+      - ./config:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  flowshelf-data:

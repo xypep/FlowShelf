@@ -50,3 +50,13 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Nonce pro Request – verworfen (mehr Zustand, kein Vorteil bei einem festen Snippet). Theme in `localStorage` – verworfen (Server kann dann nicht ohne Aufblitzen rendern).
 - **Folgen:** Fortschrittsbalken über `<progress>`, Diagramme über SVG-Attribute statt Inline-Styles.
 - **Annahme?** nein
+
+## D-5: Bildverarbeitung über die libvips-Kommandozeile, Runtime-Image auf Ubuntu mit minimalem libvips (2026-12-16)
+- **Kontext:** Vorgabe ist libvips. Zwei Wege: Go-Bindung über CGO (`govips`) oder Aufruf der libvips-Kommandozeile (`vips thumbnail`) als Unterprozess. Außerdem soll das Runtime-Image schlank sein.
+- **Entscheidung:**
+  - **Aufruf als Unterprozess.** Die Go-Binary bleibt statisch (`CGO_ENABLED=0`), der Bildspeicher liegt im kurzlebigen Kindprozess und belastet den Leerlauf-RAM des Servers nicht. Ein fehlerhaftes Bild kann den Server nicht mitreißen.
+  - **libvips 8.18.3 wird im Dockerfile aus dem Quelltext gebaut** (Prüfsumme gepinnt), nur mit JPEG, PNG, WebP, GIF, AVIF/HEIC. Das Ubuntu-Paket `libvips-tools` zieht ImageMagick, Poppler, OpenSlide u. a. nach: Image 382 MB statt 184 MB und deutlich mehr Angriffsfläche für hochgeladene Dateien.
+  - **Basis `ubuntu:24.04`**, Non-Root-Benutzer (UID 10001), Volumes `/data` und `/config`, `HEALTHCHECK` über das eingebaute Kommando `flowshelf healthcheck` (kein curl/wget im Image nötig).
+- **Alternativen:** Alpine (`vips-tools` + `vips-heif`) wäre vermutlich noch kleiner. **In dieser Umgebung nicht prüfbar**, weil `dl-cdn.alpinelinux.org` von der Netzwerk-Richtlinie blockiert wird – ein ungeprüftes Dockerfile wollte ich nicht ausliefern. `govips`/CGO – verworfen (CGO-Build, Bildspeicher im Serverprozess).
+- **Folgen:** Kein SVG/PDF/TIFF als Vorschaubild-Quelle. Ein späterer Wechsel auf Alpine betrifft nur das Dockerfile.
+- **Annahme?** ja (Basis-Image; Alpine bei Gelegenheit prüfen, wenn kleiner gewünscht)

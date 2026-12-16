@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 0.5 Docker
+- **Gemacht:** Multi-Stage-`Dockerfile` (Go-Build → minimaler libvips-Build aus Quelltext → `ubuntu:24.04`-Runtime), Non-Root (UID 10001), Volumes `/data` + `/config`, `HEALTHCHECK` über `flowshelf healthcheck`, `.dockerignore`, `deploy/docker-compose.yml` mit genau einem Service (read-only Root-FS, `cap_drop: ALL`). Entscheidung D-5.
+- **Geprüft:** `docker build` erfolgreich (184 MB). Container gestartet mit `--read-only --cap-drop ALL`: läuft als `10001:10001`, `/healthz` → `ok`, Docker-Health `healthy`, `vips 8.18.3` erzeugt AVIF + WebP und liest AVIF, Leerlauf-RAM 3,3 MiB. `docker compose config` valide, 1 Service. `/healthz` zusätzlich per Go-Test (200/503) abgedeckt.
+- **Auffälligkeiten:** Alpine-Paketserver ist in dieser Umgebung gesperrt → Ubuntu-Basis gewählt und geprüft (siehe D-5). Für den lokalen Build wurde nur temporär das Proxy-Zertifikat in die Go-Stage gelegt; das Dockerfile im Repo ist unverändert gebaut worden.
+
 ### 2026-12-16 – 0.4 HTTP-Server & Frontend-Basis
 - **Gemacht:** Paket `internal/web` (chi-Router, Security-Header inkl. CSP mit Hash fürs Theme-Snippet, Request-Log, Recover, gzip/Brotli), `templ`-Layout mit Navbar-Platzhalter, `web/static` eingebettet mit versionierten URLs und Cache-Headern, HTMX 2.0.11 lokal (0BSD), `base.css` mit allen Tokens (hell + dunkel), `/healthz`, Fehlerseiten, Server-Start mit Graceful Shutdown und `healthcheck`-Kommando. Entscheidung D-4.
 - **Geprüft:** `go vet ./...` sauber; `go test ./...` ok: `GET /` (200, `text/html; charset=utf-8`, Layout), Security-Header + CSP, HSTS nur bei https, keine externen/Inline-Ressourcen außer Theme-Snippet, Theme-Cookie, Assets (Cache, ETag/304, 404, Pfad-Traversal), gzip + Brotli, `/healthz` (200/503), 404/405, echter Start + Healthcheck + Shutdown. Zusätzlich im Browser (Chromium) hell und dunkel geladen: keine Konsolenfehler, keine externen Requests, HTMX aktiv.
