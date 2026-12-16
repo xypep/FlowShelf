@@ -11,18 +11,23 @@ const flashCookie = "fs_flash"
 // flashMessages are the one-time messages shown after a redirect. The cookie
 // only carries the key, so its content can never inject text into a page.
 var flashMessages = map[string]templates.Flash{
-	"user-created":   {Kind: "success", Text: "Account created."},
-	"user-approved":  {Kind: "success", Text: "Account approved."},
-	"user-rejected":  {Kind: "success", Text: "Registration rejected and removed."},
-	"user-disabled":  {Kind: "success", Text: "Account disabled."},
-	"user-enabled":   {Kind: "success", Text: "Account enabled."},
-	"role-changed":   {Kind: "success", Text: "Role changed."},
-	"role-saved":     {Kind: "success", Text: "Role saved."},
-	"invite-revoked": {Kind: "success", Text: "Invite link revoked."},
-	"last-admin":     {Kind: "danger", Text: "This is the last active admin. Promote another admin first."},
-	"not-allowed":    {Kind: "danger", Text: "That change is not possible for this account."},
-	"not-found":      {Kind: "danger", Text: "That item no longer exists."},
-	"theme-saved":    {Kind: "success", Text: "Theme saved."},
+	"user-created":          {Kind: "success", Text: "Account created."},
+	"user-approved":         {Kind: "success", Text: "Account approved."},
+	"user-rejected":         {Kind: "success", Text: "Registration rejected and removed."},
+	"user-disabled":         {Kind: "success", Text: "Account disabled."},
+	"user-enabled":          {Kind: "success", Text: "Account enabled."},
+	"role-changed":          {Kind: "success", Text: "Role changed."},
+	"role-saved":            {Kind: "success", Text: "Role saved."},
+	"invite-revoked":        {Kind: "success", Text: "Invite link revoked."},
+	"last-admin":            {Kind: "danger", Text: "This is the last active admin. Promote another admin first."},
+	"not-allowed":           {Kind: "danger", Text: "That change is not possible for this account."},
+	"not-found":             {Kind: "danger", Text: "That item no longer exists."},
+	"theme-saved":           {Kind: "success", Text: "Theme saved."},
+	"category-created":      {Kind: "success", Text: "Category created."},
+	"category-saved":        {Kind: "success", Text: "Category saved."},
+	"category-deleted":      {Kind: "success", Text: "Category deleted."},
+	"category-has-children": {Kind: "danger", Text: "This category has subcategories. Move or delete them first."},
+	"category-not-empty":    {Kind: "danger", Text: "This category still has entries. Move or delete them first."},
 }
 
 // setFlash stores a message key to be shown on the next page.

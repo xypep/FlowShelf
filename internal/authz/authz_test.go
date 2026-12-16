@@ -209,3 +209,79 @@ func TestCanBrowse(t *testing.T) {
 		}
 	}
 }
+
+func roleSet(keys ...string) map[string]bool {
+	out := map[string]bool{}
+	for _, key := range keys {
+		out[key] = true
+	}
+	return out
+}
+
+func TestCanSeeAudience(t *testing.T) {
+	anon := Subject{}
+	viewer := Subject{UserID: 1, RoleKey: store.RoleViewer, Level: Viewer}
+	family := Subject{UserID: 2, RoleKey: store.RoleCustom1, Level: Viewer}
+	moderator := Subject{UserID: 3, RoleKey: store.RoleModerator, Level: Moderator}
+	admin := Subject{UserID: 4, RoleKey: store.RoleAdmin, Level: Admin}
+
+	cases := []struct {
+		name     string
+		audience Audience
+		want     map[*Subject]bool
+	}{
+		{"no restriction", Audience{},
+			map[*Subject]bool{&anon: true, &viewer: true, &family: true, &moderator: true, &admin: true}},
+		{"members", Audience{MembersOnly: true},
+			map[*Subject]bool{&anon: false, &viewer: true, &family: true, &moderator: true, &admin: true}},
+		{"one role", Audience{Roles: roleSet(store.RoleCustom1)},
+			map[*Subject]bool{&anon: false, &viewer: false, &family: true, &moderator: false, &admin: true}},
+		{"two roles", Audience{Roles: roleSet(store.RoleCustom1, store.RoleModerator)},
+			map[*Subject]bool{&anon: false, &viewer: false, &family: true, &moderator: true, &admin: true}},
+		{"no role left", Audience{Roles: roleSet()},
+			map[*Subject]bool{&anon: false, &viewer: false, &family: false, &moderator: false, &admin: true}},
+	}
+	for _, tc := range cases {
+		for subject, want := range tc.want {
+			if got := CanSee(*subject, tc.audience); got != want {
+				t.Errorf("%s: CanSee(%s) = %v, want %v", tc.name, subject.RoleKey, got, want)
+			}
+		}
+	}
+}
+
+func TestAudienceRestrictStricterRuleWins(t *testing.T) {
+	open := Audience{}
+	members := Audience{MembersOnly: true}
+	family := Audience{Roles: roleSet(store.RoleCustom1)}
+	familyAndMods := Audience{Roles: roleSet(store.RoleCustom1, store.RoleModerator)}
+	uploaders := Audience{Roles: roleSet(store.RoleUploader)}
+
+	if got := open.Restrict(open); got.Restricted() {
+		t.Error("open + open must stay open")
+	}
+	if got := open.Restrict(members); !got.MembersOnly || got.Roles != nil {
+		t.Errorf("open + members = %+v", got)
+	}
+	if got := members.Restrict(open); !got.MembersOnly {
+		t.Error("a child cannot loosen its parent: members + inherit must stay members")
+	}
+	if got := familyAndMods.Restrict(family); len(got.Roles) != 1 || !got.Roles[store.RoleCustom1] {
+		t.Errorf("role lists must intersect, got %v", got.Roles)
+	}
+	if got := family.Restrict(members); !got.MembersOnly || !got.Roles[store.RoleCustom1] {
+		t.Errorf("roles + members = %+v", got)
+	}
+	// Disjoint lists leave nobody (but admins).
+	got := family.Restrict(uploaders)
+	if got.Roles == nil || len(got.Roles) != 0 {
+		t.Errorf("disjoint role lists must give an empty set, got %v", got.Roles)
+	}
+	if CanSee(Subject{UserID: 2, RoleKey: store.RoleCustom1, Level: Viewer}, got) {
+		t.Error("nobody but admins may see a category with disjoint role rules")
+	}
+	// Restrict must not modify its operands.
+	if len(familyAndMods.Roles) != 2 || len(family.Roles) != 1 {
+		t.Error("Restrict changed its input")
+	}
+}

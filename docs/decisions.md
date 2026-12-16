@@ -117,3 +117,18 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Limits in der Config – verworfen (noch kein Bedarf, mehr Fehlerquellen). Captcha – verworfen (externe Dienste / JS nicht erlaubt).
 - **Folgen:** Die Limiter für Kommentare und Uploads werden an ihre Routen gehängt, sobald diese entstehen (3.2 bzw. 5.1) – jeweils mit eigenem Test.
 - **Annahme?** ja (alle Zahlen)
+
+## D-10: Kategorie-Baum – Pfade, Reihenfolge, Sichtbarkeit (2026-12-16)
+- **Kontext:** Baum beliebiger Tiefe mit Slug-Pfaden (`/c/games/minecraft/schematics`), Sortierung, nur Admins verwalten, Sichtbarkeit `inherit` / `members` / `roles:<liste>` mit Vererbung (ROADMAP-Annahme).
+- **Entscheidung:**
+  - Jede Kategorie speichert ihren **vollen Pfad** (eindeutig) und ihre Tiefe. Eine Adresse wird mit einem Index-Zugriff aufgelöst; beim Verschieben oder Umbenennen des Slugs werden die Pfade des ganzen Teilbaums in einer Transaktion umgeschrieben. Alte Adressen gelten danach nicht mehr (keine Weiterleitungen).
+  - **Slug** = Kleinbuchstaben, Ziffern, einfache Bindestriche, höchstens 64 Zeichen. Leer gelassen wird er aus dem Namen gebildet (`Bücher für Kinder` → `buecher-fuer-kinder`). Unter demselben Elternteil eindeutig.
+  - **Reihenfolge:** feste Position unter den Geschwistern; neue und verschobene Kategorien kommen ans Ende, „Move up/down“ tauscht mit dem Nachbarn.
+  - **Löschen** nur, wenn die Kategorie leer ist: keine Unterkategorien, nichts darin abgelegt (Fremdschlüssel `ON DELETE RESTRICT`). Inhalte werden nie als Nebenwirkung gelöscht.
+  - **Sichtbarkeit:** `inherit` = keine eigene Regel; `members` = nur Angemeldete; `roles` = nur die angekreuzten Rollen. Die wirksame Regel ist die Kombination aller Regeln von der Wurzel bis zur Kategorie – **die strengere gewinnt** (Rollenlisten werden geschnitten). Eine Unterkategorie kann nie offener sein als ihr Elternteil.
+  - **Admins sehen immer alles** (sonst könnten sie es nicht verwalten). **Moderatoren nicht automatisch**: Eine Kategorie „nur Family“ bleibt auch für Moderatoren unsichtbar, solange ihre Rolle nicht angekreuzt ist.
+  - Eine Kategorie, die jemand nicht sehen darf, verhält sich exakt wie eine nicht vorhandene (404, identische Seite) und taucht in keiner Liste auf.
+  - Die Regel liegt als `authz.Audience` / `authz.CanSee` im zentralen Rechte-Paket; der Baum (wenige hundert Zeilen) wird pro Anfrage aus der Datenbank geladen.
+- **Alternativen:** Nested Sets / Closure-Table – verworfen (für diese Größe unnötig; Pfadspalte reicht und ist lesbar). Baum im Speicher cachen – verschoben bis Messungen (8.3) es nahelegen.
+- **Folgen:** Einträge (2.4) und Suche (2.5) filtern über `Tree.VisibleIDs`.
+- **Annahme?** ja (Moderatoren ohne Sonderzugriff, keine Weiterleitung alter Adressen)

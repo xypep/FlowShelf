@@ -41,7 +41,7 @@ templ Navbar(p Page) {
 			<span class="grow"></span>
 			if p.User != nil {
 				if p.User.CanManageUsers {
-					<a class="btn btn-link btn-sm" href="/settings/users">Users &amp; roles</a>
+					<a class="btn btn-link btn-sm" href="/settings/users">Settings</a>
 				}
 				<span class="muted small">{ p.User.Username }</span>
 				<form method="post" action="/logout">

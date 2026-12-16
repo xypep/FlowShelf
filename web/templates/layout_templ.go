@@ -209,7 +209,7 @@ func Navbar(p Page) templ.Component {
 		}
 		if p.User != nil {
 			if p.User.CanManageUsers {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<a class=\"btn btn-link btn-sm\" href=\"/settings/users\">Users &amp; roles</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<a class=\"btn btn-link btn-sm\" href=\"/settings/users\">Settings</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

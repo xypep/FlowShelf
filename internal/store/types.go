@@ -30,3 +30,13 @@ const (
 	RoleCustom1   = "custom1"
 	RoleCustom2   = "custom2"
 )
+
+// CategoryVisibility is a category's own access rule. The effective rule of
+// a category also includes the rules of all its ancestors.
+type CategoryVisibility string
+
+const (
+	CategoryInherit CategoryVisibility = "inherit" // no restriction of its own
+	CategoryMembers CategoryVisibility = "members" // signed-in members only
+	CategoryRoles   CategoryVisibility = "roles"   // only the listed roles
+)

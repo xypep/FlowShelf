@@ -1,0 +1,343 @@
+package templates
+
+import "strconv"
+
+// SettingsNav is the tab row shared by the admin pages.
+templ SettingsNav(active string) {
+	<nav class="tabs" aria-label="Settings">
+		@settingsTab("/settings/users", "Users & roles", active == "users")
+		@settingsTab("/settings/categories", "Categories", active == "categories")
+	</nav>
+}
+
+templ settingsTab(href string, label string, current bool) {
+	<a
+		class="tab"
+		href={ templ.SafeURL(href) }
+		if current {
+			aria-current="page"
+		}
+	>{ label }</a>
+}
+
+// CategoryRow is one category in the admin tree.
+type CategoryRow struct {
+	ID        int64
+	Name      string
+	URL       string
+	Rule      string // the category's own rule, e.g. "Members only"
+	Inherited string // stricter rule inherited from above, "" if none
+	First     bool   // first among its siblings
+	Last      bool   // last among its siblings
+	Children  []CategoryRow
+}
+
+// CategoryOption is a selectable parent category.
+type CategoryOption struct {
+	ID       int64
+	Label    string // full name path, e.g. "Games / Minecraft"
+	Disabled bool   // the category itself and its subtree cannot be its parent
+}
+
+// CategoryForm carries the state of the create and edit forms.
+type CategoryForm struct {
+	ID          int64 // 0 when creating
+	ParentID    int64 // 0 = top level
+	Name        string
+	Slug        string
+	Description string
+	Visibility  string
+	Roles       map[string]bool
+	Errors      map[string]string
+}
+
+// CategoriesAdmin is the data of the categories admin page.
+type CategoriesAdmin struct {
+	Tree    []CategoryRow
+	Parents []CategoryOption
+	Roles   []RoleOption
+	Form    CategoryForm
+}
+
+// CategoryEdit is the data of the edit page of one category.
+type CategoryEdit struct {
+	Name        string // current name, for the heading
+	URL         string
+	Parents     []CategoryOption
+	Roles       []RoleOption
+	Form        CategoryForm
+	HasChildren bool
+}
+
+func categoryAction(id int64, action string) templ.SafeURL {
+	target := "/settings/categories/" + strconv.FormatInt(id, 10)
+	if action != "" {
+		target += "/" + action
+	}
+	return templ.SafeURL(target)
+}
+
+// CategoriesAdminPage lists the tree and offers the form for a new category.
+templ CategoriesAdminPage(p Page, d CategoriesAdmin) {
+	@Layout(p) {
+		<div class="page-head">
+			<h1>Categories</h1>
+		</div>
+		@SettingsNav("categories")
+		<div class="split">
+			<section class="panel split-main" aria-labelledby="tree-h">
+				<h2 class="panel-title" id="tree-h">Category tree</h2>
+				if len(d.Tree) == 0 {
+					<div class="empty">
+						<h3>No categories yet</h3>
+						<p>Entries are filed in categories. Create the first one with the form on this page.</p>
+					</div>
+				} else {
+					@categoryList(p, d.Tree)
+				}
+			</section>
+			<section class="panel split-side split-side-wide" aria-labelledby="new-h">
+				<h2 class="panel-title" id="new-h">New category</h2>
+				<form class="form" method="post" action="/settings/categories">
+					@CSRFField(p)
+					@categoryFields(d.Form, d.Parents, d.Roles)
+					<div class="actions">
+						<button class="btn btn-primary" type="submit">Create category</button>
+					</div>
+				</form>
+			</section>
+		</div>
+	}
+}
+
+templ categoryList(p Page, rows []CategoryRow) {
+	<ul class="tree">
+		for _, row := range rows {
+			<li>
+				<div class="tree-row">
+					<div class="tree-main">
+						<a class="tree-name" href={ categoryAction(row.ID, "") }>{ row.Name }</a>
+						<a class="tree-path" href={ templ.SafeURL(row.URL) }>{ row.URL }</a>
+					</div>
+					<div class="tree-meta">
+						if row.Rule != "" {
+							<span class="badge badge-dark">{ row.Rule }</span>
+						}
+						if row.Inherited != "" {
+							<span class="badge">Inherited: { row.Inherited }</span>
+						}
+					</div>
+					<div class="tree-actions">
+						<form method="post" action={ categoryAction(row.ID, "up") }>
+							@CSRFField(p)
+							<button class="btn btn-secondary btn-sm" type="submit" disabled?={ row.First } aria-label={ "Move " + row.Name + " up" }>Move up</button>
+						</form>
+						<form method="post" action={ categoryAction(row.ID, "down") }>
+							@CSRFField(p)
+							<button class="btn btn-secondary btn-sm" type="submit" disabled?={ row.Last } aria-label={ "Move " + row.Name + " down" }>Move down</button>
+						</form>
+					</div>
+				</div>
+				if len(row.Children) > 0 {
+					@categoryList(p, row.Children)
+				}
+			</li>
+		}
+	</ul>
+}
+
+// categoryFields are the inputs shared by the create and the edit form.
+templ categoryFields(f CategoryForm, parents []CategoryOption, roles []RoleOption) {
+	@Field(FieldProps{Label: "Name", Name: "name", Value: f.Name, Error: f.Errors["name"], Required: true, MaxLength: 80})
+	<div class={ "field", templ.KV("has-error", f.Errors["parent"] != "") }>
+		<label for="f-parent">Parent category</label>
+		<select class="select" id="f-parent" name="parent">
+			<option value="" selected?={ f.ParentID == 0 }>None (top level)</option>
+			for _, opt := range parents {
+				<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.ParentID } disabled?={ opt.Disabled }>{ opt.Label }</option>
+			}
+		</select>
+		if f.Errors["parent"] != "" {
+			<span class="field-error">{ f.Errors["parent"] }</span>
+		}
+	</div>
+	@Field(FieldProps{Label: "Address", Name: "slug", Value: f.Slug, Error: f.Errors["slug"], Optional: true, MaxLength: 64,
+		Hint: "Part of the link, e.g. \"minecraft\". Leave empty to derive it from the name."})
+	@Field(FieldProps{Label: "Description", Name: "description", Value: f.Description, Error: f.Errors["description"], Optional: true, MaxLength: 500})
+	<fieldset class={ "field", templ.KV("has-error", f.Errors["visibility"] != "" || f.Errors["roles"] != "") }>
+		<legend class="label">Who can see it</legend>
+		<div class="choices">
+			<label class="choice">
+				<input type="radio" name="visibility" value="inherit" checked?={ f.Visibility == "inherit" || f.Visibility == "" }/>
+				<span class="choice-text">
+					<span class="choice-title">Same as parent</span>
+					<span class="choice-desc">No rule of its own. At the top level: everyone who can browse.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="visibility" value="members" checked?={ f.Visibility == "members" }/>
+				<span class="choice-text">
+					<span class="choice-title">Members only</span>
+					<span class="choice-desc">Hidden from visitors without an account, also in public mode.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="visibility" value="roles" checked?={ f.Visibility == "roles" }/>
+				<span class="choice-text">
+					<span class="choice-title">Selected roles</span>
+					<span class="choice-desc">Only the roles ticked below. Admins always have access.</span>
+				</span>
+			</label>
+		</div>
+		<div class="checks" role="group" aria-label="Roles with access">
+			for _, role := range roles {
+				if !role.IsAdmin {
+					<label class="check">
+						<input type="checkbox" name="roles" value={ role.Key } checked?={ f.Roles[role.Key] }/>
+						<span>{ role.Name }</span>
+					</label>
+				}
+			}
+		</div>
+		<span class="hint">Subcategories and entries can be stricter than this, never more open.</span>
+		if f.Errors["visibility"] != "" {
+			<span class="field-error">{ f.Errors["visibility"] }</span>
+		}
+		if f.Errors["roles"] != "" {
+			<span class="field-error">{ f.Errors["roles"] }</span>
+		}
+	</fieldset>
+}
+
+// CategoryEditPage changes or deletes one category.
+templ CategoryEditPage(p Page, d CategoryEdit) {
+	@Layout(p) {
+		<div class="page-head">
+			<h1>Edit { d.Name }</h1>
+			<a class="btn btn-secondary" href={ templ.SafeURL(d.URL) }>View category</a>
+		</div>
+		@SettingsNav("categories")
+		<div class="split">
+			<section class="panel split-main" aria-labelledby="edit-h">
+				<h2 class="panel-title" id="edit-h">Details</h2>
+				<form class="form" method="post" action={ categoryAction(d.Form.ID, "") }>
+					@CSRFField(p)
+					@categoryFields(d.Form, d.Parents, d.Roles)
+					<p class="hint">Changing the address or the parent changes the links of this category and everything below it.</p>
+					<div class="actions">
+						<a class="btn btn-secondary" href="/settings/categories">Discard changes</a>
+						<button class="btn btn-primary" type="submit">Save category</button>
+					</div>
+				</form>
+			</section>
+			<section class="panel split-side" aria-labelledby="delete-h">
+				<h2 class="panel-title" id="delete-h">Delete category</h2>
+				if d.HasChildren {
+					<p class="muted">This category has subcategories. Move or delete them first.</p>
+				} else {
+					<p class="muted">Only an empty category can be deleted. Entries are never deleted along with it.</p>
+				}
+				<form method="post" action={ categoryAction(d.Form.ID, "delete") }>
+					@CSRFField(p)
+					<button class="btn btn-danger" type="submit" disabled?={ d.HasChildren }>Delete category</button>
+				</form>
+			</section>
+		</div>
+	}
+}
+
+// Crumb is one step of a breadcrumb trail.
+type Crumb struct {
+	Name string
+	URL  string
+}
+
+// CategoryLink points to a category in lists.
+type CategoryLink struct {
+	Name          string
+	URL           string
+	Description   string
+	Restricted    bool // not visible to everyone
+	Subcategories int  // visible subcategories
+}
+
+// CategoryView is the data of a public category page.
+type CategoryView struct {
+	Name        string
+	Description string
+	Restricted  bool
+	Crumbs      []Crumb
+	Children    []CategoryLink
+	EditURL     string // set for admins
+}
+
+// Breadcrumb shows where a page sits in the category tree.
+templ Breadcrumb(crumbs []Crumb, current string) {
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<ol>
+			<li><a href="/">Home</a></li>
+			for _, c := range crumbs {
+				<li><a href={ templ.SafeURL(c.URL) }>{ c.Name }</a></li>
+			}
+			<li aria-current="page">{ current }</li>
+		</ol>
+	</nav>
+}
+
+// CategoryLinks lists categories as rows.
+templ CategoryLinks(links []CategoryLink) {
+	<ul class="rows">
+		for _, link := range links {
+			<li>
+				<a class="row-link" href={ templ.SafeURL(link.URL) }>
+					<span class="row-link-main">
+						<span class="row-link-title">{ link.Name }</span>
+						if link.Description != "" {
+							<span class="row-link-desc">{ link.Description }</span>
+						}
+					</span>
+					if link.Restricted {
+						<span class="badge badge-dark">Restricted</span>
+					}
+					if link.Subcategories > 0 {
+						<span class="row-link-count">{ FormatCount(int64(link.Subcategories)) } { plural(link.Subcategories, "subcategory", "subcategories") }</span>
+					}
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+// CategoryPage shows one category with its subcategories.
+templ CategoryPage(p Page, v CategoryView) {
+	@Layout(p) {
+		@Breadcrumb(v.Crumbs, v.Name)
+		<div class="page-head">
+			<div class="stack-sm">
+				<h1>{ v.Name }</h1>
+				if v.Description != "" {
+					<p class="muted">{ v.Description }</p>
+				}
+			</div>
+			<div class="row">
+				if v.Restricted {
+					<span class="badge badge-dark">Restricted</span>
+				}
+				if v.EditURL != "" {
+					<a class="btn btn-secondary" href={ templ.SafeURL(v.EditURL) }>Edit category</a>
+				}
+			</div>
+		</div>
+		if len(v.Children) > 0 {
+			<section class="panel" aria-labelledby="sub-h">
+				<h2 class="panel-title" id="sub-h">Subcategories</h2>
+				@CategoryLinks(v.Children)
+			</section>
+		} else {
+			<section class="panel empty">
+				<h2>No entries yet</h2>
+				<p>Entries filed in this category will appear here.</p>
+			</section>
+		}
+	}
+}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/auth"
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/store"
@@ -32,6 +33,7 @@ type Server struct {
 	users        *users.Service
 	sessions     *auth.Sessions
 	registration *registration.Service
+	categories   *categories.Service
 	limits       *limits
 	log          *slog.Logger
 
@@ -51,6 +53,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		users:        userService,
 		sessions:     auth.NewSessions(conn, cfg.SessionTTL),
 		registration: registration.NewService(conn, userService, cfg.Registration),
+		categories:   categories.NewService(conn),
 		limits:       newLimits(),
 		log:          logger,
 	}
@@ -103,6 +106,7 @@ func (s *Server) Handler() http.Handler {
 		r.With(s.rateLimit(s.limits.register, s.keyByIP)).Post("/register", s.handleRegisterSubmit)
 		r.Get("/invite/{token}", s.handleInviteForm)
 		r.Get("/", s.handleHome)
+		r.Get("/c/*", s.handleCategoryPage)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageUsers))
@@ -115,6 +119,16 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/settings/users/{id}/role", s.userChange("role-changed", s.changeRole))
 		})
 		r.With(s.requirePermission(authz.ManageRoles)).Post("/settings/roles/{key}", s.handleRoleUpdate)
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ManageCategories))
+			r.Get("/settings/categories", s.handleCategoriesAdmin)
+			r.Post("/settings/categories", s.handleCategoryCreate)
+			r.Get("/settings/categories/{id}", s.handleCategoryEdit)
+			r.Post("/settings/categories/{id}", s.handleCategoryUpdate)
+			r.Post("/settings/categories/{id}/up", s.handleCategoryShift(-1))
+			r.Post("/settings/categories/{id}/down", s.handleCategoryShift(+1))
+			r.Post("/settings/categories/{id}/delete", s.handleCategoryDelete)
+		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageInvites))
 			r.Post("/settings/invites", s.handleInviteCreate)
@@ -188,10 +202,6 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, what string
 
 func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
 	s.renderError(w, r, http.StatusNotFound)
-}
-
-func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, templates.Home(s.page(r, "")))
 }
 
 // handleHealthz reports whether the process can reach its database.

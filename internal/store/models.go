@@ -4,6 +4,25 @@
 
 package store
 
+type Category struct {
+	ID          int64
+	ParentID    *int64
+	Slug        string
+	Name        string
+	Description string
+	Path        string
+	Depth       int64
+	Sort        int64
+	Visibility  CategoryVisibility
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
+type CategoryRole struct {
+	CategoryID int64
+	RoleKey    string
+}
+
 type Invite struct {
 	ID        int64
 	TokenHash string

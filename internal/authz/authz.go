@@ -192,6 +192,64 @@ func CanBrowse(s Subject, mode AccessMode) bool {
 	return mode == Public || s.SignedIn()
 }
 
+// Audience says who may see a category and everything filed under it. The
+// zero value means "no restriction".
+type Audience struct {
+	// MembersOnly requires a signed-in member.
+	MembersOnly bool
+	// Roles, when not nil, lists the role keys that may see the content.
+	// An empty, non-nil set means nobody but admins.
+	Roles map[string]bool
+}
+
+// Restrict combines two audiences so that the stricter rule wins: a visitor
+// has to satisfy both. It is used to add a category's own rule to the rule
+// inherited from its ancestors.
+func (a Audience) Restrict(b Audience) Audience {
+	out := Audience{MembersOnly: a.MembersOnly || b.MembersOnly}
+	switch {
+	case a.Roles == nil && b.Roles == nil:
+	case a.Roles == nil:
+		out.Roles = copyRoles(b.Roles, nil)
+	case b.Roles == nil:
+		out.Roles = copyRoles(a.Roles, nil)
+	default:
+		out.Roles = copyRoles(a.Roles, b.Roles)
+	}
+	return out
+}
+
+// copyRoles returns the keys of roles, limited to those also in only (if given).
+func copyRoles(roles, only map[string]bool) map[string]bool {
+	out := make(map[string]bool, len(roles))
+	for key := range roles {
+		if only == nil || only[key] {
+			out[key] = true
+		}
+	}
+	return out
+}
+
+// Restricted reports whether the audience excludes anonymous visitors.
+func (a Audience) Restricted() bool {
+	return a.MembersOnly || a.Roles != nil
+}
+
+// CanSee reports whether the subject belongs to the audience. Admins see
+// everything, otherwise they could not manage it.
+func CanSee(s Subject, a Audience) bool {
+	if s.SignedIn() && s.Level >= Admin {
+		return true
+	}
+	if a.Roles != nil {
+		return s.SignedIn() && a.Roles[s.RoleKey]
+	}
+	if a.MembersOnly {
+		return s.SignedIn()
+	}
+	return true
+}
+
 // Actions returns every action the policy knows, for exhaustive tests.
 func Actions() []Action {
 	out := make([]Action, 0, len(policy))

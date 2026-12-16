@@ -16,3 +16,6 @@ sql:
           - column: roles.level
             go_type:
               type: RoleLevel
+          - column: categories.visibility
+            go_type:
+              type: CategoryVisibility

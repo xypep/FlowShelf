@@ -93,6 +93,7 @@ templ UsersAdminPage(p Page, d UsersAdmin) {
 			<h1>Users &amp; roles</h1>
 			<span class="badge">Registration: { d.RegistrationMode }</span>
 		</div>
+		@SettingsNav("users")
 		if len(d.Pending) > 0 {
 			<section class="stack-sm" aria-labelledby="pending-h">
 				<h2 id="pending-h">Waiting for approval</h2>
