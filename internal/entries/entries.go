@@ -55,6 +55,8 @@ type Entry struct {
 	Tags   []string
 	// Videos are YouTube video IDs in the order entered.
 	Videos []string
+	// Files are the files of the entry in the order they were added.
+	Files []store.EntryFile
 }
 
 // Published reports whether the entry has left the draft state.
@@ -81,6 +83,10 @@ type Input struct {
 	Videos string
 	// Tags is the raw tag input ("redstone, iron farm").
 	Tags string
+	// Uploads are IDs of finished uploads to attach as files; they must
+	// belong to the acting member. RemoveFiles are IDs of files to drop.
+	Uploads     []string
+	RemoveFiles []int64
 	// Form carries the inputs of the category's fields (see fields.Parse).
 	Form url.Values
 	// Publish saves the entry as published; otherwise it is a draft, which
@@ -116,7 +122,7 @@ func (s *Service) Create(ctx context.Context, subject authz.Subject, in Input) (
 		if node != nil && !authz.CanFileIn(subject, node.Audience) {
 			node = nil // a hidden category is treated like a missing one
 		}
-		checked, err := validate(ctx, q, node, in)
+		checked, err := validate(ctx, q, subject, 0, node, in)
 		if err != nil {
 			return err
 		}
@@ -137,7 +143,7 @@ func (s *Service) Create(ctx context.Context, subject authz.Subject, in Input) (
 			return fmt.Errorf("create entry: %w", err)
 		}
 		id = entry.ID
-		if err := saveParts(ctx, q, id, checked); err != nil {
+		if err := saveParts(ctx, q, id, checked, now); err != nil {
 			return err
 		}
 		return indexEntry(ctx, tx, q, id)
@@ -164,7 +170,7 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 		if node != nil && !authz.CanSee(subject, node.Audience) {
 			node = nil
 		}
-		checked, err := validate(ctx, q, node, in)
+		checked, err := validate(ctx, q, subject, id, node, in)
 		if err != nil {
 			return err
 		}
@@ -188,7 +194,7 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 		if err := q.UpdateEntry(ctx, params); err != nil {
 			return fmt.Errorf("update entry: %w", err)
 		}
-		if err := saveParts(ctx, q, id, checked); err != nil {
+		if err := saveParts(ctx, q, id, checked, now); err != nil {
 			return err
 		}
 		return indexEntry(ctx, tx, q, id)
@@ -248,6 +254,9 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 	if entry.Videos, err = s.q.ListEntryVideos(ctx, id); err != nil {
 		return Entry{}, fmt.Errorf("list entry videos: %w", err)
 	}
+	if entry.Files, err = s.q.ListEntryFiles(ctx, id); err != nil {
+		return Entry{}, fmt.Errorf("list entry files: %w", err)
+	}
 	return entry, nil
 }
 
@@ -292,12 +301,13 @@ type checked struct {
 	values                  fields.Values
 	tags                    []string
 	videos                  []string
+	files                   fileChanges
 }
 
 // validate cleans the input and reports every problem at once, keyed by
 // form control name. node is the target category, nil when it does not
 // exist or is not available to the subject.
-func validate(ctx context.Context, q *store.Queries, node *categories.Node, in Input) (checked, error) {
+func validate(ctx context.Context, q *store.Queries, subject authz.Subject, entryID int64, node *categories.Node, in Input) (checked, error) {
 	errs := validation.Errors{}
 	out := checked{
 		title:       collapse(in.Title),
@@ -336,6 +346,9 @@ func validate(ctx context.Context, q *store.Queries, node *categories.Node, in I
 		mergeErrors(errs, err)
 	}
 	out.videos = parseVideos(in.Videos, errs)
+	if out.files, err = checkFiles(ctx, q, subject, entryID, in, errs); err != nil {
+		return out, err
+	}
 
 	if node == nil {
 		errs.Add("category", "Choose a category.")
@@ -393,8 +406,11 @@ func validWebLink(link string) bool {
 }
 
 // saveParts stores what hangs off the entry row.
-func saveParts(ctx context.Context, q *store.Queries, id int64, c checked) error {
+func saveParts(ctx context.Context, q *store.Queries, id int64, c checked, now int64) error {
 	if err := fields.Save(ctx, q, id, c.fields, c.values); err != nil {
+		return err
+	}
+	if err := saveFiles(ctx, q, id, c.files, now); err != nil {
 		return err
 	}
 	if err := tags.Set(ctx, q, id, c.tags); err != nil {

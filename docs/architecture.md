@@ -41,6 +41,7 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/markdown/` | Markdown → sicheres HTML (goldmark + bluemonday-Liste erlaubter Elemente), reiner Text und Auszüge für Listen/Suche |
 | `internal/youtube/` | YouTube-Links: Video-ID erkennen/prüfen, Vorschaubilder serverseitig holen und lokal ablegen (abschaltbar) |
 | `internal/storage/` | Dateispeicher: Inhalte nach SHA-256 unter `DATA_DIR/blobs` (gestreamt, dedupliziert), Referenzzähler in der Datenbank, Aufräumen von Inhalten ohne Verweis, verwaisten und temporären Dateien nach einer Schonfrist |
+| `internal/uploads/` | Fortsetzbare Uploads (tus 1.0.0): Teil-Dateien unter `DATA_DIR/tmp`, mitgeführter SHA-256 mit gespeichertem Zwischenstand, Übergabe an den Dateispeicher, Verfall ungenutzter Uploads. Das Anhängen an Einträge macht `internal/entries` (`entry_files`) |
 | `internal/search/` | Volltext-Index (SQLite FTS5): Dokument je Eintrag schreiben/entfernen, getippte Suche in eine sichere `MATCH`-Abfrage übersetzen, Trefferausschnitte. Entscheidet nicht über Sichtbarkeit – das macht die Eintragsliste über `authz` |
 | `internal/entries/` | Einträge: Anlegen, Ändern, Löschen, Einzelansicht und Listen – setzt Sichtbarkeits- und Besitzregeln über `authz` durch, bindet Felder, Tags und Videos an |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |

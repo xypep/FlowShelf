@@ -71,6 +71,8 @@ var matrix = map[Action]expectation{
 	// Strictly personal: only the owner, not even admins.
 	EditComment:    {any: [7]bool{n, n, n, n, n, n, n}, own: [7]bool{n, y, y, y, y, y, y}},
 	EditCollection: {any: [7]bool{n, n, n, n, n, n, n}, own: [7]bool{n, y, y, y, y, y, y}},
+	// An upload in progress: only whoever started it, and only while they may upload.
+	UseUpload: {any: [7]bool{n, n, n, n, n, n, n}, own: [7]bool{n, n, n, y, y, y, y}},
 
 	// Contributing: uploader tier and above.
 	CreateEntry: {any: [7]bool{n, n, n, y, y, y, y}, own: [7]bool{n, n, n, y, y, y, y}},

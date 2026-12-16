@@ -570,6 +570,56 @@ func TestImportTakesAFinishedFile(t *testing.T) {
 	}
 }
 
+func TestAdoptTrustsTheHashButChecksTheSize(t *testing.T) {
+	f := newFixture(t)
+	tmpDir, err := f.store.TempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, content string) string {
+		path := filepath.Join(tmpDir, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	want := Blob{Hash: hashOf("hashed while written"), Size: 20}
+	if err := f.store.Adopt(ctx, write("upload-1", "hashed while written"), want); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.read(want.Hash); got != "hashed while written" {
+		t.Errorf("content = %q", got)
+	}
+	// A duplicate is dropped, its temporary file too.
+	if err := f.store.Adopt(ctx, write("upload-2", "hashed while written"), want); err != nil {
+		t.Fatal(err)
+	}
+	if files := f.files("blobs"); len(files) != 1 {
+		t.Errorf("files in the store = %v", files)
+	}
+	if left := f.files("tmp"); len(left) != 0 {
+		t.Errorf("files left in tmp: %v", left)
+	}
+
+	short := write("upload-3", "cut off")
+	if err := f.store.Adopt(ctx, short, Blob{Hash: hashOf("something longer"), Size: 16}); err == nil {
+		t.Error("a file of the wrong size was adopted")
+	}
+	if err := f.store.Adopt(ctx, short, Blob{Hash: "not-a-hash", Size: 7}); err == nil {
+		t.Error("an invalid hash was accepted")
+	}
+	outside := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.WriteFile(outside, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Adopt(ctx, outside, Blob{Hash: hashOf("x"), Size: 1}); !errors.Is(err, ErrOutsideTemp) {
+		t.Errorf("adopt from outside = %v, want ErrOutsideTemp", err)
+	}
+	if files := f.files("blobs"); len(files) != 1 {
+		t.Errorf("a refused file reached the store: %v", files)
+	}
+}
+
 func TestOpenRejectsAnythingButAHash(t *testing.T) {
 	f := newFixture(t)
 	f.put("x")

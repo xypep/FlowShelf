@@ -79,7 +79,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 
 - [x] **3.1 Speicher.** Content-Addressed Storage (SHA-256) unter `DATA_DIR`, Deduplizierung, Referenzzählung, Aufräumen verwaister Dateien.
   - DoD: Tests für Dedup und Aufräumen.
-- [ ] **3.2 Fortsetzbare Uploads.** Chunked Upload (z. B. tus-Protokoll), streamt auf die Platte (nie ganze Datei im RAM), Abbruch + Fortsetzen, Fortschritt.
+- [x] **3.2 Fortsetzbare Uploads.** Chunked Upload (z. B. tus-Protokoll), streamt auf die Platte (nie ganze Datei im RAM), Abbruch + Fortsetzen, Fortschritt.
   - DoD: Test mit großer Datei (mehrere hundert MB, synthetisch) und simuliertem Abbruch; RAM bleibt flach.
 - [ ] **3.3 Limits & Kontingente.** Globales Limit (Config), Limit pro Kategorie, Kontingent pro Rolle, erlaubte Dateitypen.
   - DoD: Tests für jede Grenze.

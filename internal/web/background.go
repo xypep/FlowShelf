@@ -37,6 +37,12 @@ func (s *Server) housekeeping(ctx context.Context) {
 		s.log.Info("stale invites removed", "count", removed)
 	}
 	s.syncThumbnails(ctx)
+	// Idle uploads first: what they held is then free for the store's cleanup.
+	if removed, err := s.uploads.Cleanup(ctx); err != nil {
+		s.log.Error("clean up uploads", "error", err)
+	} else if removed > 0 {
+		s.log.Info("idle uploads removed", "count", removed)
+	}
 	if report, err := s.files.Cleanup(ctx, storage.Grace); err != nil {
 		s.log.Error("clean up the file store", "error", err)
 	} else if report.Any() {

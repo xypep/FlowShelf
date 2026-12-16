@@ -142,30 +142,62 @@ func (s *Store) Put(ctx context.Context, r io.Reader) (Blob, error) {
 	return blob, s.commit(ctx, tmp.Name(), blob)
 }
 
-// Import stores a finished file from TempDir (an upload that arrived in
-// pieces) and returns its identity. The file is hashed by streaming it
-// once; afterwards it is gone from TempDir, moved into the store or
-// removed as a duplicate.
+// Import stores a finished file from TempDir and returns its identity. The
+// file is hashed by streaming it once; afterwards it is gone from TempDir,
+// moved into the store or removed as a duplicate.
 func (s *Store) Import(ctx context.Context, tempPath string) (Blob, error) {
-	dir, err := s.TempDir()
-	if err != nil {
+	if err := s.insideTemp(tempPath); err != nil {
 		return Blob{}, err
-	}
-	if filepath.Dir(filepath.Clean(tempPath)) != filepath.Clean(dir) {
-		return Blob{}, ErrOutsideTemp
 	}
 	blob, err := hashFile(ctx, tempPath)
 	if err != nil {
 		return Blob{}, err
 	}
+	return blob, s.take(ctx, tempPath, blob)
+}
+
+// Adopt stores a finished file from TempDir whose hash the caller already
+// computed while writing it (an upload that arrived in pieces), so the
+// file is not read a second time. The size is checked against the file;
+// the hash is trusted. Afterwards the file is gone from TempDir.
+func (s *Store) Adopt(ctx context.Context, tempPath string, blob Blob) error {
+	if err := s.insideTemp(tempPath); err != nil {
+		return err
+	}
+	if !ValidHash(blob.Hash) {
+		return fmt.Errorf("adopt %s: not a SHA-256 hash", filepath.Base(tempPath))
+	}
+	info, err := os.Stat(tempPath)
+	if err != nil {
+		return fmt.Errorf("inspect file to store: %w", err)
+	}
+	if info.Size() != blob.Size {
+		return fmt.Errorf("adopt %s: file holds %d bytes, expected %d", filepath.Base(tempPath), info.Size(), blob.Size)
+	}
+	return s.take(ctx, tempPath, blob)
+}
+
+func (s *Store) insideTemp(path string) error {
+	dir, err := s.TempDir()
+	if err != nil {
+		return err
+	}
+	if filepath.Dir(filepath.Clean(path)) != filepath.Clean(dir) {
+		return ErrOutsideTemp
+	}
+	return nil
+}
+
+// take commits a temporary file and makes sure it is gone from TempDir:
+// a duplicate was not moved.
+func (s *Store) take(ctx context.Context, tempPath string, blob Blob) error {
 	if err := s.commit(ctx, tempPath, blob); err != nil {
-		return Blob{}, err
+		return err
 	}
-	// A duplicate was not moved; either way the temporary file is done with.
 	if err := os.Remove(tempPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return Blob{}, fmt.Errorf("remove imported file: %w", err)
+		return fmt.Errorf("remove stored file from the temporary directory: %w", err)
 	}
-	return blob, nil
+	return nil
 }
 
 func hashFile(ctx context.Context, path string) (Blob, error) {

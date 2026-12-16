@@ -78,6 +78,17 @@ type EntryFieldValue struct {
 	NumValue3 *float64
 }
 
+type EntryFile struct {
+	ID          int64
+	EntryID     int64
+	BlobHash    string
+	Name        string
+	Size        int64
+	ContentType string
+	Position    int64
+	CreatedAt   int64
+}
+
 type EntrySearch struct {
 	Title       string
 	Description string
@@ -136,6 +147,19 @@ type Setting struct {
 type Tag struct {
 	ID   int64
 	Name string
+}
+
+type Upload struct {
+	ID          string
+	OwnerID     int64
+	Filename    string
+	Size        int64
+	Received    int64
+	HashState   []byte
+	BlobHash    *string
+	ContentType string
+	CreatedAt   int64
+	UpdatedAt   int64
 }
 
 type User struct {

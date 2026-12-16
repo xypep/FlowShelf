@@ -92,9 +92,38 @@ type EntryForm struct {
 	FieldsLegend string
 	Fields       []EntryFieldInput
 
+	// Files are the files the entry already has, Uploads finished uploads
+	// that become files when the form is saved.
+	Files   []EntryFormFile
+	Uploads []EntryFormUpload
+	// MaxUploadBytes is the size limit of one file.
+	MaxUploadBytes int64
+
 	// Published says how the entry is stored right now.
 	Published bool
 	Errors    map[string]string
+}
+
+// EntryFormFile is a file of the entry in the edit form.
+type EntryFormFile struct {
+	ID   int64
+	Name string
+	Size int64
+	// Remove is the state of its "Remove" checkbox.
+	Remove bool
+}
+
+// EntryFormUpload is a finished upload waiting in the form.
+type EntryFormUpload struct {
+	ID   string
+	Name string
+	Size int64
+}
+
+// EntryFile is a file on the entry page.
+type EntryFile struct {
+	Name string
+	Size int64
 }
 
 // Action is where the form is sent.
@@ -149,6 +178,13 @@ type Mark struct {
 	Text string
 	Hit  bool
 }
+
+// UploadsPath is where resumable uploads are created; one upload lives
+// below it.
+const UploadsPath = "/uploads"
+
+// UploadURL is the address of one upload.
+func UploadURL(id string) string { return UploadsPath + "/" + id }
 
 // SearchPath is the address of the global search.
 const SearchPath = "/search"
@@ -234,6 +270,7 @@ type EntryView struct {
 	Details         []EntryDetail
 	Tags            []string
 	Videos          []EntryVideo
+	Files           []EntryFile
 	CanEdit         bool
 }
 

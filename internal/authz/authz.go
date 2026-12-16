@@ -108,6 +108,7 @@ const (
 	ConfigureSync  Action = "entries.sync"     // owner, or moderators for anyone's
 	ViewEntryStats Action = "stats.entry"      // owner, or moderators for anyone's
 	EditCollection Action = "collections.edit" // owner only
+	UseUpload      Action = "uploads.use"      // continue, cancel or attach an upload: owner only
 )
 
 // Contributing.
@@ -166,6 +167,7 @@ var policy = map[Action]rule{
 	DeleteComment:  {min: Moderator, ownMin: Viewer},
 	EditComment:    {min: never, ownMin: Viewer},
 	EditCollection: {min: never, ownMin: Viewer},
+	UseUpload:      {min: never, ownMin: Uploader},
 
 	CreateEntry: {min: Uploader},
 	ImportEntry: {min: Uploader},

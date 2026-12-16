@@ -26,6 +26,7 @@ import (
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/tags"
+	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/internal/youtube"
 	"github.com/xypep/flowshelf/web/static"
@@ -45,6 +46,7 @@ type Server struct {
 	tags         *tags.Service
 	entries      *entries.Service
 	files        *storage.Store
+	uploads      *uploads.Service
 	thumbs       *youtube.Thumbnails
 	limits       *limits
 	log          *slog.Logger
@@ -63,6 +65,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	categoryService := categories.NewService(conn)
 	// A move must not make a field name appear twice along one branch.
 	categoryService.OnMove(fields.CheckMove)
+	files := storage.New(cfg.DataDir, conn)
 	thumbnailSource := ""
 	if cfg.YouTubeThumbnails {
 		thumbnailSource = youtube.DefaultSource
@@ -78,7 +81,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		fields:       fields.NewService(conn),
 		tags:         tags.NewService(conn),
 		entries:      entries.NewService(conn),
-		files:        storage.New(cfg.DataDir, conn),
+		files:        files,
+		uploads:      uploads.NewService(conn, files, cfg.UploadMaxBytes),
 		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
 		limits:       newLimits(),
 		log:          logger,
@@ -149,6 +153,18 @@ func (s *Server) Handler() http.Handler {
 			r.Post(templates.EntriesPath, s.handleEntryCreate)
 			r.Post(templates.EntryFieldsPath, s.handleEntryFields)
 			r.Get(templates.TagSuggestPath, s.handleTagSuggest)
+		})
+
+		// Resumable uploads (tus). Only the owner can use an upload; the
+		// service checks that for every request.
+		r.Group(func(r chi.Router) {
+			r.Use(s.tus)
+			r.Use(s.requirePermission(authz.CreateEntry))
+			r.Options(templates.UploadsPath, s.handleUploadOptions)
+			r.With(s.rateLimit(s.limits.uploads, s.keyByVisitor)).Post(templates.UploadsPath, s.handleUploadCreate)
+			r.Head(templates.UploadsPath+"/{id}", s.handleUploadStatus)
+			r.Patch(templates.UploadsPath+"/{id}", s.handleUploadAppend)
+			r.Delete(templates.UploadsPath+"/{id}", s.handleUploadCancel)
 		})
 
 		r.Group(func(r chi.Router) {

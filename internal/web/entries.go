@@ -45,8 +45,14 @@ func (s *Server) entryInput(r *http.Request) entries.Input {
 		License:        r.PostFormValue("license"),
 		Videos:         r.PostFormValue("videos"),
 		Tags:           r.PostFormValue("tags"),
+		Uploads:        r.PostForm["upload"],
 		Form:           r.PostForm,
 		Publish:        r.PostFormValue("action") == "publish",
+	}
+	for _, raw := range r.PostForm["remove_file"] {
+		if id := positiveID(raw); id != 0 {
+			in.RemoveFiles = append(in.RemoveFiles, id)
+		}
 	}
 	// The switch is only part of the form on an instance open to visitors
 	// without an account. Elsewhere the stored setting is left alone.
@@ -138,9 +144,41 @@ func (s *Server) entryFieldset(ctx context.Context, tree *categories.Tree, who a
 	return node.Name + " fields", entryFieldInputs(defs, form, errs), nil
 }
 
-// renderEntryForm shows the entry form. id is 0 for a new entry; published
-// says how an existing entry is stored at the moment.
-func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status int, id int64, published bool, in entries.Input, errs validation.Errors) {
+// formTarget is the entry a form is about: nothing for a new entry.
+type formTarget struct {
+	id int64
+	// published says how the entry is stored at the moment.
+	published bool
+	files     []store.EntryFile
+}
+
+func targetOf(e entries.Entry) formTarget {
+	return formTarget{id: e.ID, published: e.Published(), files: e.Files}
+}
+
+// stagedUploads lists the finished uploads of the member that a form
+// names, so a form that comes back with problems keeps them.
+func (s *Server) stagedUploads(r *http.Request, ids []string) []templates.EntryFormUpload {
+	var staged []templates.EntryFormUpload
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		upload, err := s.uploads.Get(r.Context(), subject(r), id)
+		if err != nil || !upload.Complete {
+			continue // gone or unfinished: the form already says so
+		}
+		staged = append(staged, templates.EntryFormUpload{ID: upload.ID, Name: upload.Filename, Size: upload.Size})
+	}
+	return staged
+}
+
+// renderEntryForm shows the entry form for a new entry (zero target) or an
+// existing one.
+func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status int, target formTarget, in entries.Input, errs validation.Errors) {
+	id, published := target.id, target.published
 	tree, err := s.categories.Tree(r.Context())
 	if err != nil {
 		s.serverError(w, r, "load categories", err)
@@ -156,6 +194,15 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 		OffersAnonymousDownload: s.accessMode() == authz.Public,
 		Published:               published,
 		Errors:                  errs,
+		Uploads:                 s.stagedUploads(r, in.Uploads),
+		MaxUploadBytes:          s.uploads.MaxBytes(),
+	}
+	removing := map[int64]bool{}
+	for _, fileID := range in.RemoveFiles {
+		removing[fileID] = true
+	}
+	for _, file := range target.files {
+		form.Files = append(form.Files, templates.EntryFormFile{ID: file.ID, Name: file.Name, Size: file.Size, Remove: removing[file.ID]})
 	}
 	if node := tree.ByID(in.CategoryID); node != nil && authz.CanSee(who, node.Audience) {
 		form.CategoryID = node.ID
@@ -180,7 +227,7 @@ func (s *Server) handleEntryNew(w http.ResponseWriter, r *http.Request) {
 		Visibility: store.EntryPrivate,
 		Form:       url.Values{},
 	}
-	s.renderEntryForm(w, r, http.StatusOK, 0, false, in, nil)
+	s.renderEntryForm(w, r, http.StatusOK, formTarget{}, in, nil)
 }
 
 func (s *Server) handleEntryCreate(w http.ResponseWriter, r *http.Request) {
@@ -188,14 +235,14 @@ func (s *Server) handleEntryCreate(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("action") == "fields" {
 		// Without JavaScript the category's fields are loaded by sending
 		// the form; nothing is saved.
-		s.renderEntryForm(w, r, http.StatusOK, 0, false, in, nil)
+		s.renderEntryForm(w, r, http.StatusOK, formTarget{}, in, nil)
 		return
 	}
 	id, err := s.entries.Create(r.Context(), subject(r), in)
 	var problems validation.Errors
 	switch {
 	case errors.As(err, &problems):
-		s.renderEntryForm(w, r, http.StatusUnprocessableEntity, 0, false, in, problems)
+		s.renderEntryForm(w, r, http.StatusUnprocessableEntity, formTarget{}, in, problems)
 	case errors.Is(err, entries.ErrForbidden):
 		s.renderError(w, r, http.StatusForbidden)
 	case err != nil:
@@ -308,6 +355,9 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
 		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
 	}
+	for _, file := range entry.Files {
+		view.Files = append(view.Files, templates.EntryFile{Name: file.Name, Size: file.Size})
+	}
 	for _, id := range entry.Videos {
 		video := templates.EntryVideo{URL: youtube.WatchURL(id)}
 		if s.thumbs.Has(id) {
@@ -334,7 +384,7 @@ func (s *Server) handleEntryEdit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.renderEntryForm(w, r, http.StatusOK, entry.ID, entry.Published(), inputOf(entry), nil)
+	s.renderEntryForm(w, r, http.StatusOK, targetOf(entry), inputOf(entry), nil)
 }
 
 func (s *Server) handleEntryUpdate(w http.ResponseWriter, r *http.Request) {
@@ -344,14 +394,14 @@ func (s *Server) handleEntryUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	in := s.entryInput(r)
 	if r.PostFormValue("action") == "fields" {
-		s.renderEntryForm(w, r, http.StatusOK, entry.ID, entry.Published(), in, nil)
+		s.renderEntryForm(w, r, http.StatusOK, targetOf(entry), in, nil)
 		return
 	}
 	err := s.entries.Update(r.Context(), subject(r), entry.ID, in)
 	var problems validation.Errors
 	switch {
 	case errors.As(err, &problems):
-		s.renderEntryForm(w, r, http.StatusUnprocessableEntity, entry.ID, entry.Published(), in, problems)
+		s.renderEntryForm(w, r, http.StatusUnprocessableEntity, targetOf(entry), in, problems)
 	case errors.Is(err, entries.ErrNotFound):
 		s.renderError(w, r, http.StatusNotFound)
 	case errors.Is(err, entries.ErrForbidden):

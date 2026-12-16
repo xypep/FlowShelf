@@ -1,6 +1,9 @@
 package templates
 
-import "strconv"
+import (
+	"github.com/xypep/flowshelf/web/static"
+	"strconv"
+)
 
 // ---- Form -------------------------------------------------------------------
 
@@ -104,6 +107,7 @@ templ entryForm(p Page, f EntryForm) {
 		</div>
 		@EntryFieldset(f.FieldsLegend, f.Fields)
 		@TagsField(f.Tags, f.Errors["tags"])
+		@entryFiles(f)
 		<div class={ "field", templ.KV("has-error", f.Errors["videos"] != "") }>
 			<label for="f-videos">YouTube links <span class="optional">(optional)</span></label>
 			<textarea
@@ -195,6 +199,69 @@ templ entryForm(p Page, f EntryForm) {
 			}
 		</div>
 	</form>
+}
+
+// entryFiles is the files part of the entry form: the files the entry has
+// (each with a "Remove" checkbox), finished uploads waiting to be saved,
+// and the dropzone. Adding files needs JavaScript (resumable uploads);
+// everything else works without.
+templ entryFiles(f EntryForm) {
+	<div class={ "field", templ.KV("has-error", f.Errors["files"] != "") } role="group" aria-labelledby="f-files-label">
+		<span class="label" id="f-files-label">Files <span class="optional">(optional)</span></span>
+		if len(f.Files) > 0 {
+			<ul class="file-list">
+				for _, file := range f.Files {
+					<li class="file-row file-row-done">
+						<div class="file-row-main">
+							<span class="file-name">{ file.Name }</span>
+							<span class="file-note num">{ FormatBytes(file.Size) }</span>
+						</div>
+						<label class="check">
+							<input type="checkbox" name="remove_file" value={ strconv.FormatInt(file.ID, 10) } checked?={ file.Remove }/>
+							<span>Remove<span class="visually-hidden">{ " " + file.Name }</span></span>
+						</label>
+					</li>
+				}
+			</ul>
+		}
+		<ul class="file-list" id="f-upload-list" hidden?={ len(f.Uploads) == 0 }>
+			for _, upload := range f.Uploads {
+				<li class="file-row file-row-done">
+					<div class="file-row-main">
+						<span class="file-name">{ upload.Name }</span>
+						<span class="file-note num">{ FormatBytes(upload.Size) } · Uploaded</span>
+					</div>
+					<input type="hidden" name="upload" value={ upload.ID }/>
+					<button class="btn btn-secondary btn-sm" type="button" data-upload-remove={ upload.ID } hidden>Remove file</button>
+				</li>
+			}
+		</ul>
+		<div
+			class="dropzone"
+			data-dropzone
+			data-endpoint={ UploadsPath }
+			data-list="f-upload-list"
+			data-status="f-files-status"
+			data-max-bytes={ strconv.FormatInt(f.MaxUploadBytes, 10) }
+			data-max-label={ FormatBytes(f.MaxUploadBytes) }
+			hidden
+		>
+			<p class="dropzone-text">
+				Drop files here or
+				<label class="dropzone-browse" for="f-files">browse</label>
+			</p>
+			<input class="visually-hidden" type="file" id="f-files" multiple aria-describedby="f-files-hint"/>
+			<p class="hint" id="f-files-hint">Up to { FormatBytes(f.MaxUploadBytes) } per file. An interrupted upload continues where it stopped.</p>
+		</div>
+		<noscript>
+			<p class="hint">Adding files needs JavaScript. Everything else on this page works without.</p>
+		</noscript>
+		<p class="hint" id="f-files-status" role="status"></p>
+		if f.Errors["files"] != "" {
+			<span class="field-error" id="f-files-error">{ f.Errors["files"] }</span>
+		}
+		<script src={ static.URL("js/upload.js") } defer></script>
+	</div>
 }
 
 // EntryFieldset holds the inputs of the chosen category's fields. It is
@@ -306,7 +373,7 @@ templ entryDelete(p Page, f EntryForm) {
 	<section class="panel panel-danger" aria-labelledby="delete-h">
 		<div class="panel-head">
 			<h2 class="panel-title" id="delete-h">Delete entry</h2>
-			<p class="panel-desc">The entry is removed for good, with its details and tags.</p>
+			<p class="panel-desc">The entry is removed for good, with its details, tags and files.</p>
 		</div>
 		<form class="panel-split" method="post" action={ templ.SafeURL(EntryURL(f.ID) + "/delete") }>
 			@CSRFField(p)
@@ -490,6 +557,21 @@ templ EntryPage(p Page, v EntryView) {
 							<p class="muted">No description.</p>
 						}
 					</section>
+					if len(v.Files) > 0 {
+						<section class="panel" aria-labelledby="files-h">
+							<h2 class="panel-title" id="files-h">Files <span class="count">{ strconv.Itoa(len(v.Files)) }</span></h2>
+							<ul class="file-list">
+								for _, file := range v.Files {
+									<li class="file-row file-row-done">
+										<div class="file-row-main">
+											<span class="file-name">{ file.Name }</span>
+											<span class="file-note num">{ FormatBytes(file.Size) }</span>
+										</div>
+									</li>
+								}
+							</ul>
+						</section>
+					}
 					if len(v.Videos) > 0 {
 						<section class="panel" aria-labelledby="videos-h">
 							<h2 class="panel-title" id="videos-h">Videos</h2>
