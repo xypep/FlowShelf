@@ -10,8 +10,8 @@ help: ## Show available targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 generate: ## Regenerate templ and sqlc code (generated files are committed)
-	@if ls web/templates/*.templ >/dev/null 2>&1; then templ generate; fi
-	@if [ -f sqlc.yaml ]; then sqlc generate; fi
+	go tool templ generate
+	sqlc generate
 
 build: ## Build the server binary into bin/
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/flowshelf

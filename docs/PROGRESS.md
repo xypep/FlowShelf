@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 0.6 CI
+- **Gemacht:** GitHub-Actions-Workflow `.github/workflows/ci.yml` (Push auf `main`/`dev`, Pull Requests): Go aus `go.mod`, libvips installieren, `make generate` (templ + sqlc) mit `git diff --exit-code`, `make lint` (`go vet`, `gofmt`), `go test ./...`, `make build`. `templ` ist als `tool` in `go.mod` gepinnt (`go tool templ`), damit Generator und Laufzeit-Bibliothek dieselbe Version haben.
+- **Geprüft:** Workflow mit `actionlint 1.7.7` geprüft (keine Befunde) und als YAML geladen; alle Schritte lokal in derselben Reihenfolge ausgeführt: `make generate` ohne Diff, `make lint` ok, `go test ./...` ok, `make build` ok.
+- **Auffälligkeiten:** Ob der Lauf auf GitHub grün ist, wird im Phasen-Review 0.7 nachgesehen.
+
 ### 2026-12-16 – 0.5 Docker
 - **Gemacht:** Multi-Stage-`Dockerfile` (Go-Build → minimaler libvips-Build aus Quelltext → `ubuntu:24.04`-Runtime), Non-Root (UID 10001), Volumes `/data` + `/config`, `HEALTHCHECK` über `flowshelf healthcheck`, `.dockerignore`, `deploy/docker-compose.yml` mit genau einem Service (read-only Root-FS, `cap_drop: ALL`). Entscheidung D-5.
 - **Geprüft:** `docker build` erfolgreich (184 MB). Container gestartet mit `--read-only --cap-drop ALL`: läuft als `10001:10001`, `/healthz` → `ok`, Docker-Health `healthy`, `vips 8.18.3` erzeugt AVIF + WebP und liest AVIF, Leerlauf-RAM 3,3 MiB. `docker compose config` valide, 1 Service. `/healthz` zusätzlich per Go-Test (200/503) abgedeckt.
