@@ -209,8 +209,14 @@ func TestCSRFTokens(t *testing.T) {
 		t.Error("matching token rejected")
 	}
 	other, _ := auth.NewCSRFSecret()
+	// One character off. The replacement must differ from what is there:
+	// a token that happens to end in "0" would otherwise stay the same.
+	last := "0"
+	if strings.HasSuffix(token, "0") {
+		last = "1"
+	}
 	cases := []struct{ name, key, secret, token string }{
-		{"wrong token", key, secret, token[:len(token)-1] + "0"},
+		{"wrong token", key, secret, token[:len(token)-1] + last},
 		{"token of another visitor", key, secret, auth.CSRFToken(key, other)},
 		{"token signed with another server key", key, secret, auth.CSRFToken(strings.Repeat("x", 32), secret)},
 		{"empty token", key, secret, ""},

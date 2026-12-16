@@ -88,7 +88,7 @@ Diese Punkte waren bei Erstellung der Roadmap noch offen. Bis der Nutzer sie än
 - [x] **3.5 Downloads.** HTTP Range (fortsetzbar), korrekte Header, Download-Zähler, Prüfung von Rechten + „Download ohne Konto“.
   - DoD: Tests für Range-Requests und Rechte.
 - [x] **3.6 Versionen.** Versionen pro Eintrag mit Changelog; Versionshistorie pro Eintrag an-/abschaltbar (aus = nur neueste behalten).
-- [ ] **3.7 Phasen-Review 3.**
+- [x] **3.7 Phasen-Review 3.**
 
 ## Phase 4 – Oberfläche nach Design
 
