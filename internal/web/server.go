@@ -137,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/e/{id}/delete", s.handleEntryDelete)
 		r.Get(thumbnailPrefix+"{file}", s.handleThumbnail)
 		r.With(s.requireLogin).Get(templates.LibraryPath, s.handleLibrary)
+		r.Get(templates.SearchPath, s.handleSearch)
 
 		// Everything needed to fill in an entry form.
 		r.Group(func(r chi.Router) {
@@ -186,6 +187,8 @@ func (s *Server) Handler() http.Handler {
 // page builds the layout data shared by every page for this request.
 func (s *Server) page(r *http.Request, title string) templates.Page {
 	p := templates.Page{Title: title, Theme: themeFromRequest(r), CSRF: csrfToken(r)}
+	// Without an account there is only something to search on a public instance.
+	p.CanSearch = identity(r) != nil || s.cfg.AccessMode == config.AccessPublic
 	if id := identity(r); id != nil {
 		p.User = &templates.Viewer{
 			ID: id.User.ID, Username: id.User.Username, RoleName: id.Role.Name,

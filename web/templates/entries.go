@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"net/url"
 	"strconv"
 	"time"
 
@@ -130,15 +131,55 @@ func (b EntryBadges) Any() bool { return b.Draft || b.Visibility != "public" }
 
 // EntryRow is one entry in a list.
 type EntryRow struct {
-	ID        int64
-	Title     string
-	Excerpt   string
+	ID      int64
+	Title   string
+	Excerpt string
+	// Snippet replaces the excerpt in search results: the part of the
+	// description around the hits.
+	Snippet   []Mark
 	Category  string // full category name path
 	OwnerName string
 	UpdatedAt int64
 	Badges    EntryBadges
 	CanEdit   bool
 }
+
+// Mark is a piece of text; Hit pieces are highlighted as search hits.
+type Mark struct {
+	Text string
+	Hit  bool
+}
+
+// SearchPath is the address of the global search.
+const SearchPath = "/search"
+
+// SearchURL is the address of the results for a query.
+func SearchURL(query string) string {
+	if query == "" {
+		return SearchPath
+	}
+	return SearchPath + "?q=" + url.QueryEscape(query)
+}
+
+// SearchView is the search page: the query and, once searched, its hits.
+type SearchView struct {
+	Query    string
+	Searched bool
+	Rows     []EntryRow
+	Pager    Pager
+}
+
+// Heading words the number of hits ("1 entry for “iron”").
+func (v SearchView) Heading() string {
+	count := strconv.Itoa(v.Pager.Total) + " entries"
+	if v.Pager.Total == 1 {
+		count = "1 entry"
+	}
+	return count + " for “" + v.Query + "”"
+}
+
+// EmptyHeading is the headline when nothing was found.
+func (v SearchView) EmptyHeading() string { return "No entries match “" + v.Query + "”" }
 
 // Pager describes the pages of a list.
 type Pager struct {

@@ -50,6 +50,19 @@ templ Navbar(p Page) {
 				</div>
 			}
 			<span class="grow"></span>
+			if p.CanSearch {
+				<a
+					class="nav-icon"
+					href={ SearchPath }
+					aria-label="Search"
+					title="Search"
+					if p.Section == "search" {
+						aria-current="page"
+					}
+				>
+					@IconSearch()
+				</a>
+			}
 			if p.User != nil {
 				if p.User.CanCreateEntry {
 					<a class="btn btn-primary nav-new" href={ NewEntryPath }>

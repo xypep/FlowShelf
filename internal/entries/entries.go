@@ -137,7 +137,10 @@ func (s *Service) Create(ctx context.Context, subject authz.Subject, in Input) (
 			return fmt.Errorf("create entry: %w", err)
 		}
 		id = entry.ID
-		return saveParts(ctx, q, id, checked)
+		if err := saveParts(ctx, q, id, checked); err != nil {
+			return err
+		}
+		return indexEntry(ctx, tx, q, id)
 	})
 	return id, err
 }
@@ -185,7 +188,10 @@ func (s *Service) Update(ctx context.Context, subject authz.Subject, id int64, i
 		if err := q.UpdateEntry(ctx, params); err != nil {
 			return fmt.Errorf("update entry: %w", err)
 		}
-		return saveParts(ctx, q, id, checked)
+		if err := saveParts(ctx, q, id, checked); err != nil {
+			return err
+		}
+		return indexEntry(ctx, tx, q, id)
 	})
 }
 

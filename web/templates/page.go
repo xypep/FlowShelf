@@ -51,8 +51,11 @@ type Page struct {
 	// HideSignIn drops the navbar's sign-in link on pages where it would
 	// lead nowhere new (the sign-in page itself, first-run setup).
 	HideSignIn bool
-	// Section is the navbar item the page belongs to: "home", "library", "settings" or "".
+	// Section is the navbar item the page belongs to: "home", "library",
+	// "search", "settings" or "".
 	Section string
+	// CanSearch shows the navbar's search link.
+	CanSearch bool
 }
 
 // In returns a copy of the page that marks a navbar item as current.

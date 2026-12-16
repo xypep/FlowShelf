@@ -35,6 +35,11 @@ func (s *Server) housekeeping(ctx context.Context) {
 		s.log.Info("stale invites removed", "count", removed)
 	}
 	s.syncThumbnails(ctx)
+	if rebuilt, err := s.entries.SyncSearchIndex(ctx); err != nil {
+		s.log.Error("check the search index", "error", err)
+	} else if rebuilt {
+		s.log.Info("search index rebuilt")
+	}
 	if removed, err := s.tags.Cleanup(ctx); err != nil {
 		s.log.Error("clean up tags", "error", err)
 	} else if removed > 0 {

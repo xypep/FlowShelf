@@ -8,6 +8,7 @@ import (
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/markdown"
+	"github.com/xypep/flowshelf/internal/search"
 	"github.com/xypep/flowshelf/internal/store"
 )
 
@@ -26,6 +27,9 @@ type ListOptions struct {
 	OwnerID int64
 	// Filter holds conditions on the category's fields.
 	Filter fields.Filter
+	// Query is a full-text search as typed (title, description, tags,
+	// author). With a query the best hits come first.
+	Query string
 	// Page starts at 1.
 	Page    int
 	PerPage int
@@ -33,9 +37,12 @@ type ListOptions struct {
 
 // Summary is one row of a listing.
 type Summary struct {
-	ID         int64
-	Title      string
-	Excerpt    string
+	ID      int64
+	Title   string
+	Excerpt string
+	// Snippet is the part of the description around the search hits; it
+	// is only set when the listing was searched.
+	Snippet    []search.Segment
 	Category   *categories.Node
 	OwnerID    int64
 	OwnerName  string
@@ -61,7 +68,8 @@ func (l Listing) Pages() int {
 }
 
 // List returns the entries the subject may come across, newest change
-// first. Which entries those are is decided by authz.EntryScope alone.
+// first; a search puts the best hits first. Which entries those are is
+// decided by authz.EntryScope alone, searched or not.
 func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOptions) (Listing, error) {
 	tree, err := categories.LoadTree(ctx, s.q)
 	if err != nil {
@@ -97,7 +105,21 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 	condition += filterSQL
 	args = append(args, filterArgs...)
 
-	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM entries e WHERE "+condition, args...).Scan(&listing.Total); err != nil {
+	// A search joins the full-text index; everything else stays the same,
+	// so a hit is never shown to someone the plain listing would not show it to.
+	from, snippet, order := "entries e", "''", "e.updated_at DESC, e.id DESC"
+	if search.Normalize(opts.Query) != "" {
+		match := search.Match(opts.Query)
+		if match == "" {
+			return listing, nil // nothing searchable was typed
+		}
+		from += " JOIN " + search.Table + " ON " + search.Table + ".rowid = e.id"
+		condition = search.Table + " MATCH ? AND " + condition
+		args = append([]any{match}, args...)
+		snippet, order = search.Snippet, search.Relevance+", "+order
+	}
+
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+from+" WHERE "+condition, args...).Scan(&listing.Total); err != nil {
 		return Listing{}, fmt.Errorf("count entries: %w", err)
 	}
 	// A page past the end shows the last page instead of nothing.
@@ -105,10 +127,10 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT e.id, e.title, e.description, e.category_id, e.owner_id, u.username,
-		       e.visibility, e.status, e.updated_at
-		FROM entries e JOIN users u ON u.id = e.owner_id
+		       e.visibility, e.status, e.updated_at, `+snippet+`
+		FROM `+from+` JOIN users u ON u.id = e.owner_id
 		WHERE `+condition+`
-		ORDER BY e.updated_at DESC, e.id DESC
+		ORDER BY `+order+`
 		LIMIT ? OFFSET ?`,
 		append(args, listing.PerPage, (listing.Page-1)*listing.PerPage)...)
 	if err != nil {
@@ -117,14 +139,15 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 	defer rows.Close()
 	for rows.Next() {
 		var item Summary
-		var description string
+		var description, snippet string
 		var categoryID int64
 		if err := rows.Scan(&item.ID, &item.Title, &description, &categoryID, &item.OwnerID, &item.OwnerName,
-			&item.Visibility, &item.Status, &item.UpdatedAt); err != nil {
+			&item.Visibility, &item.Status, &item.UpdatedAt, &snippet); err != nil {
 			return Listing{}, fmt.Errorf("read entry row: %w", err)
 		}
 		item.Category = tree.ByID(categoryID)
 		item.Excerpt = markdown.Excerpt(description, excerptLength)
+		item.Snippet = search.Segments(snippet)
 		listing.Items = append(listing.Items, item)
 	}
 	if err := rows.Err(); err != nil {

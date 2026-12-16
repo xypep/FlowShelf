@@ -377,7 +377,7 @@ templ CategoryPage(p Page, v CategoryView) {
 		if v.Pager.Total > 0 {
 			<section class="panel" aria-labelledby="entries-h">
 				<h2 class="panel-title" id="entries-h">Entries <span class="count">{ strconv.Itoa(v.Pager.Total) }</span></h2>
-				@EntryRows(v.Entries)
+				@EntryRows(v.Entries, false)
 			</section>
 			@PagerNav(v.Pager)
 		} else {

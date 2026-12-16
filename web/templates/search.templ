@@ -1,0 +1,62 @@
+package templates
+
+// SearchPage is the global search: one field, and below it the entries
+// the visitor may see that match.
+//
+// The form works as a plain GET. With HTMX the results follow the typing;
+// only the results region is replaced, so the field keeps its focus.
+templ SearchPage(p Page, v SearchView) {
+	@Layout(p.In("search")) {
+		<div class="page-head">
+			<h1>Search</h1>
+		</div>
+		<form
+			class="search-form field"
+			method="get"
+			action={ SearchPath }
+			role="search"
+			hx-get={ SearchPath }
+			hx-trigger="submit, input changed delay:300ms from:#q"
+			hx-target="#results"
+			hx-select="#results"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			hx-sync="this:replace"
+		>
+			<label class="label" for="q">Words from a title, description, tag or author</label>
+			<div class="search-row">
+				<input
+					class="input"
+					type="search"
+					id="q"
+					name="q"
+					value={ v.Query }
+					maxlength="100"
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="search"
+					if v.Query == "" {
+						autofocus
+					}
+				/>
+				<button class="btn btn-primary" type="submit">Search</button>
+			</div>
+		</form>
+		<div id="results" class="stack">
+			if v.Searched && v.Pager.Total == 0 {
+				<section class="panel empty">
+					<h2>{ v.EmptyHeading() }</h2>
+					<p>Check the spelling or try fewer words. Entries you are not allowed to see are never found.</p>
+					<p><a class="btn btn-secondary" href={ SearchPath }>Clear search</a></p>
+				</section>
+			} else if v.Searched {
+				<section class="panel" aria-labelledby="results-h">
+					<h2 class="panel-title" id="results-h">{ v.Heading() }</h2>
+					@EntryRows(v.Rows, true)
+				</section>
+				@PagerNav(v.Pager)
+			}
+		</div>
+	}
+}

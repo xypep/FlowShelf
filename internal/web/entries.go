@@ -397,7 +397,7 @@ func entryRows(listing entries.Listing, who authz.Subject) []templates.EntryRow 
 	rows := make([]templates.EntryRow, 0, len(listing.Items))
 	for _, item := range listing.Items {
 		rows = append(rows, templates.EntryRow{
-			ID: item.ID, Title: item.Title, Excerpt: item.Excerpt,
+			ID: item.ID, Title: item.Title, Excerpt: item.Excerpt, Snippet: snippetOf(item.Snippet),
 			Category:  categoryPath(item.Category),
 			OwnerName: item.OwnerName, UpdatedAt: item.UpdatedAt,
 			Badges:  badgesOf(item.Visibility, item.Status),

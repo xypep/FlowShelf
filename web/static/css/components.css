@@ -695,3 +695,22 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .prose th { color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 .prose [align="right"] { text-align: right; }
 .prose [align="center"] { text-align: center; }
+
+/* ---------- Search ---------- */
+
+.search-form { max-width: 760px; }
+.search-row { display: flex; gap: var(--space-2); }
+.search-row .input { flex: 1 1 auto; min-width: 0; }
+.search-row .btn { flex: none; }
+/* The browser's own clear button does not follow the theme. */
+.search-row .input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+/* Where an entry of a list that spans categories is filed. */
+.row-link-context { font-size: 13px; color: var(--text-subtle); }
+/* A search hit inside a result: tonal, not highlighter yellow. */
+mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--tonal);
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}

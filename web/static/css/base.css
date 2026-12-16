@@ -252,11 +252,25 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
 }
 .nav-item[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: var(--fw-semibold); }
 .nav-user { padding: 0 var(--space-2); color: var(--text-muted); font-size: 14px; }
+/* Icon-only navbar link (search): a full-size round tap target */
+.nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.nav-icon[aria-current] { background: var(--accent); color: var(--on-accent); }
 /* The one pill-shaped button: the navbar's "New entry" */
 .btn.nav-new { border-radius: var(--radius-pill); }
 @media (hover: hover) and (pointer: fine) {
   .nav-item:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
   .nav-item[aria-current]:hover { color: var(--on-accent); }
+  .nav-icon:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
 }
 
 /* ---------- Settings: section list on the left, panels on the right ---------- */

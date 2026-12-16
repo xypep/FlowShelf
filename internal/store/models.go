@@ -70,6 +70,13 @@ type EntryFieldValue struct {
 	NumValue3 *float64
 }
 
+type EntrySearch struct {
+	Title       string
+	Description string
+	Tags        string
+	Author      string
+}
+
 type EntryTag struct {
 	EntryID  int64
 	TagID    int64

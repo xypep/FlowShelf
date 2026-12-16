@@ -334,8 +334,9 @@ templ EntryBadgeList(b EntryBadges) {
 	}
 }
 
-// EntryRows lists entries as rows.
-templ EntryRows(rows []EntryRow) {
+// EntryRows lists entries as rows. withCategory names the category of each
+// entry, for lists that span categories.
+templ EntryRows(rows []EntryRow, withCategory bool) {
 	<ul class="rows">
 		for _, row := range rows {
 			<li>
@@ -345,8 +346,21 @@ templ EntryRows(rows []EntryRow) {
 							<span class="row-link-title">{ row.Title }</span>
 							@EntryBadgeList(row.Badges)
 						</span>
-						if row.Excerpt != "" {
+						if len(row.Snippet) > 0 {
+							<span class="row-link-desc clamp-2">
+								for _, piece := range row.Snippet {
+									if piece.Hit {
+										<mark>{ piece.Text }</mark>
+									} else {
+										{ piece.Text }
+									}
+								}
+							</span>
+						} else if row.Excerpt != "" {
 							<span class="row-link-desc clamp-2">{ row.Excerpt }</span>
+						}
+						if withCategory {
+							<span class="row-link-context">{ row.Category }</span>
 						}
 					</span>
 					<span class="row-link-count">{ row.OwnerName } · <time datetime={ ISOTime(row.UpdatedAt) }>{ FormatDate(row.UpdatedAt) }</time></span>
