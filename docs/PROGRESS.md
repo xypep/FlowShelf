@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-16 – 0.2 Konfiguration
+- **Gemacht:** Paket `internal/config`: Defaults → TOML-Datei (`-config`, sonst `/config/flowshelf.toml`, optional) → Umgebungsvariablen `FLOWSHELF_*` (Env gewinnt). Schlüssel: `access_mode`, `registration`, `data_dir`, `listen_addr`, `base_url`, `upload_max_bytes` (5 GB, mit Einheiten), `secret_key` (optional, wird sonst in `data_dir/secret.key` erzeugt) plus `trust_proxy`, `session_ttl`, `backup_interval`, `backup_keep`, `sync_enabled`. Validierung sammelt alle Fehler in einer klaren Meldung. Beispiel `deploy/flowshelf.example.toml`. Entscheidung D-2.
+- **Geprüft:** `go vet ./...` sauber; `go test ./...` ok (Defaults, Datei, Env-Override, 13 ungültige Werte, unbekannter Schlüssel, kaputtes TOML, Secret-Erzeugung, Beispiel-Datei = Defaults); Binary mit ungültiger Env endet mit Exit 1 und nennt beide Fehler.
+- **Auffälligkeiten:** keine
+
 ### 2026-12-16 – 0.1 Projektgerüst
 - **Gemacht:** Go-Modul `github.com/xypep/flowshelf`, Ordner `cmd/flowshelf`, `internal/`, `web/templates`, `web/static`, `migrations`, `deploy`, `scripts`; `Makefile` (`generate`, `build`, `test`, `lint`, `run`, `clean`), `.gitignore`, `.editorconfig`, `docs/architecture.md`. Binary kennt vorerst nur `-version`.
 - **Geprüft:** `make build` → `bin/flowshelf` erzeugt, `./bin/flowshelf -version` ok; `go vet ./...` sauber; `go test ./...` ok; `make lint` ok.
