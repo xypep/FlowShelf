@@ -19,7 +19,7 @@ templ Field(f FieldProps) {
 			value={ f.ShownValue() }
 			required?={ f.Required }
 			autofocus?={ f.Autofocus }
-			aria-invalid?={ f.Error != "" }
+			{ invalid(f.Error != "")... }
 			if f.Autocomplete != "" {
 				autocomplete={ f.Autocomplete }
 			}

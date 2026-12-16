@@ -51,7 +51,7 @@ templ TagsField(d TagsFieldData) {
 					autocapitalize="none"
 					spellcheck="false"
 					maxlength="840"
-					aria-invalid?={ d.Error != "" }
+					{ invalid(d.Error != "")... }
 					if d.Error != "" {
 						aria-describedby="f-tags-hint f-tags-error"
 					} else {

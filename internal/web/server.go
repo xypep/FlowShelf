@@ -21,6 +21,7 @@ import (
 	"github.com/xypep/flowshelf/internal/auth"
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
+	"github.com/xypep/flowshelf/internal/comments"
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/fields"
@@ -50,6 +51,7 @@ type Server struct {
 	tags         *tags.Service
 	entries      *entries.Service
 	stats        *stats.Service
+	comments     *comments.Service
 	files        *storage.Store
 	uploads      *uploads.Service
 	images       *images.Service
@@ -95,6 +97,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		tags:         tags.NewService(conn),
 		entries:      entryService,
 		stats:        stats.NewService(conn),
+		comments:     comments.NewService(conn, entryService),
 		files:        files,
 		uploads:      uploadService,
 		images:       imageService,
@@ -167,6 +170,18 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/e/{id}/versions/new", s.handleVersionNew)
 		r.Post("/e/{id}/versions", s.handleVersionCreate)
 		r.Post("/e/{id}/versions/{version}/delete", s.handleVersionDelete)
+		r.Get("/e/{id}/comments/{comment}", s.handleCommentShow)
+		// Writing takes an account: a visitor is turned away before
+		// anything is looked up. What a member may do with which comment
+		// is decided by the comments service.
+		r.Group(func(r chi.Router) {
+			r.Use(s.requireLogin)
+			writes := s.rateLimit(s.limits.comments, s.keyByVisitor)
+			r.With(writes).Post("/e/{id}/comments", s.handleCommentCreate)
+			r.Get("/e/{id}/comments/{comment}/edit", s.handleCommentEdit)
+			r.With(writes).Post("/e/{id}/comments/{comment}", s.handleCommentUpdate)
+			r.Post("/e/{id}/comments/{comment}/delete", s.handleCommentDelete)
+		})
 		r.Get(thumbnailPrefix+"{file}", s.handleThumbnail)
 		r.With(s.requireLogin).Get(templates.LibraryPath, s.handleLibrary)
 		r.With(s.requireLogin).Get(templates.FavoritesPath, s.handleFavorites)

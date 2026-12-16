@@ -1483,6 +1483,45 @@ mark {
   .similar:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
 }
 
+/* ---------- Comments ---------- */
+
+.comment-list { display: flex; flex-direction: column; gap: var(--space-5); list-style: none; }
+/* Nothing written yet: the list is there for the first comment, without taking room. */
+.comment-list:not(:has(.comment)) { display: none; }
+.comments-earlier { align-self: flex-start; }
+.comment { display: flex; gap: var(--space-3); scroll-margin-top: var(--space-6); }
+.comment .avatar { flex-shrink: 0; }
+.comment-main { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }
+.comment-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.comment-author { position: relative; color: var(--text); font-weight: var(--fw-semibold); text-decoration: none; overflow-wrap: anywhere; }
+/* A full-size tap target that reaches up into the gap, not down into the text. */
+.comment-author::after { content: ""; position: absolute; inset: -14px -10px -7px; }
+.comment-time { color: var(--text-subtle); font-size: var(--fs-sm); }
+.comment-body { max-width: 68ch; }
+/* The comment a link points to, and the one just written, stand out for a moment. */
+.comment:target .comment-body { border-radius: var(--radius-chip); background: var(--tonal-soft); box-shadow: 0 0 0 var(--space-2) var(--tonal-soft); }
+/* Edit and Delete sit under the text, quiet, pulled left so their labels
+   line up with it. Their rows keep the full tap height; the margins take
+   back the air that would add between comments. */
+.comment-actions { display: flex; flex-wrap: wrap; align-items: flex-start; margin: -6px 0 -6px -14px; }
+.comment-actions .btn-link { color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-medium); text-decoration: none; }
+.comment-delete > summary { list-style: none; }
+.comment-delete > summary::-webkit-details-marker { display: none; }
+.comment-delete[open] > summary { color: var(--text); }
+.comment-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 0 14px var(--space-3); }
+.comment-confirm-text { color: var(--text-muted); font-size: 14px; }
+.comment-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.comment-form .textarea { min-height: 96px; }
+.comment-form.has-error .textarea { border-color: var(--danger); }
+.comment-new { padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.comment-form-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.comment-form-foot .hint { flex: 1 1 220px; padding-top: var(--space-1); }
+.comment-form-foot > .btn, .comment-form-foot > .actions { margin-left: auto; }
+@media (hover: hover) and (pointer: fine) {
+  .comment-author:hover { color: var(--text); text-decoration: underline; }
+  .comment-actions .btn-link:hover { color: var(--text); text-decoration: underline; }
+}
+
 /* ---------- Library ---------- */
 
 /* Shelves left, search right; the search moves below on narrow screens. */

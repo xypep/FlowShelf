@@ -548,16 +548,30 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.renderEntryPage(w, r, http.StatusOK, entry, templates.CommentForm{})
+}
+
+// renderEntryPage shows an entry. comment is the state of the form below
+// the thread: empty, or what was typed together with why it was refused.
+func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status int, entry entries.Entry, comment templates.CommentForm) {
 	who := subject(r)
 	chosen, picked := chosenPicture(r, len(entry.Images))
-	if entry.Visibility != store.EntryPublic || !entry.Published() || picked {
+	wholeThread := r.URL.Query().Get(templates.CommentsAllParam) == templates.CommentsAllValue
+	samePage := picked || wholeThread
+	if entry.Visibility != store.EntryPublic || !entry.Published() || samePage {
 		// "Only with the link" also means: not through a search engine.
-		// The page with another picture shown large is the same page.
+		// The page with another picture shown large, or with the older
+		// comments unfolded, is the same page.
 		noIndex(w)
 	}
 	similar, err := s.similarEntries(r.Context(), who, entry)
 	if err != nil {
 		s.serverError(w, r, "entry page", err)
+		return
+	}
+	thread, err := s.comments.Of(r.Context(), who, entry.ID, wholeThread)
+	if err != nil {
+		s.serverError(w, r, "entry comments", err)
 		return
 	}
 	view := templates.EntryView{
@@ -570,20 +584,28 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 		Tags:            entryTags(entry),
 		Versions:        versionViews(entry),
 		Similar:         similar,
+		Comments:        commentsView(r, entry.ID, entry.Published(), thread, comment),
 		CanEdit:         authz.CanOn(who, authz.EditEntry, entry.OwnerID),
 		CanDownload:     entry.CanDownload,
 	}
-	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
-		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
-	}
-	if !picked && countsAsView(r, entry) {
+	view.Crumbs = entryCrumbs(entry)
+	if status == http.StatusOK && !samePage && countsAsView(r, entry) {
 		// Looking at the next picture is not another visit. A counter
 		// that cannot be written must not hide the page.
 		if err := s.entries.CountView(r.Context(), entry.ID); err != nil {
 			s.log.Error("count view", "error", err)
 		}
 	}
-	s.render(w, r, http.StatusOK, templates.EntryPage(s.pageWithFlash(w, r, entry.Title), view))
+	s.render(w, r, status, templates.EntryPage(s.pageWithFlash(w, r, entry.Title), view))
+}
+
+// entryCrumbs is the path of categories that leads to an entry.
+func entryCrumbs(entry entries.Entry) []templates.Crumb {
+	var crumbs []templates.Crumb
+	for _, node := range append(entry.Category.Ancestors(), entry.Category) {
+		crumbs = append(crumbs, templates.Crumb{Name: node.Name, URL: node.URL()})
+	}
+	return crumbs
 }
 
 // ---- Update and delete -------------------------------------------------------

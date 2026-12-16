@@ -46,6 +46,50 @@ var policy = func() *bluemonday.Policy {
 		"ul", "ol", "li", "h3", "h4", "h5", "h6", "table", "thead", "tbody", "tr", "th", "td")
 	p.AllowAttrs("start").Matching(regexp.MustCompile(`^[0-9]{1,9}$`)).OnElements("ol")
 	p.AllowAttrs("align").Matching(regexp.MustCompile(`^(left|center|right)$`)).OnElements("th", "td")
+	allowLinks(p)
+	return p
+}()
+
+// lightEngine knows only what a short remark needs: paragraphs, emphasis,
+// code, quotes, lists and links. Headings, rules and tables are not parsed
+// at all, so "# 1 is best" stays the sentence it was. (Indented code has to
+// stay: without its parser goldmark drops deeply indented lines.)
+var lightEngine = goldmark.New(
+	goldmark.WithParser(parser.NewParser(
+		parser.WithBlockParsers(
+			util.Prioritized(parser.NewListParser(), 300),
+			util.Prioritized(parser.NewListItemParser(), 400),
+			util.Prioritized(parser.NewCodeBlockParser(), 500),
+			util.Prioritized(parser.NewFencedCodeBlockParser(), 700),
+			util.Prioritized(parser.NewBlockquoteParser(), 800),
+			util.Prioritized(parser.NewParagraphParser(), 1000),
+		),
+		parser.WithInlineParsers(
+			util.Prioritized(parser.NewCodeSpanParser(), 100),
+			util.Prioritized(parser.NewLinkParser(), 200),
+			util.Prioritized(parser.NewAutoLinkParser(), 300),
+			util.Prioritized(parser.NewEmphasisParser(), 500),
+		),
+		parser.WithASTTransformers(util.Prioritized(tame{}, 100)),
+	)),
+	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify),
+	goldmark.WithRendererOptions(
+		html.WithHardWraps(),
+		renderer.WithNodeRenderers(util.Prioritized(literalHTML{}, 100)),
+	),
+)
+
+var lightPolicy = func() *bluemonday.Policy {
+	p := bluemonday.NewPolicy()
+	p.AllowElements("p", "br", "strong", "em", "del", "code", "pre", "blockquote", "ul", "ol", "li")
+	p.AllowAttrs("start").Matching(regexp.MustCompile(`^[0-9]{1,9}$`)).OnElements("ol")
+	allowLinks(p)
+	return p
+}()
+
+// allowLinks lets a policy keep links to web pages and makes them harmless:
+// no referrer, no credit for search engines, other sites in a new tab.
+func allowLinks(p *bluemonday.Policy) {
 	p.AllowAttrs("href").OnElements("a")
 	p.AllowURLSchemes("http", "https", "mailto")
 	p.RequireParseableURLs(true)
@@ -53,8 +97,7 @@ var policy = func() *bluemonday.Policy {
 	p.RequireNoFollowOnLinks(true)
 	p.RequireNoReferrerOnLinks(true)
 	p.AddTargetBlankToFullyQualifiedLinks(true)
-	return p
-}()
+}
 
 // Render returns the HTML for a Markdown text. The result contains no
 // scripts, styles, event handlers, images or embedded content.
@@ -65,6 +108,17 @@ func Render(source string) string {
 		return "<p>" + bluemonday.StrictPolicy().Sanitize(source) + "</p>"
 	}
 	return strings.TrimSpace(policy.Sanitize(buf.String()))
+}
+
+// RenderLight returns the HTML for a short text such as a comment. It
+// understands emphasis, code, quotes, lists and links; everything else is
+// shown as typed. The result is as safe as that of Render.
+func RenderLight(source string) string {
+	var buf bytes.Buffer
+	if err := lightEngine.Convert([]byte(source), &buf); err != nil {
+		return "<p>" + bluemonday.StrictPolicy().Sanitize(source) + "</p>"
+	}
+	return strings.TrimSpace(lightPolicy.Sanitize(buf.String()))
 }
 
 // Text returns the readable text of a Markdown source without any markup,

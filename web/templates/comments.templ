@@ -1,0 +1,255 @@
+package templates
+
+import "strconv"
+
+// commentHint says what the text of a comment may contain.
+const commentHint = "*italic*, **bold**, `code`, > quote and links work."
+
+// CommentsSection is the thread below an entry with the form to add to it.
+templ CommentsSection(p Page, v CommentsView) {
+	<section class="panel comments" id={ CommentsID } aria-labelledby="comments-h">
+		<h2 class="panel-title" id="comments-h">
+			Comments{ " " }
+			@CommentCount(v.Total, false)
+		</h2>
+		if v.Earlier > 0 {
+			<a
+				class="btn btn-secondary btn-sm comments-earlier"
+				href={ templ.SafeURL(AllCommentsURL(v.EntryID)) }
+				hx-get={ entryComments(v.EntryID, true) }
+				hx-target={ "#" + CommentsID }
+				hx-select={ "#" + CommentsID }
+				hx-swap="outerHTML"
+				hx-push-url="false"
+			>{ v.EarlierLabel() }</a>
+		}
+		<ol class="comment-list" id={ CommentListID } aria-live="polite" aria-relevant="additions">
+			for _, comment := range v.Comments {
+				@CommentItem(p, comment)
+			}
+		</ol>
+		@CommentsNone(v.Total == 0, v.CanPost, false)
+		switch  {
+			case v.CanPost:
+				@CommentNewForm(p, v.EntryID, v.Form, false)
+			case v.Closed:
+				<p class="comments-note muted">Comments open once the entry is published.</p>
+			case v.SignInURL != "":
+				<p class="comments-note">
+					<a class="btn btn-secondary" href={ templ.SafeURL(v.SignInURL) }>Sign in to comment</a>
+				</p>
+		}
+	</section>
+}
+
+// CommentCount is the number beside the heading. oob marks it as a
+// replacement for the one on the page (answer to an HTMX request).
+templ CommentCount(total int, oob bool) {
+	<span
+		class="count"
+		id={ CommentCountID }
+		if oob {
+			hx-swap-oob="true"
+		}
+	>{ strconv.Itoa(total) }</span>
+}
+
+// CommentsNone says that nobody has written yet. It stays in the page,
+// hidden, so that the first comment can switch it off.
+templ CommentsNone(shown bool, canPost bool, oob bool) {
+	<p
+		class="comments-none muted"
+		id={ CommentNoneID }
+		hidden?={ !shown }
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if canPost {
+			No comments yet. Be the first to say how it worked for you.
+		} else {
+			No comments yet.
+		}
+	</p>
+}
+
+// CommentItem is one comment in the thread, or the form that changes it.
+templ CommentItem(p Page, c CommentView) {
+	<li class="comment" id={ c.Anchor() }>
+		<span class="avatar avatar-sm" aria-hidden="true">{ initialOf(c.AuthorName) }</span>
+		<div class="comment-main">
+			<p class="comment-head">
+				<a class="comment-author" href={ templ.SafeURL(ProfileURL(c.AuthorName)) }>{ c.AuthorName }</a>
+				<time class="comment-time" datetime={ ISOTime(c.CreatedAt) } title={ FormatDateTime(c.CreatedAt) }>{ c.When() }</time>
+				if c.EditedAt != 0 {
+					<span class="comment-time" title={ "Edited " + FormatDateTime(c.EditedAt) }>· edited</span>
+				}
+			</p>
+			if c.Editing {
+				@commentEditForm(p, c)
+			} else {
+				<div class="prose comment-body">
+					@templ.Raw(c.BodyHTML)
+				</div>
+				if c.CanEdit || c.CanDelete {
+					<div class="comment-actions">
+						if c.CanEdit {
+							<a
+								class="btn btn-link btn-sm"
+								href={ templ.SafeURL(CommentEditURL(c.EntryID, c.ID)) }
+								hx-get={ CommentEditURL(c.EntryID, c.ID) }
+								hx-target={ "#" + c.Anchor() }
+								hx-swap="outerHTML"
+								hx-push-url="false"
+								autofocus?={ c.Focus }
+							>Edit<span class="visually-hidden">{ " comment" }</span></a>
+						}
+						if c.CanDelete {
+							<details class="comment-delete">
+								<summary class="btn btn-link btn-sm">Delete<span class="visually-hidden">{ " comment" }</span></summary>
+								<form
+									class="comment-confirm"
+									method="post"
+									action={ templ.SafeURL(CommentDeleteURL(c.EntryID, c.ID)) }
+									hx-post={ CommentDeleteURL(c.EntryID, c.ID) }
+									hx-target={ "#" + CommentsID }
+									hx-swap="outerHTML"
+									hx-disabled-elt="find button"
+								>
+									@CSRFField(p)
+									<span class="comment-confirm-text">Remove this comment for good?</span>
+									<button class="btn btn-danger btn-sm" type="submit">Delete comment</button>
+								</form>
+							</details>
+						}
+					</div>
+				}
+			}
+		</div>
+	</li>
+}
+
+// commentEditForm replaces the text of a comment while its author changes it.
+templ commentEditForm(p Page, c CommentView) {
+	<form
+		class={ "comment-form", templ.KV("has-error", c.Form.Error != "") }
+		method="post"
+		action={ templ.SafeURL(CommentURL(c.EntryID, c.ID)) }
+		hx-post={ CommentURL(c.EntryID, c.ID) }
+		hx-target={ "#" + c.Anchor() }
+		hx-swap="outerHTML"
+		hx-disabled-elt="find button"
+	>
+		@CSRFField(p)
+		<label class="label" for={ c.FieldID() }>Your comment</label>
+		<textarea
+			class="textarea textarea-sm"
+			id={ c.FieldID() }
+			name="body"
+			rows="3"
+			maxlength={ strconv.Itoa(CommentBodyMax) }
+			required
+			autofocus
+			{ invalid(c.Form.Error != "")... }
+			aria-describedby={ describedBy(c.FieldID()+"-hint", c.FieldID()+"-error", c.Form.Error != "") }
+		>{ c.Form.Body }</textarea>
+		if c.Form.Error != "" {
+			<span class="field-error" id={ c.FieldID() + "-error" }>{ c.Form.Error }</span>
+		}
+		<div class="comment-form-foot">
+			<span class="hint" id={ c.FieldID() + "-hint" }>{ commentHint }</span>
+			<div class="actions">
+				<a
+					class="btn btn-ghost"
+					href={ templ.SafeURL(CommentURL(c.EntryID, c.ID)) }
+					hx-get={ CommentURL(c.EntryID, c.ID) }
+					hx-target={ "#" + c.Anchor() }
+					hx-swap="outerHTML"
+					hx-push-url="false"
+					hx-disabled-elt="this"
+				>Cancel</a>
+				<button class="btn btn-primary" type="submit">Save comment</button>
+			</div>
+		</div>
+	</form>
+}
+
+// CommentNewForm is the form below the thread. oob marks it as a
+// replacement for the one on the page (answer to an HTMX request). The
+// button that sent the request was disabled meanwhile and lost the
+// keyboard focus; the replacement takes it back: on the button after a
+// comment was posted, in the text when that has to be corrected.
+templ CommentNewForm(p Page, entryID int64, f CommentForm, oob bool) {
+	<form
+		class={ "comment-form", "comment-new", templ.KV("has-error", f.Error != "") }
+		id={ CommentFormID }
+		method="post"
+		action={ templ.SafeURL(CommentsURL(entryID)) }
+		hx-post={ CommentsURL(entryID) }
+		hx-target={ "#" + CommentListID }
+		hx-swap="beforeend"
+		hx-disabled-elt="find button"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		@CSRFField(p)
+		<label class="label" for="comment-body">Add a comment</label>
+		<textarea
+			class="textarea textarea-sm"
+			id="comment-body"
+			name="body"
+			rows="3"
+			maxlength={ strconv.Itoa(CommentBodyMax) }
+			required
+			autofocus?={ oob && f.Error != "" }
+			{ invalid(f.Error != "")... }
+			aria-describedby={ describedBy("comment-body-hint", "comment-body-error", f.Error != "") }
+		>{ f.Body }</textarea>
+		if f.Error != "" {
+			<span class="field-error" id="comment-body-error">{ f.Error }</span>
+		}
+		<div class="comment-form-foot">
+			<span class="hint" id="comment-body-hint">{ commentHint }</span>
+			<button class="btn btn-primary" id="comment-submit" type="submit" autofocus?={ oob && f.Error == "" }>Post comment</button>
+		</div>
+	</form>
+}
+
+// CommentPosted answers an HTMX request that added a comment: the comment
+// itself goes to the end of the thread, the rest replaces what it made
+// out of date.
+templ CommentPosted(p Page, c CommentView, total int) {
+	@CommentItem(p, c)
+	@CommentCount(total, true)
+	@CommentsNone(false, true, true)
+	@CommentNewForm(p, c.EntryID, CommentForm{}, true)
+}
+
+// CommentsChanged answers an HTMX request that removed a comment: the
+// section as it is now, and a word that it worked.
+templ CommentsChanged(p Page, v CommentsView, message string) {
+	@CommentsSection(p, v)
+	<div hx-swap-oob={ "beforeend:#" + ToastsID }>
+		<div class="toast" role="status">
+			<p>{ message }</p>
+		</div>
+	</div>
+}
+
+// CommentEditPage changes one comment on a page of its own, for browsers
+// without scripts. With HTMX the form takes the place of the comment on
+// the entry page instead.
+templ CommentEditPage(p Page, v CommentEditView) {
+	@Layout(p) {
+		@Breadcrumb(v.Crumbs, "Edit comment")
+		<div class="page-head">
+			<h1>Edit comment</h1>
+		</div>
+		<section class="panel comments" aria-label="Your comment">
+			<ol class="comment-list">
+				@CommentItem(p, v.Comment)
+			</ol>
+		</section>
+	}
+}

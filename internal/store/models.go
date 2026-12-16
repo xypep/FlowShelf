@@ -52,6 +52,15 @@ type CategoryRole struct {
 	RoleKey    string
 }
 
+type Comment struct {
+	ID        int64
+	EntryID   int64
+	AuthorID  int64
+	Body      string
+	CreatedAt int64
+	EditedAt  *int64
+}
+
 type Entry struct {
 	ID                int64
 	CategoryID        int64

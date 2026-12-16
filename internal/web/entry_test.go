@@ -63,7 +63,7 @@ func TestEntryPageDownloadBox(t *testing.T) {
 	for _, want := range []string{
 		"<h1>Iron farm</h1>", `<span class="byline-name">ulli</span>`, ">Updated just now</time>",
 		`<span class="version-name">v1</span>`, `Versions <span class="count">1</span>`,
-		"farm.txt · 11 B", `id="comments"`, "Commenting is not available yet.",
+		"farm.txt · 11 B", `id="comments"`, `Comments <span class="count" id="comment-count">0</span>`, "No comments yet.",
 		`href="` + entryURL(f.entry, "edit") + `">Edit entry</a>`, `href="` + versionURL(f.entry, "/new") + `">Add version</a>`,
 	} {
 		if !strings.Contains(page, want) {

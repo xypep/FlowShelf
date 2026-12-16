@@ -43,7 +43,8 @@ type pageRow struct {
 }
 
 // pageMatrix lists every page of the server. Entry 1 is public and owned
-// by ulli; category 1 is "Games" with field 1.
+// by ulli and has comment 1 by the admin; category 1 is "Games" with
+// field 1.
 var pageMatrix = []pageRow{
 	{"/", "/", [6]int{login, ok, ok, ok, ok, ok}, ok, "FlowShelf"},
 	{"/c/*", "/c/games", [6]int{login, ok, ok, ok, ok, ok}, ok, "Games"},
@@ -58,6 +59,8 @@ var pageMatrix = []pageRow{
 	{"/entries/new", "/entries/new", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
 	{"/e/{id}/edit", "/e/1/edit", [6]int{login, denied, denied, ok, ok, ok}, login, "Edit entry"},
 	{"/e/{id}/versions/new", "/e/1/versions/new", [6]int{login, denied, denied, ok, ok, ok}, login, "New version"},
+	// A comment is rewritten by its author alone; the one of the fixture is the admin's.
+	{"/e/{id}/comments/{comment}/edit", "/e/1/comments/1/edit", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit comment"},
 	// Administration.
 	{"/stats", "/stats", [6]int{login, denied, denied, denied, denied, ok}, login, "Stats"},
 	{"/settings", "/settings", [6]int{login, denied, denied, denied, denied, ok}, login, "Settings"},
@@ -84,6 +87,7 @@ var notPages = map[string]string{
 	"/media/youtube/{file}":         "cached YouTube picture",
 	"/tags/suggest":                 "tag suggestions (fragment)",
 	"/random":                       "redirect to a random entry",
+	"/e/{id}/comments/{comment}":    "redirect to a comment on the page of its entry (the comment alone for HTMX)",
 }
 
 // reviewInstance sets up what pageMatrix expects and signs everybody in.
@@ -110,6 +114,9 @@ func reviewInstance(t *testing.T, public bool) (*Server, map[string]*client, str
 	})
 	if err != nil {
 		t.Fatalf("create entry: %v", err)
+	}
+	if _, err := srv.comments.Post(context.Background(), subjectOf(t, srv, adminName), 1, "Runs **fine**, see https://notes.example/run"); err != nil {
+		t.Fatalf("create comment: %v", err)
 	}
 	clients := map[string]*client{"visitor": newClient(t, srv.Handler())}
 	for _, name := range pageCast[1:] {

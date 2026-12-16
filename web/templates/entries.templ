@@ -64,7 +64,7 @@ templ entryForm(p Page, f EntryForm) {
 					id="f-category"
 					name="category"
 					required
-					aria-invalid?={ f.Errors["category"] != "" }
+					{ invalid(f.Errors["category"] != "")... }
 					if f.Errors["category"] != "" {
 						aria-describedby="f-category-error"
 					}
@@ -97,7 +97,7 @@ templ entryForm(p Page, f EntryForm) {
 				id="f-description"
 				name="description"
 				rows="8"
-				aria-invalid?={ f.Errors["description"] != "" }
+				{ invalid(f.Errors["description"] != "")... }
 				if f.Errors["description"] != "" {
 					aria-describedby="f-description-hint f-description-error"
 				} else {
@@ -123,7 +123,7 @@ templ entryForm(p Page, f EntryForm) {
 				rows="2"
 				spellcheck="false"
 				placeholder="https://www.youtube.com/watch?v=…"
-				aria-invalid?={ f.Errors["videos"] != "" }
+				{ invalid(f.Errors["videos"] != "")... }
 				if f.Errors["videos"] != "" {
 					aria-describedby="f-videos-hint f-videos-error"
 				} else {
@@ -150,7 +150,7 @@ templ entryForm(p Page, f EntryForm) {
 						value={ f.License }
 						list="license-suggestions"
 						maxlength="80"
-						aria-invalid?={ f.Errors["license"] != "" }
+						{ invalid(f.Errors["license"] != "")... }
 						if f.Errors["license"] != "" {
 							aria-describedby="f-license-error"
 						}
@@ -448,7 +448,7 @@ templ entryFieldInput(f EntryFieldInput) {
 							value={ axis.Value }
 							placeholder={ axis.Short() }
 							aria-label={ f.Label + ": " + axis.Label }
-							aria-invalid?={ f.Error != "" }
+							{ invalid(f.Error != "")... }
 						/>
 					}
 				</div>
@@ -462,22 +462,22 @@ templ entryFieldInput(f EntryFieldInput) {
 				</label>
 				switch f.Kind {
 					case "select":
-						<select class="select" id={ f.ID() } name={ f.Name } aria-invalid?={ f.Error != "" }>
+						<select class="select" id={ f.ID() } name={ f.Name } { invalid(f.Error != "")... }>
 							<option value="">–</option>
 							for _, opt := range f.Options {
 								<option value={ opt.Value } selected?={ opt.Selected }>{ opt.Label }</option>
 							}
 						</select>
 					case "bool":
-						<select class="select" id={ f.ID() } name={ f.Name } aria-invalid?={ f.Error != "" }>
+						<select class="select" id={ f.ID() } name={ f.Name } { invalid(f.Error != "")... }>
 							<option value="" selected?={ f.Value == "" }>–</option>
 							<option value="yes" selected?={ f.Value == "yes" }>Yes</option>
 							<option value="no" selected?={ f.Value == "no" }>No</option>
 						</select>
 					case "number":
-						<input class="input" id={ f.ID() } name={ f.Name } type="text" inputmode="decimal" value={ f.Value } aria-invalid?={ f.Error != "" }/>
+						<input class="input" id={ f.ID() } name={ f.Name } type="text" inputmode="decimal" value={ f.Value } { invalid(f.Error != "")... }/>
 					default:
-						<input class="input" id={ f.ID() } name={ f.Name } type="text" value={ f.Value } maxlength="200" aria-invalid?={ f.Error != "" }/>
+						<input class="input" id={ f.ID() } name={ f.Name } type="text" value={ f.Value } maxlength="200" { invalid(f.Error != "")... }/>
 				}
 				@entryFieldError(f)
 			</div>

@@ -1,5 +1,7 @@
 package templates
 
+import "github.com/a-h/templ"
+
 // FieldProps describes one labelled form input.
 type FieldProps struct {
 	Label        string
@@ -65,4 +67,14 @@ func noticeRole(kind string) string {
 		return "alert"
 	}
 	return "status"
+}
+
+// invalid marks a form control whose value was refused. The attribute
+// needs its value: assistive technology reads a bare aria-invalid as
+// "false".
+func invalid(yes bool) templ.Attributes {
+	if !yes {
+		return nil
+	}
+	return templ.Attributes{"aria-invalid": "true"}
 }

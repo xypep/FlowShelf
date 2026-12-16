@@ -17,7 +17,7 @@ templ versionFields(label, changelog, nameHint string, errs map[string]string) {
 			id="f-changelog"
 			name="changelog"
 			rows="3"
-			aria-invalid?={ errs["changelog"] != "" }
+			{ invalid(errs["changelog"] != "")... }
 			if errs["changelog"] != "" {
 				aria-describedby="f-changelog-hint f-changelog-error"
 			} else {

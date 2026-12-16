@@ -107,7 +107,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 
 ## Phase 5 – Community & Moderation
 
-- [ ] **5.1 Kommentare** (Markdown-light, sanitisiert, Bearbeiten/Löschen, Rate Limit).
+- [x] **5.1 Kommentare** (Markdown-light, sanitisiert, Bearbeiten/Löschen, Rate Limit).
 - [ ] **5.2 Favoriten & Sammlungen** (öffentlich/privat).
 - [ ] **5.3 Verifizierung** (nur Admin/Moderator), Filter „Verified only“, Badge.
 - [ ] **5.4 Anpinnen & Featured-Ranking** (Beliebtheit + Trending mit Zeitabfall, Bonus für verifiziert, Admin-Pins oben).

@@ -144,7 +144,9 @@ type EntryView struct {
 	// repository.
 	Sync    *EntrySync
 	Similar []SimilarEntry
-	CanEdit bool
+	// Comments is the thread below the entry.
+	Comments CommentsView
+	CanEdit  bool
 	// CanDownload is false for visitors without an account on entries
 	// whose owner did not allow downloads without one.
 	CanDownload bool

@@ -313,6 +313,17 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 	return entry, nil
 }
 
+// Visible returns the entry itself, without its parts, when the subject
+// may see it. Features around an entry (comments, favourites) use it to
+// apply the viewing rule without loading what only the page needs.
+func (s *Service) Visible(ctx context.Context, subject authz.Subject, id int64) (store.Entry, error) {
+	tree, err := categories.LoadTree(ctx, s.q)
+	if err != nil {
+		return store.Entry{}, err
+	}
+	return visible(ctx, s.q, tree, subject, id)
+}
+
 // VideoIDs lists every video any entry links to.
 func (s *Service) VideoIDs(ctx context.Context) ([]string, error) {
 	ids, err := s.q.ListVideoIDs(ctx)

@@ -48,10 +48,7 @@ templ EntryPage(p Page, v EntryView) {
 						@TagLinks(v.Tags)
 					</section>
 				}
-				<section class="panel" id="comments" aria-labelledby="comments-h">
-					<h2 class="panel-title" id="comments-h">Comments</h2>
-					<p class="muted">Commenting is not available yet.</p>
-				</section>
+				@CommentsSection(p, v.Comments)
 			</div>
 			if len(v.Similar) > 0 {
 				<aside class="entry-similar" aria-labelledby="similar-h">
