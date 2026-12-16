@@ -11,7 +11,7 @@ templ EntryPage(p Page, v EntryView) {
 			if v.Gallery.Any() {
 				@entryGallery(v)
 			}
-			@downloadBox(v)
+			@downloadBox(p, v)
 			<div class="entry-content">
 				<section class="panel" aria-labelledby="desc-h">
 					<h2 class="panel-title" id="desc-h">Description</h2>
@@ -167,7 +167,7 @@ templ videoLink(video EntryVideo, number int) {
 
 // downloadBox is the panel beside the gallery: what the entry is called,
 // who uploaded it, its figures, the download and its versions.
-templ downloadBox(v EntryView) {
+templ downloadBox(p Page, v EntryView) {
 	<section class="panel download-box">
 		if v.Badges.Any() {
 			<div class="row row-tight">
@@ -190,6 +190,9 @@ templ downloadBox(v EntryView) {
 					<dt>{ stat.Label }</dt>
 					<dd
 						class="num"
+						if stat.ID != "" {
+							id={ stat.ID }
+						}
 						if stat.Title != "" {
 							title={ stat.Title }
 						}
@@ -204,11 +207,20 @@ templ downloadBox(v EntryView) {
 			</div>
 		} else if v.Download() != nil {
 			<div class="download-action">
-				<a class="btn btn-primary btn-lg btn-block" href={ templ.SafeURL(v.Download().URL) } hx-boost="false" rel="nofollow" download>
-					@IconDownload()
-					Download { v.Current().Label }
-				</a>
+				<div class="download-row">
+					<a class="btn btn-primary btn-lg btn-block" href={ templ.SafeURL(v.Download().URL) } hx-boost="false" rel="nofollow" download>
+						@IconDownload()
+						Download { v.Current().Label }
+					</a>
+					if v.Keep != nil {
+						@entryKeep(p, *v.Keep, false)
+					}
+				</div>
 				<p class="download-note num">{ v.Download().ButtonNote() }</p>
+			</div>
+		} else if v.Keep != nil {
+			<div class="download-row">
+				@entryKeep(p, *v.Keep, true)
 			</div>
 		}
 		if len(v.Versions) > 0 {

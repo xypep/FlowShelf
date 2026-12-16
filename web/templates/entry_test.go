@@ -56,15 +56,19 @@ func TestEntryViewDownload(t *testing.T) {
 
 func TestEntryViewStats(t *testing.T) {
 	created := time.Now().UTC()
-	stats := EntryView{Views: 3120, Downloads: 86, CreatedAt: created.Unix()}.Stats()
-	if len(stats) != 3 {
+	stats := EntryView{Views: 3120, Downloads: 86, Favorites: 1204, CreatedAt: created.Unix()}.Stats()
+	if len(stats) != 4 {
 		t.Fatalf("stats = %+v", stats)
 	}
 	if stats[0] != (EntryStat{Label: "Views", Value: "3.1k", Title: "3120"}) || stats[1] != (EntryStat{Label: "Downloads", Value: "86"}) {
 		t.Errorf("views and downloads = %+v, %+v", stats[0], stats[1])
 	}
-	if stats[2].Label != "Created" || stats[2].Value != created.Format("Jan 2") || stats[2].Title != created.Format("Jan 2, 2006") {
-		t.Errorf("created = %+v", stats[2])
+	// The number of favourites has a name: the favourite button replaces it.
+	if stats[2] != (EntryStat{Label: "Favorites", Value: "1.2k", Title: "1204", ID: FavoriteCountID}) {
+		t.Errorf("favorites = %+v", stats[2])
+	}
+	if stats[3].Label != "Created" || stats[3].Value != created.Format("Jan 2") || stats[3].Title != created.Format("Jan 2, 2006") {
+		t.Errorf("created = %+v", stats[3])
 	}
 }
 
@@ -96,7 +100,7 @@ func TestDownloadBoxSyncHint(t *testing.T) {
 	render := func(v EntryView) string {
 		t.Helper()
 		var b strings.Builder
-		if err := downloadBox(v).Render(context.Background(), &b); err != nil {
+		if err := downloadBox(Page{}, v).Render(context.Background(), &b); err != nil {
 			t.Fatal(err)
 		}
 		return b.String()

@@ -52,6 +52,22 @@ type CategoryRole struct {
 	RoleKey    string
 }
 
+type Collection struct {
+	ID          int64
+	OwnerID     int64
+	Name        string
+	Description string
+	Public      bool
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
+type CollectionEntry struct {
+	CollectionID int64
+	EntryID      int64
+	AddedAt      int64
+}
+
 type Comment struct {
 	ID        int64
 	EntryID   int64
@@ -150,6 +166,12 @@ type EntryVideo struct {
 	EntryID  int64
 	Position int64
 	VideoID  string
+}
+
+type Favorite struct {
+	UserID    int64
+	EntryID   int64
+	CreatedAt int64
 }
 
 type Invite struct {

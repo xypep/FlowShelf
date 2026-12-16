@@ -103,7 +103,7 @@ func (s *Server) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if entry, ok := s.loadEntry(w, r); ok {
-			s.renderEntryPage(w, r, http.StatusUnprocessableEntity, entry, form)
+			s.renderEntryPage(w, r, http.StatusUnprocessableEntity, entry, form, nil)
 		}
 		return
 	}

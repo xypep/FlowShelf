@@ -94,13 +94,3 @@ func (s *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, http.StatusOK, templates.LibraryPage(s.pageWithFlash(w, r, "Library"), view))
 }
-
-// handleFavorites and handleCollections are the viewer's own shelves of
-// other people's work.
-func (s *Server) handleFavorites(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, templates.FavoritesPage(s.pageWithFlash(w, r, "Favorites")))
-}
-
-func (s *Server) handleCollections(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, templates.CollectionsPage(s.pageWithFlash(w, r, "Collections")))
-}

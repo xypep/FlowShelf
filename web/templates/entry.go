@@ -119,6 +119,8 @@ type EntryStat struct {
 	Value string
 	// Title spells out what Value shortens; "" when it is the same.
 	Title string
+	// ID names the figure when part of the page replaces it later.
+	ID string
 }
 
 // EntryView is the data of an entry page.
@@ -131,6 +133,8 @@ type EntryView struct {
 	CreatedAt int64
 	Views     int64
 	Downloads int64
+	// Favorites is the number of members who marked the entry.
+	Favorites int64
 	Badges    EntryBadges
 	Gallery   EntryGallery
 	// DescriptionHTML is sanitised, see package markdown.
@@ -146,7 +150,9 @@ type EntryView struct {
 	Similar []SimilarEntry
 	// Comments is the thread below the entry.
 	Comments CommentsView
-	CanEdit  bool
+	// Keep is nil for someone who cannot keep entries (no account).
+	Keep    *EntryKeep
+	CanEdit bool
 	// CanDownload is false for visitors without an account on entries
 	// whose owner did not allow downloads without one.
 	CanDownload bool
@@ -186,6 +192,7 @@ func (v EntryView) Stats() []EntryStat {
 	return []EntryStat{
 		{Label: "Views", Value: FormatCount(v.Views), Title: exactCount(v.Views)},
 		{Label: "Downloads", Value: FormatCount(v.Downloads), Title: exactCount(v.Downloads)},
+		{Label: "Favorites", Value: FormatCount(v.Favorites), Title: exactCount(v.Favorites), ID: FavoriteCountID},
 		{Label: "Created", Value: FormatDay(v.CreatedAt, time.Now()), Title: FormatDate(v.CreatedAt)},
 	}
 }

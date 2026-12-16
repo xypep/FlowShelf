@@ -71,8 +71,8 @@ func TestEntryPageDownloadBox(t *testing.T) {
 		}
 	}
 	stats := statsOf(page)
-	if len(stats) != 3 || stats["Views"] != "0" || stats["Downloads"] != "0" || stats["Created"] == "" {
-		t.Errorf("figures = %v, want views, downloads and the day it was created", stats)
+	if len(stats) != 4 || stats["Views"] != "0" || stats["Downloads"] != "0" || stats["Favorites"] != "0" || stats["Created"] == "" {
+		t.Errorf("figures = %v, want views, downloads, favorites and the day it was created", stats)
 	}
 	// One primary action: the file of the current version.
 	buttons := primaryButtons(page)
@@ -83,7 +83,7 @@ func TestEntryPageDownloadBox(t *testing.T) {
 		t.Errorf("download button = %s", buttons[0])
 	}
 	// Nothing is offered that does not exist yet.
-	for _, bad := range []string{"Favorites", "Add to collection", "Export as ZIP", "Synced from", "Similar entries", `id="gallery"`} {
+	for _, bad := range []string{"Export as ZIP", "Synced from", "Similar entries", `id="gallery"`} {
 		if strings.Contains(entryArticle(page), bad) {
 			t.Errorf("entry page shows %q", bad)
 		}
@@ -102,6 +102,12 @@ func TestEntryPageDownloadBox(t *testing.T) {
 		}
 		if strings.Contains(body, "Edit entry") || strings.Contains(body, "Add version") {
 			t.Errorf("%s is offered owner actions", name)
+		}
+		// Keeping an entry takes an account; the number of favourites is for everybody.
+		article := entryArticle(body)
+		keeps := strings.Contains(article, `id="favorite"`) && strings.Contains(article, "Add to collection")
+		if keeps != (name != "visitor") || statsOf(body)["Favorites"] != "0" {
+			t.Errorf("%s: favourite and collection buttons offered = %v, figures %v", name, keeps, statsOf(body))
 		}
 	}
 	if body := signedIn(t, srv, "mona").get(entryURL(f.entry, "")).Body.String(); !strings.Contains(body, "Edit entry") {

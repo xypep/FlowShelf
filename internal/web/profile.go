@@ -87,6 +87,15 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get(templates.ProfileTabParam) == templates.ProfileTabCollections {
 		view.Tab = templates.ProfileTabCollections
 		noIndex(w)
+		shared, err := s.collections.PublicOf(r.Context(), member.ID)
+		if err != nil {
+			s.serverError(w, r, "profile collections", err)
+			return
+		}
+		if view.Collections, err = s.collectionRows(r.Context(), who, member.ID, shared); err != nil {
+			s.serverError(w, r, "profile collections", err)
+			return
+		}
 	} else {
 		listing, err := s.entries.List(r.Context(), who, entries.ListOptions{
 			OwnerID: member.ID, State: entries.StatePublic, Sort: entries.SortNewest, Page: pageParam(r),

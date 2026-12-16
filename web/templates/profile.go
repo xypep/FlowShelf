@@ -49,6 +49,8 @@ type ProfileView struct {
 	Tab   string
 	Cards []EntryCard
 	Pager Pager
+	// Collections are the public collections, for their tab.
+	Collections []CollectionRow
 }
 
 // Initial is the letter of the avatar.

@@ -73,46 +73,23 @@ templ profileUploads(v ProfileView) {
 	}
 }
 
-// profileCollections is the place of a member's public collections.
+// profileCollections lists the collections a member shares with everybody.
 templ profileCollections(v ProfileView) {
-	<section class="panel empty">
-		if v.Own {
-			<h2>No public collections yet</h2>
-			<p>Collections you share with everybody appear here.</p>
-			<p><a class="btn btn-secondary" href={ CollectionsPath }>Open collections</a></p>
-		} else {
-			<h2>No public collections</h2>
-			<p>Collections { v.Username } shares with everybody appear here.</p>
-			<p><a class="btn btn-secondary" href="/">Browse categories</a></p>
-		}
-	</section>
-}
-
-// FavoritesPage lists the entries the viewer has marked for themselves.
-templ FavoritesPage(p Page) {
-	@Layout(p.In("favorites")) {
-		<div class="page-head">
-			<h1>Favorites</h1>
-		</div>
-		<section class="panel empty">
-			<h2>No favorites yet</h2>
-			<p>Entries you mark as a favorite are kept here, so you find them again without searching.</p>
-			<p><a class="btn btn-primary" href="/">Browse categories</a></p>
+	if len(v.Collections) > 0 {
+		<section class="panel" aria-label={ "Collections of " + v.Username }>
+			@collectionRows(v.Collections, false)
 		</section>
-	}
-}
-
-// CollectionsPage lists the viewer's collections: entries, their own or
-// other people's, grouped under a name.
-templ CollectionsPage(p Page) {
-	@Layout(p.In("collections")) {
-		<div class="page-head">
-			<h1>Collections</h1>
-		</div>
+	} else {
 		<section class="panel empty">
-			<h2>No collections yet</h2>
-			<p>A collection groups entries under one name, yours or other people's, to keep for yourself or to share.</p>
-			<p><a class="btn btn-primary" href="/">Browse categories</a></p>
+			if v.Own {
+				<h2>No public collections yet</h2>
+				<p>Collections you share with everybody appear here.</p>
+				<p><a class="btn btn-secondary" href={ CollectionsPath }>Open collections</a></p>
+			} else {
+				<h2>No public collections</h2>
+				<p>Collections { v.Username } shares with everybody appear here.</p>
+				<p><a class="btn btn-secondary" href="/">Browse categories</a></p>
+			}
 		</section>
 	}
 }

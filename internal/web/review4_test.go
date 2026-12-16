@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/xypep/flowshelf/internal/collections"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/web/static"
@@ -44,7 +45,7 @@ type pageRow struct {
 
 // pageMatrix lists every page of the server. Entry 1 is public and owned
 // by ulli and has comment 1 by the admin; category 1 is "Games" with
-// field 1.
+// field 1; collection 1 is ulli's public "Farms" with the entry in it.
 var pageMatrix = []pageRow{
 	{"/", "/", [6]int{login, ok, ok, ok, ok, ok}, ok, "FlowShelf"},
 	{"/c/*", "/c/games", [6]int{login, ok, ok, ok, ok, ok}, ok, "Games"},
@@ -55,6 +56,10 @@ var pageMatrix = []pageRow{
 	{"/library", "/library", [6]int{login, ok, ok, ok, ok, ok}, login, "Library"},
 	{"/favorites", "/favorites", [6]int{login, ok, ok, ok, ok, ok}, login, "Favorites"},
 	{"/collections", "/collections", [6]int{login, ok, ok, ok, ok, ok}, login, "Collections"},
+	{"/collections/new", "/collections/new", [6]int{login, ok, ok, ok, ok, ok}, login, "New collection"},
+	// A public collection is for everybody who may look around; changing it is for its owner alone.
+	{"/collections/{id}", "/collections/1", [6]int{login, ok, ok, ok, ok, ok}, ok, "Farms"},
+	{"/collections/{id}/edit", "/collections/1/edit", [6]int{login, denied, denied, ok, denied, denied}, login, "Edit collection"},
 	// Uploading: whoever may create entries; changing: the owner and staff.
 	{"/entries/new", "/entries/new", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
 	{"/e/{id}/edit", "/e/1/edit", [6]int{login, denied, denied, ok, ok, ok}, login, "Edit entry"},
@@ -117,6 +122,13 @@ func reviewInstance(t *testing.T, public bool) (*Server, map[string]*client, str
 	}
 	if _, err := srv.comments.Post(context.Background(), subjectOf(t, srv, adminName), 1, "Runs **fine**, see https://notes.example/run"); err != nil {
 		t.Fatalf("create comment: %v", err)
+	}
+	farms, err := srv.collections.Create(context.Background(), subjectOf(t, srv, "ulli"), collections.Input{Name: "Farms", Description: "Everything that farms itself.", Public: true})
+	if err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
+	if err := srv.collections.SetEntry(context.Background(), subjectOf(t, srv, "ulli"), farms, 1, true); err != nil {
+		t.Fatalf("fill collection: %v", err)
 	}
 	clients := map[string]*client{"visitor": newClient(t, srv.Handler())}
 	for _, name := range pageCast[1:] {

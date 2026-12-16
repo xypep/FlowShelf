@@ -38,6 +38,14 @@ type ListOptions struct {
 	// State keeps one shelf: public, unlisted, private or drafts. It only
 	// narrows what the subject gets listed anyway.
 	State State
+	// Favorites keeps the entries the subject marked as favourites, the
+	// one marked last first.
+	Favorites bool
+	// CollectionID keeps the entries of one collection, the one added
+	// last first. Whether the subject may see the collection itself is
+	// the caller's question (package collections); which of its entries
+	// they get listed is decided here like for every listing.
+	CollectionID int64
 	// Sort is the order; see the Sort constants.
 	Sort Sort
 	// Page starts at 1.
@@ -132,7 +140,14 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 	if !ok {
 		return listing, nil
 	}
-	condition, args := authz.EntryScopeOf(subject).ListedSQL("e", idsWithin(tree, subject, root))
+	pick, err := s.pickOf(ctx, subject, opts)
+	if err != nil {
+		return Listing{}, err
+	}
+	if pick.empty {
+		return listing, nil
+	}
+	condition, args := pick.scope.ListedSQL("e", idsWithin(tree, subject, root))
 	if opts.OwnerID != 0 {
 		condition += " AND e.owner_id = ?"
 		args = append(args, opts.OwnerID)
@@ -152,7 +167,10 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 
 	// A search joins the full-text index; everything else stays the same,
 	// so a hit is never shown to someone the plain listing would not show it to.
-	from, snippet, order := "entries e", "''", opts.Sort.orderSQL()
+	from, snippet, order := "entries e"+pick.join, "''", opts.Sort.orderSQL()
+	if pick.order != "" && opts.Sort == SortDefault {
+		order = pick.order
+	}
 	if search.Normalize(opts.Query) != "" {
 		match := search.Match(opts.Query)
 		if match == "" {
@@ -166,6 +184,9 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 			order = search.Relevance + ", " + order
 		}
 	}
+
+	// The placeholders of the joins come before those of the conditions.
+	args = append(pick.args, args...)
 
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+from+" WHERE "+condition, args...).Scan(&listing.Total); err != nil {
 		return Listing{}, fmt.Errorf("count entries: %w", err)

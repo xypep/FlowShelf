@@ -441,6 +441,7 @@ a.segment::after, button.segment::after { content: ""; position: absolute; inset
 .breadcrumb li + li::before { content: "/"; margin-right: var(--space-2); color: var(--text-subtle); }
 /* Links are text-sized; padding and height widen the tap target without moving the text. */
 .breadcrumb a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: var(--tap-min);
@@ -448,6 +449,8 @@ a.segment::after, button.segment::after { content: ""; position: absolute; inset
   padding-inline: var(--space-1);
   color: var(--text-muted);
 }
+/* A short name ("3D", a member called "li") still gets a full-size target. */
+.breadcrumb a::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: max(100%, var(--tap-min)); transform: translateX(-50%); }
 /* A long current page is cut off on one line: the page title repeats it right below. */
 .breadcrumb [aria-current="page"] {
   display: block;
@@ -1481,6 +1484,70 @@ mark {
 .similar-meta { overflow: hidden; color: var(--text-subtle); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) {
   .similar:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+}
+
+/* ---------- Keeping entries: favourite and collection ---------- */
+
+/* The download with the two buttons beside it. Without a single download
+   they share the row and carry their words. */
+.download-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.download-row > .btn-block { flex: 1 1 0; width: auto; min-width: 0; }
+.favorite { display: flex; }
+/* Side by side while both words fit, one below the other on a phone. */
+.favorite:has(.btn:not(.btn-icon)), .collect-labelled { flex: 1 1 170px; min-width: 0; }
+.favorite .btn:not(.btn-icon), .collect-labelled > summary { width: 100%; }
+.stat-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[aria-pressed="true"] > .icon-heart { fill: currentColor; }
+/* The heart answers at once; the server confirms a moment later. */
+.favorite.htmx-request .btn[type="submit"] { opacity: 1; }
+.favorite.htmx-request [aria-pressed="false"] > .icon-heart { fill: currentColor; }
+.favorite.htmx-request [aria-pressed="true"] > .icon-heart { fill: none; }
+
+.collect { position: relative; }
+.collect > summary { list-style: none; }
+.collect > summary::-webkit-details-marker { display: none; }
+.collect[open] > summary { background: var(--tonal); }
+/* No press effect here: a transform would shrink the click-away layer
+   below to the button itself for as long as the mouse is down. */
+.collect > summary:active { transform: none; }
+/* Like the navbar menus: a click beside the open menu closes it. */
+.collect[open] > summary::before { content: ""; position: fixed; inset: 0; z-index: 30; cursor: default; }
+.collect-menu { top: calc(100% + var(--space-2)); width: min(300px, calc(100vw - 2 * var(--space-4) - 2 * var(--panel-pad))); }
+.menu-label { margin: 0; padding: 6px var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.menu-note { margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--text-muted); font-size: 14px; }
+.menu-problem { margin: 0; padding: 0 var(--space-3) var(--space-1); }
+/* Five collections show; more scroll inside the menu. */
+.collect-list { display: flex; flex-direction: column; gap: 2px; max-height: 228px; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.collect-item { flex-shrink: 0; }
+.collect-item:focus-visible { outline-offset: -2px; }
+.collect-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collect-item .icon-check { width: 16px; height: 16px; visibility: hidden; }
+.collect-item[aria-pressed="true"] { font-weight: var(--fw-semibold); }
+.collect-item[aria-pressed="true"] .icon-check { visibility: visible; }
+.htmx-request > .collect-item[aria-pressed="false"] .icon-check { visibility: visible; }
+.htmx-request > .collect-item[aria-pressed="true"] .icon-check { visibility: hidden; }
+.collect-new { display: flex; flex-direction: column; gap: var(--space-2); margin-top: 6px; padding: var(--space-3) var(--space-3) var(--space-2); border-top: 1px solid var(--border); }
+.collect-new.has-error .input { border-color: var(--danger); }
+@media (hover: hover) and (pointer: fine) {
+  .collect[open] > summary:hover { background: var(--tonal); }
+}
+
+/* ---------- Collections ---------- */
+
+.collection-head { display: flex; flex: 1 1 320px; flex-direction: column; gap: 6px; min-width: 0; }
+.collection-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.collection-title h1 { min-width: 0; overflow-wrap: anywhere; }
+.collection-by { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin: 0; color: var(--text-subtle); font-size: 14px; }
+.collection-by a { position: relative; color: var(--text-muted); font-weight: var(--fw-semibold); text-decoration: none; }
+.collection-by a::after { content: ""; position: absolute; inset: -12px; }
+.collection-desc { max-width: 70ch; margin-bottom: 0; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+/* Forms of one column do not stretch over the whole page. */
+.panel-narrow { max-width: 720px; }
+.panel > .collection-entries { margin-top: var(--space-3); }
+.collection-entries > li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; }
+.collection-entries .library-entry { flex: 1 1 auto; }
+@media (hover: hover) and (pointer: fine) {
+  .collection-by a:hover { color: var(--text); text-decoration: underline; }
 }
 
 /* ---------- Comments ---------- */

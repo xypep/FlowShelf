@@ -108,7 +108,10 @@ const (
 	ConfigureSync  Action = "entries.sync"     // owner, or moderators for anyone's
 	ViewEntryStats Action = "stats.entry"      // owner, or moderators for anyone's
 	EditCollection Action = "collections.edit" // owner only
-	UseUpload      Action = "uploads.use"      // continue, cancel or attach an upload: owner only
+	// DeleteCollection: owner, or moderators for a collection they can
+	// see (a public one). A private collection is nobody else's business.
+	DeleteCollection Action = "collections.delete"
+	UseUpload        Action = "uploads.use" // continue, cancel or attach an upload: owner only
 )
 
 // Contributing.
@@ -159,15 +162,16 @@ var policy = map[Action]rule{
 	VerifyEntry:     {min: Moderator},
 	ModerateContent: {min: Moderator},
 
-	EditEntry:      {min: Moderator, ownMin: Uploader},
-	ExportEntry:    {min: Moderator, ownMin: Uploader},
-	ConfigureSync:  {min: Moderator, ownMin: Uploader},
-	DeleteEntry:    {min: Moderator, ownMin: Viewer},
-	ViewEntryStats: {min: Moderator, ownMin: Viewer},
-	DeleteComment:  {min: Moderator, ownMin: Viewer},
-	EditComment:    {min: never, ownMin: Viewer},
-	EditCollection: {min: never, ownMin: Viewer},
-	UseUpload:      {min: never, ownMin: Uploader},
+	EditEntry:        {min: Moderator, ownMin: Uploader},
+	ExportEntry:      {min: Moderator, ownMin: Uploader},
+	ConfigureSync:    {min: Moderator, ownMin: Uploader},
+	DeleteEntry:      {min: Moderator, ownMin: Viewer},
+	ViewEntryStats:   {min: Moderator, ownMin: Viewer},
+	DeleteComment:    {min: Moderator, ownMin: Viewer},
+	DeleteCollection: {min: Moderator, ownMin: Viewer},
+	EditComment:      {min: never, ownMin: Viewer},
+	EditCollection:   {min: never, ownMin: Viewer},
+	UseUpload:        {min: never, ownMin: Uploader},
 
 	CreateEntry: {min: Uploader},
 	ImportEntry: {min: Uploader},
@@ -205,6 +209,21 @@ type EntryScope struct {
 	// OwnerID is the member whose own entries are always included,
 	// 0 for anonymous visitors.
 	OwnerID int64
+	// Unlisted includes published entries that are reachable by link
+	// only. It is for lists a member keeps for themselves (see Personal).
+	Unlisted bool
+}
+
+// Personal is the scope of a list the subject made for themselves: their
+// favourites, a collection of their own. It also covers unlisted entries.
+// They could only put one there with its link in hand, and nobody else
+// reads the list through this scope. Private entries and drafts of others
+// stay out as everywhere: an entry that was taken back disappears from
+// the lists it was in.
+func Personal(s Subject) EntryScope {
+	scope := EntryScopeOf(s)
+	scope.Unlisted = s.SignedIn()
+	return scope
 }
 
 // EntryScopeOf returns the scope of a subject.
@@ -226,7 +245,8 @@ func PublicScope() EntryScope { return EntryScope{} }
 // entries the scope covers inside the given categories: published public
 // entries, the subject's own entries, and for staff everything. alias is
 // the name of the entries table in the surrounding query. Unlisted entries
-// of others are reachable by link only and therefore never match.
+// of others are reachable by link only and therefore never match, unless
+// the scope is that of a personal list (Unlisted).
 //
 // This is the single place that turns the listing rule into SQL; queries
 // that enumerate entries must use it instead of their own conditions.
@@ -245,13 +265,17 @@ func (sc EntryScope) ListedSQL(alias string, categoryIDs []int64) (string, []any
 		args = append(args, id)
 	}
 	sql.WriteString(")")
+	forEverybody := alias + ".status = 'published' AND " + alias + ".visibility = 'public'"
+	if sc.Unlisted {
+		forEverybody = alias + ".status = 'published' AND " + alias + ".visibility <> 'private'"
+	}
 	switch {
 	case sc.All:
 	case sc.OwnerID != 0:
-		sql.WriteString(" AND ((" + alias + ".status = 'published' AND " + alias + ".visibility = 'public') OR " + alias + ".owner_id = ?)")
+		sql.WriteString(" AND ((" + forEverybody + ") OR " + alias + ".owner_id = ?)")
 		args = append(args, sc.OwnerID)
 	default:
-		sql.WriteString(" AND " + alias + ".status = 'published' AND " + alias + ".visibility = 'public'")
+		sql.WriteString(" AND " + forEverybody)
 	}
 	return sql.String(), args
 }

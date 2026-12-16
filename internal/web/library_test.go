@@ -274,14 +274,14 @@ func TestLibraryWithoutEntries(t *testing.T) {
 	}
 }
 
-// Favorites and Collections exist as pages for every member; what fills
-// them comes with their own task.
+// Favorites and Collections exist as pages for every member. Empty, each
+// says what belongs there and offers the one step that leads to it.
 func TestFavoritesAndCollectionsPages(t *testing.T) {
 	srv := newTestServer(t, publicAccess)
 	cast(t, srv)
-	pages := map[string]struct{ heading, empty string }{
-		"/favorites":   {"Favorites", "No favorites yet"},
-		"/collections": {"Collections", "No collections yet"},
+	pages := map[string]struct{ heading, empty, action string }{
+		"/favorites":   {"Favorites", "No favorites yet", `<a class="btn btn-primary" href="/">Browse categories</a>`},
+		"/collections": {"Collections", "No collections yet", `<a class="btn btn-primary" href="/collections/new">Create collection</a>`},
 	}
 	for path, want := range pages {
 		// Not for visitors: they are asked to sign in and come back.
@@ -297,7 +297,7 @@ func TestFavoritesAndCollectionsPages(t *testing.T) {
 			}
 			for _, part := range []string{
 				"<h1>" + want.heading + "</h1>", "<title>" + want.heading + " · FlowShelf</title>",
-				"<h2>" + want.empty + "</h2>", `<a class="btn btn-primary" href="/">Browse categories</a>`,
+				"<h2>" + want.empty + "</h2>", want.action,
 				`href="` + path + `" aria-current="true">` + want.heading + `</a>`,
 			} {
 				if !strings.Contains(body, part) {

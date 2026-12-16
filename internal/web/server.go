@@ -21,9 +21,11 @@ import (
 	"github.com/xypep/flowshelf/internal/auth"
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
+	"github.com/xypep/flowshelf/internal/collections"
 	"github.com/xypep/flowshelf/internal/comments"
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/entries"
+	"github.com/xypep/flowshelf/internal/favorites"
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/images"
 	"github.com/xypep/flowshelf/internal/registration"
@@ -52,6 +54,8 @@ type Server struct {
 	entries      *entries.Service
 	stats        *stats.Service
 	comments     *comments.Service
+	favorites    *favorites.Service
+	collections  *collections.Service
 	files        *storage.Store
 	uploads      *uploads.Service
 	images       *images.Service
@@ -98,6 +102,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		entries:      entryService,
 		stats:        stats.NewService(conn),
 		comments:     comments.NewService(conn, entryService),
+		favorites:    favorites.NewService(conn, entryService),
+		collections:  collections.NewService(conn, entryService),
 		files:        files,
 		uploads:      uploadService,
 		images:       imageService,
@@ -184,8 +190,21 @@ func (s *Server) Handler() http.Handler {
 		})
 		r.Get(thumbnailPrefix+"{file}", s.handleThumbnail)
 		r.With(s.requireLogin).Get(templates.LibraryPath, s.handleLibrary)
-		r.With(s.requireLogin).Get(templates.FavoritesPath, s.handleFavorites)
-		r.With(s.requireLogin).Get(templates.CollectionsPath, s.handleCollections)
+		// Favourites and collections belong to an account. The page of
+		// one collection is open to whoever may see it.
+		r.Group(func(r chi.Router) {
+			r.Use(s.requireLogin)
+			r.Post("/e/{id}/favorite", s.handleFavoriteSet)
+			r.Get(templates.FavoritesPath, s.handleFavorites)
+			r.Get(templates.CollectionsPath, s.handleCollections)
+			r.Get(templates.NewCollectionPath, s.handleCollectionNew)
+			r.Post(templates.CollectionsPath, s.handleCollectionCreate)
+			r.Get("/collections/{id}/edit", s.handleCollectionEdit)
+			r.Post("/collections/{id}", s.handleCollectionUpdate)
+			r.Post("/collections/{id}/delete", s.handleCollectionDelete)
+			r.Post("/collections/{id}/entries", s.handleCollectionEntry)
+		})
+		r.Get("/collections/{id}", s.handleCollectionPage)
 		r.Get("/u/{username}", s.handleProfile)
 		r.Get(templates.SearchPath, s.handleSearch)
 

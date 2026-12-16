@@ -3,6 +3,7 @@ package authz
 import (
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/xypep/flowshelf/internal/auth"
@@ -64,9 +65,10 @@ var matrix = map[Action]expectation{
 	ConfigureSync: {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, n, n, y, y, y, y}},
 
 	// Own content for every member, anyone's from moderator.
-	DeleteEntry:    {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
-	ViewEntryStats: {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
-	DeleteComment:  {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	DeleteEntry:      {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	ViewEntryStats:   {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	DeleteComment:    {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
+	DeleteCollection: {any: [7]bool{n, n, n, n, n, y, y}, own: [7]bool{n, y, y, y, y, y, y}},
 
 	// Strictly personal: only the owner, not even admins.
 	EditComment:    {any: [7]bool{n, n, n, n, n, n, n}, own: [7]bool{n, y, y, y, y, y, y}},
@@ -307,6 +309,46 @@ func TestEntryScopeOf(t *testing.T) {
 	}
 }
 
+// A personal list covers what the subject may open: it adds the unlisted
+// entries, and only for someone who is signed in.
+func TestPersonalScope(t *testing.T) {
+	cases := []struct {
+		subject Subject
+		want    EntryScope
+	}{
+		{Subject{}, EntryScope{}},
+		{Subject{UserID: 7, Level: Viewer}, EntryScope{OwnerID: 7, Unlisted: true}},
+		{Subject{UserID: 7, Level: Uploader}, EntryScope{OwnerID: 7, Unlisted: true}},
+		{Subject{UserID: 7, Level: Moderator}, EntryScope{All: true, OwnerID: 7, Unlisted: true}},
+	}
+	for _, c := range cases {
+		if got := Personal(c.subject); got != c.want {
+			t.Errorf("Personal(%+v) = %+v, want %+v", c.subject, got, c.want)
+		}
+	}
+	// The listing rule of a personal list is the viewing rule: what it
+	// lists is exactly what CanViewEntry lets the subject open.
+	viewer := Subject{UserID: 7, Level: Viewer}
+	sql, _ := Personal(viewer).ListedSQL("e", []int64{1})
+	for _, c := range []struct {
+		facts EntryFacts
+		words string
+	}{
+		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryPublic}, "public"},
+		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryUnlisted}, "unlisted"},
+		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryPrivate}, "private"},
+		{EntryFacts{OwnerID: 8, Published: false, Visibility: store.EntryPublic}, "draft"},
+	} {
+		listed := c.facts.Published && c.facts.Visibility != store.EntryPrivate
+		if CanViewEntry(viewer, c.facts, Audience{}) != listed {
+			t.Errorf("%s entry of someone else: viewing rule and personal list disagree", c.words)
+		}
+	}
+	if !strings.Contains(sql, "e.status = 'published' AND e.visibility <> 'private'") {
+		t.Errorf("personal list SQL = %s", sql)
+	}
+}
+
 func TestListedSQL(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -321,6 +363,9 @@ func TestListedSQL(t *testing.T) {
 		{"member", EntryScope{OwnerID: 9}, []int64{3},
 			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility = 'public') OR e.owner_id = ?)", []any{int64(3), int64(9)}},
 		{"staff", EntryScope{All: true, OwnerID: 9}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
+		{"personal list", EntryScope{OwnerID: 9, Unlisted: true}, []int64{3},
+			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility <> 'private') OR e.owner_id = ?)", []any{int64(3), int64(9)}},
+		{"personal list of staff", EntryScope{All: true, OwnerID: 9, Unlisted: true}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
 	}
 	for _, c := range cases {
 		gotSQL, gotArgs := c.scope.ListedSQL("e", c.categories)

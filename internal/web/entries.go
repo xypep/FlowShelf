@@ -548,12 +548,13 @@ func (s *Server) handleEntryPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.renderEntryPage(w, r, http.StatusOK, entry, templates.CommentForm{})
+	s.renderEntryPage(w, r, http.StatusOK, entry, templates.CommentForm{}, nil)
 }
 
 // renderEntryPage shows an entry. comment is the state of the form below
 // the thread: empty, or what was typed together with why it was refused.
-func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status int, entry entries.Entry, comment templates.CommentForm) {
+// adjust may change the collection menu the same way (nil: as it is).
+func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status int, entry entries.Entry, comment templates.CommentForm, adjust func(*templates.EntryKeep)) {
 	who := subject(r)
 	chosen, picked := chosenPicture(r, len(entry.Images))
 	wholeThread := r.URL.Query().Get(templates.CommentsAllParam) == templates.CommentsAllValue
@@ -574,9 +575,23 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		s.serverError(w, r, "entry comments", err)
 		return
 	}
+	favorites, err := s.favorites.Count(r.Context(), entry.ID)
+	if err != nil {
+		s.serverError(w, r, "entry favourites", err)
+		return
+	}
+	keep, err := s.entryKeep(r.Context(), who, entry.ID)
+	if err != nil {
+		s.serverError(w, r, "entry collections", err)
+		return
+	}
+	if keep != nil && adjust != nil {
+		adjust(keep)
+	}
 	view := templates.EntryView{
 		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName,
 		UpdatedAt: entry.UpdatedAt, CreatedAt: entry.CreatedAt, Views: entry.Views, Downloads: entry.Downloads,
+		Favorites: favorites, Keep: keep,
 		Badges:          badgesOf(entry.Visibility, entry.Status),
 		Gallery:         s.entryGallery(entry, chosen),
 		DescriptionHTML: markdown.Render(entry.Description),

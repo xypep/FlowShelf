@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xypep/flowshelf/internal/collections"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
@@ -290,12 +292,18 @@ func TestEmptyStatesOfferOneAction(t *testing.T) {
 		{"vera", "/library", "No entries yet", `<a class="btn btn-primary" href="/">Browse categories</a>`},
 		{"ulli", "/library", "No entries yet", `<a class="btn btn-primary" href="/entries/new">Upload your first entry</a>`},
 		{"vera", "/favorites", "No favorites yet", `<a class="btn btn-primary" href="/">Browse categories</a>`},
-		{"vera", "/collections", "No collections yet", `<a class="btn btn-primary" href="/">Browse categories</a>`},
+		{"vera", "/collections", "No collections yet", `<a class="btn btn-primary" href="/collections/new">Create collection</a>`},
+		{"olga", "/collections/1", "Nothing in this collection yet", `<a class="btn btn-primary" href="/">Browse categories</a>`},
+		{"vera", "/collections/1", "Nothing to see here", `<a class="btn btn-secondary" href="/">Browse categories</a>`},
 		{"vera", "/u/vera", "No public entries yet", `<a class="btn btn-secondary" href="/">Browse categories</a>`},
 		{"vera", "/search?q=zzzz", "No entries match “zzzz”", `<a class="btn btn-secondary" href="/search">Clear search</a>`},
 		{"vera", "/c/games?q=zzzz", "", ""},
 	}
 	_ = games
+	// Collection 1: olga's, shared with everybody, still empty.
+	if _, err := srv.collections.Create(context.Background(), subjectOf(t, srv, "olga"), collections.Input{Name: "Later", Public: true}); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
 	for _, c := range cases {
 		body := signedIn(t, srv, c.who).get(c.path).Body.String()
 		if c.heading == "" {
