@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"time"
+
+	"github.com/xypep/flowshelf/internal/storage"
 )
 
 // RunBackground performs periodic housekeeping until ctx is cancelled. It is
@@ -35,6 +37,12 @@ func (s *Server) housekeeping(ctx context.Context) {
 		s.log.Info("stale invites removed", "count", removed)
 	}
 	s.syncThumbnails(ctx)
+	if report, err := s.files.Cleanup(ctx, storage.Grace); err != nil {
+		s.log.Error("clean up the file store", "error", err)
+	} else if report.Any() {
+		s.log.Info("file store cleaned up", "contents", report.Blobs, "bytes", report.Bytes,
+			"stray_files", report.Strays, "temporary_files", report.Temp)
+	}
 	if rebuilt, err := s.entries.SyncSearchIndex(ctx); err != nil {
 		s.log.Error("check the search index", "error", err)
 	} else if rebuilt {

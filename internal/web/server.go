@@ -23,6 +23,7 @@ import (
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/registration"
+	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/users"
@@ -43,6 +44,7 @@ type Server struct {
 	fields       *fields.Service
 	tags         *tags.Service
 	entries      *entries.Service
+	files        *storage.Store
 	thumbs       *youtube.Thumbnails
 	limits       *limits
 	log          *slog.Logger
@@ -76,6 +78,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		fields:       fields.NewService(conn),
 		tags:         tags.NewService(conn),
 		entries:      entries.NewService(conn),
+		files:        storage.New(cfg.DataDir, conn),
 		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
 		limits:       newLimits(),
 		log:          logger,

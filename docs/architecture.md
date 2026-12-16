@@ -40,6 +40,7 @@ Browser ──HTTP──▶ chi-Router ──▶ Handler (internal/web) ──�
 | `internal/tags/` | Freie Tags: Normalisieren und Prüfen der Eingabe, Speichern je Eintrag, Vorschläge (nur aus Einträgen, die die Person auflisten darf), Aufräumen unbenutzter Tags |
 | `internal/markdown/` | Markdown → sicheres HTML (goldmark + bluemonday-Liste erlaubter Elemente), reiner Text und Auszüge für Listen/Suche |
 | `internal/youtube/` | YouTube-Links: Video-ID erkennen/prüfen, Vorschaubilder serverseitig holen und lokal ablegen (abschaltbar) |
+| `internal/storage/` | Dateispeicher: Inhalte nach SHA-256 unter `DATA_DIR/blobs` (gestreamt, dedupliziert), Referenzzähler in der Datenbank, Aufräumen von Inhalten ohne Verweis, verwaisten und temporären Dateien nach einer Schonfrist |
 | `internal/search/` | Volltext-Index (SQLite FTS5): Dokument je Eintrag schreiben/entfernen, getippte Suche in eine sichere `MATCH`-Abfrage übersetzen, Trefferausschnitte. Entscheidet nicht über Sichtbarkeit – das macht die Eintragsliste über `authz` |
 | `internal/entries/` | Einträge: Anlegen, Ändern, Löschen, Einzelansicht und Listen – setzt Sichtbarkeits- und Besitzregeln über `authz` durch, bindet Felder, Tags und Videos an |
 | `internal/web/` | HTTP-Schicht: Router (`chi`), Middleware (Security-Header, Logging, Recover, Kompression), Handler |

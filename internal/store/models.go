@@ -4,6 +4,14 @@
 
 package store
 
+type Blob struct {
+	Hash              string
+	Size              int64
+	Refs              int64
+	CreatedAt         int64
+	UnreferencedSince *int64
+}
+
 type Category struct {
 	ID          int64
 	ParentID    *int64
