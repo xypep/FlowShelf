@@ -25,3 +25,14 @@ Diese Punkte sind gewünscht, aber für später. Claude Code fängt sie **nicht*
 
 ## Hosting (öffentlicher Modus)
 - Cloudflare Tunnel oder kleiner VPS – Entscheidung später
+
+## Offene Punkte aus dem Abschluss (8.6, 2026-12-17)
+_Beim Abschluss-Review gesammelt; keine Fehler, sondern Grenzen des umgesetzten Umfangs. Begründungen in `docs/decisions.md` bzw. `docs/PROGRESS.md`._
+- **Library-Export** („Export as ZIP“ in der Library laut Mockup) – keine der drei Export-Ebenen aus 7.1 (D-50).
+- **Import großer Einträge:** mehr als 100 Dateien plus Bilder scheitern an `uploads.MaxOpen` (Meldung wird angezeigt); Import in Etappen oder eigenes Limit für Importe.
+- **URL-Import:** nur UTF-8 (andere Zeichensätze bräuchten `golang.org/x/text`); JS-gebaute Seiten siehe Add-on Headless-Browser (D-53).
+- **Smart Import:** Markierungen erscheinen auch bei schon von Hand gefüllten Feldern; „Suggest fields“ ohne eigenes Rate-Limit (≈ 80 ms je Aufruf im schlimmsten Fall, D-54).
+- **Repo-Sync:** Gitea/Forgejo, GitLab und GitHub Enterprise nur gegen nachgebaute Antworten geprüft (D-39); Pausen des Planers nach einem Host-Rate-Limit nur im Speicher; ein „From repository“-Entwurf bleibt bei einem Datenbankfehler beim Speichern des Syncs ohne Sync.
+- **Sync-Token-Feld:** Passwortmanager bieten an, das Token zu speichern (`type="password"`, D-44).
+- **Backups:** automatische Kopie außer Haus (z. B. S3, rsync-Ziel); Wiederherstellen aus der Oberfläche; Meldungen beim Wiederherstellen einer kaputten Backup-Datenbank sprechen von „export“ (gemeinsamer Code mit dem Instanz-Restore) (D-55).
+- **Veröffentlichtes Image:** Release-Workflow, der ein Image in eine Registry schiebt (bisher wird aus dem Repo gebaut).
