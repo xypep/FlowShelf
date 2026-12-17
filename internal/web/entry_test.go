@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
 )
 
@@ -344,6 +346,52 @@ func TestEntryPageSimilarEntries(t *testing.T) {
 	alone := addEntry(t, srv, "ulli", addCategory(t, srv, 0, "Tools", store.CategoryInherit), "Hammer", store.EntryPublic, true)
 	if page := newClient(t, srv.Handler()).get(entryURL(alone, "")).Body.String(); strings.Contains(page, "Similar entries") || strings.Contains(page, `class="similar"`) {
 		t.Error("an entry alone in its category shows similar entries")
+	}
+}
+
+// Tags in common bring entries closer than the category alone, also from
+// other categories; the page still shows four, and nothing that is not
+// public.
+func TestEntryPageSimilarEntriesFollowTags(t *testing.T) {
+	srv := newTestServer(t, publicAccess)
+	cast(t, srv)
+	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
+	farms := addCategory(t, srv, games, "Farms", store.CategoryInherit)
+	builds := addCategory(t, srv, games, "Builds", store.CategoryInherit)
+	family := addCategory(t, srv, 0, "Family", store.CategoryRoles, store.RoleCustom1)
+	tagged := func(owner string, category int64, title, tags string, visibility store.EntryVisibility, views int) int64 {
+		t.Helper()
+		id, err := srv.entries.Create(context.Background(), subjectOf(t, srv, owner), entries.Input{
+			CategoryID: category, Title: title, Tags: tags, Visibility: visibility, Publish: true, Form: url.Values{},
+		})
+		if err != nil {
+			t.Fatalf("create %q: %v", title, err)
+		}
+		sqlExec(t, srv, "UPDATE entries SET views = ? WHERE id = ?", views, id)
+		return id
+	}
+	iron := tagged("ulli", farms, "Iron farm", "iron, farm, redstone", store.EntryPublic, 1)
+	tagged("ulli", farms, "Gold farm", "farm, redstone", store.EntryPublic, 1)           // category + 2 tags
+	tagged("olga", builds, "Golem statue", "iron, redstone, farm", store.EntryPublic, 1) // 3 tags elsewhere
+	tagged("ulli", farms, "Wheat farm", "farm", store.EntryPublic, 1)                    // category + 1 tag
+	tagged("olga", builds, "Redstone door", "redstone, iron", store.EntryPublic, 1)      // 2 tags elsewhere
+	tagged("ulli", farms, "Cactus farm", "", store.EntryPublic, 9000)                    // category alone
+	tagged("ulli", farms, "Secret farm", "iron, farm, redstone", store.EntryPrivate, 9000)
+	tagged(adminName, family, "Family farm", "iron, farm, redstone", store.EntryPublic, 9000)
+
+	want := "Gold farm,Golem statue,Wheat farm,Redstone door"
+	for name, c := range map[string]*client{"visitor": newClient(t, srv.Handler()), "viewer": signedIn(t, srv, "vera"), "owner": signedIn(t, srv, "ulli"), "moderator": signedIn(t, srv, "mona")} {
+		page := c.get(entryURL(iron, "")).Body.String()
+		if got := similarTitles(page); got != want {
+			t.Errorf("%s: similar entries = %q, want %q", name, got, want)
+		}
+		if !strings.Contains(page, "olga · 1 view") {
+			t.Errorf("%s: an entry from another category should stand there with its owner", name)
+		}
+	}
+	// Who may see the restricted category gets its entry too: three tags, like the statue.
+	if got := similarTitles(signedIn(t, srv, adminName).get(entryURL(iron, "")).Body.String()); got != "Gold farm,Family farm,Golem statue,Wheat farm" {
+		t.Errorf("admin: similar entries = %q", got)
 	}
 }
 

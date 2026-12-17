@@ -46,6 +46,10 @@ type ListOptions struct {
 	// the caller's question (package collections); which of its entries
 	// they get listed is decided here like for every listing.
 	CollectionID int64
+	// SimilarTo keeps what resembles this entry – filed in its category
+	// or below, or sharing a tag with it – and puts the closest first;
+	// the entry itself is left out. Sort is ignored then.
+	SimilarTo *Entry
 	// Sort is the order; see the Sort constants.
 	Sort Sort
 	// Page starts at 1.
@@ -188,6 +192,19 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 		}
 	}
 
+	var orderArgs []any
+	if like := opts.SimilarTo; like != nil {
+		// Without a category nothing is "the same": only tags count.
+		var near []int64
+		if like.Category != nil {
+			near = idsWithin(tree, subject, like.Category)
+		}
+		likeSQL, likeArgs, rank, rankArgs := similarSQL(like.ID, near)
+		condition += likeSQL
+		args = append(args, likeArgs...)
+		order, orderArgs = rank, rankArgs
+	}
+
 	// The placeholders of the joins come before those of the conditions.
 	args = append(pick.args, args...)
 
@@ -206,7 +223,7 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 		WHERE `+condition+`
 		ORDER BY `+order+`
 		LIMIT ? OFFSET ?`,
-		append(args, listing.PerPage, (listing.Page-1)*listing.PerPage)...)
+		append(append(args, orderArgs...), listing.PerPage, (listing.Page-1)*listing.PerPage)...)
 	if err != nil {
 		return Listing{}, fmt.Errorf("list entries: %w", err)
 	}

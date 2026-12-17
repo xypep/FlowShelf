@@ -552,23 +552,17 @@ func (s *Server) entryGallery(e entries.Entry, chosen int) templates.EntryGaller
 // similarShown is how many entries the list beside the description holds.
 const similarShown = 4
 
-// similarEntries picks what stands beside an entry: the most popular
-// published, public entries of its category. Drafts and entries that are
-// not public stay out even for those who may see them, so the list is the
-// same for everyone.
+// similarEntries picks what stands beside an entry: published, public
+// entries of its category or with tags in common, the closest first
+// (entries.ListOptions.SimilarTo). Drafts and entries that are not
+// public stay out even for those who may see them.
 func (s *Server) similarEntries(ctx context.Context, who authz.Subject, e entries.Entry) ([]templates.SimilarEntry, error) {
-	// One more than shown: the entry itself may be among them.
-	listing, err := s.entries.List(ctx, who, entries.ListOptions{
-		Category: e.Category, State: entries.StatePublic, Sort: entries.SortPopular, PerPage: similarShown + 1,
-	})
+	listing, err := s.entries.List(ctx, who, entries.ListOptions{SimilarTo: &e, State: entries.StatePublic, PerPage: similarShown})
 	if err != nil {
 		return nil, fmt.Errorf("similar entries: %w", err)
 	}
 	var similar []templates.SimilarEntry
 	for _, item := range listing.Items {
-		if item.ID == e.ID {
-			continue
-		}
 		entry := templates.SimilarEntry{
 			URL: templates.EntryURL(item.ID), Title: item.Title, OwnerName: item.OwnerName, Views: item.Views,
 		}
@@ -576,9 +570,7 @@ func (s *Server) similarEntries(ctx context.Context, who authz.Subject, e entrie
 			picture := templates.PictureOf(item.Cover.EntryID, item.Cover.ImageID, item.Cover.Width, item.Cover.Height)
 			entry.Picture = &picture
 		}
-		if similar = append(similar, entry); len(similar) == similarShown {
-			break
-		}
+		similar = append(similar, entry)
 	}
 	return similar, nil
 }
