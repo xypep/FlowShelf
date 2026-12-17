@@ -253,7 +253,7 @@ templ syncFields(f SyncForm) {
 			}
 		</div>
 		@Field(FieldProps{Label: f.tokenLabel(), Name: "token", Type: "password", Error: f.Errors["token"], Optional: true, MaxLength: 500,
-			Hint: f.tokenHint(), Autocomplete: "off", IDPrefix: "sync-"})
+			Hint: f.tokenHint(), Autocomplete: "new-password", IDPrefix: "sync-"})
 	</div>
 	if f.HasToken {
 		<div class="field">

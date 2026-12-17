@@ -1,6 +1,7 @@
 package reposync
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -104,6 +105,32 @@ func TestConfigureAsksTheHost(t *testing.T) {
 	}
 	if _, ok, _ := f.svc.Of(ctx, f.entry); ok {
 		t.Error("a sync was stored for a repository the host does not know")
+	}
+}
+
+// A form does not wait for ever for a host that never answers; a caller
+// who gives up is not told a story about the host.
+func TestConfigureDoesNotWaitForASilentHost(t *testing.T) {
+	f := newFixture(t)
+	f.host.silent = true
+	f.svc.ask = 20 * time.Millisecond
+	started := time.Now()
+	_, err := f.svc.Configure(ctx, f.ulli, f.entry, releases())
+	if errs := problems(t, err); errs[RepoField] != "GitHub could not be reached." {
+		t.Errorf("problems: %v", errs)
+	}
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Errorf("waited %s for a host that does not answer", waited)
+	}
+	if _, ok, _ := f.svc.Of(ctx, f.entry); ok {
+		t.Error("a sync was stored although the host never answered")
+	}
+
+	f.svc.ask = time.Hour
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := f.svc.Configure(gone, f.ulli, f.entry, releases()); !errors.Is(err, context.Canceled) {
+		t.Errorf("a caller who gave up got %v, want context.Canceled", err)
 	}
 }
 

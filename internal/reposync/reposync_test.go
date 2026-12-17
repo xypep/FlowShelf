@@ -33,6 +33,8 @@ const testSecret = "0123456789abcdef0123456789abcdef-test"
 type fakeHost struct {
 	info    repohost.Info
 	infoErr error
+	// silent makes the host never answer the question for the repository.
+	silent bool
 
 	release     repohost.Release
 	releaseETag string
@@ -63,8 +65,12 @@ type fakeHost struct {
 	during func()
 }
 
-func (h *fakeHost) Info(context.Context, string) (repohost.Info, error) {
+func (h *fakeHost) Info(ctx context.Context, _ string) (repohost.Info, error) {
 	h.calls = append(h.calls, "info")
+	if h.silent {
+		<-ctx.Done()
+		return repohost.Info{}, ctx.Err()
+	}
 	return h.info, h.infoErr
 }
 

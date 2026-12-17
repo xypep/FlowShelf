@@ -164,7 +164,13 @@ type Service struct {
 	mu      sync.Mutex
 	running map[int64]bool
 	paused  map[int64]time.Time
+	// ask is how long a form waits for the host to answer.
+	ask time.Duration
 }
+
+// askTimeout bounds the question a form asks a host: a member waits for
+// the answer, and a host that never gives one must not hold the request.
+const askTimeout = 20 * time.Second
 
 // Options set up a Service.
 type Options struct {
@@ -182,7 +188,7 @@ type Options struct {
 func NewService(conn *sql.DB, entryService *entries.Service, uploadService *uploads.Service, files *storage.Store, o Options) *Service {
 	s := &Service{
 		db: conn, entries: entryService, uploads: uploadService, files: files, now: time.Now, running: map[int64]bool{},
-		paused: map[int64]time.Time{}, enabled: o.Enabled,
+		paused: map[int64]time.Time{}, enabled: o.Enabled, ask: askTimeout,
 		open: func(source Source, token string) (repohost.Host, error) {
 			return repohost.New(repohost.Options{Kind: source.Kind, BaseURL: source.BaseURL, Token: token, UserAgent: o.UserAgent})
 		},
@@ -317,7 +323,11 @@ func (s *Service) checkWith(ctx context.Context, subject authz.Subject, in Confi
 	if err != nil {
 		return Checked{}, fmt.Errorf("reach %s: %w", checked.Source.Name, err)
 	}
-	if checked.Info, err = host.Info(ctx, checked.Config.Repo); err != nil {
+	asking, cancel := context.WithTimeout(ctx, s.ask)
+	defer cancel()
+	if checked.Info, err = host.Info(asking, checked.Config.Repo); err != nil {
+		// The caller gave up: nothing to explain. Our own patience running
+		// out is a host that cannot be reached.
 		if ctx.Err() != nil {
 			return Checked{}, ctx.Err()
 		}

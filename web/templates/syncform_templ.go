@@ -1306,7 +1306,7 @@ func syncFields(f SyncForm) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = Field(FieldProps{Label: f.tokenLabel(), Name: "token", Type: "password", Error: f.Errors["token"], Optional: true, MaxLength: 500,
-			Hint: f.tokenHint(), Autocomplete: "off", IDPrefix: "sync-"}).Render(ctx, templ_7745c5c3_Buffer)
+			Hint: f.tokenHint(), Autocomplete: "new-password", IDPrefix: "sync-"}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

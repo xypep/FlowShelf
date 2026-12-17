@@ -86,6 +86,9 @@ func TestNewEntryOffersTheRepositoryTab(t *testing.T) {
 		`<option value="86400" selected>Once a day</option>`,
 		`<option value="604800">Once a week</option>`,
 		`type="password"`, `name="token"`,
+		// Not "off": browsers fill a saved sign-in password into password
+		// fields regardless, and it would be stored and sent out as a token.
+		`autocomplete="new-password"`,
 		`<button class="btn btn-primary" type="submit">Create draft from repository</button>`)
 	shows(t, "the repository tab", body, "Remove the stored access token", "Sync is paused")
 

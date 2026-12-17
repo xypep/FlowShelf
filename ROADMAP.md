@@ -126,7 +126,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 - [x] **6.4 Scheduler** im Prozess; holt verpasste Prüfungen nach dem Start nach (Server läuft nicht 24/7); Backoff bei Fehlern; respektiert API-Rate-Limits.
 - [x] **6.5 UI:** „From repository“-Tab im Upload, Sync-Status auf Detailseite und in der Library.
   - DoD Phase 6: Tests mit gemockten Provider-APIs (keine echten Netzaufrufe in Tests).
-- [ ] **6.6 Phasen-Review 6.**
+- [x] **6.6 Phasen-Review 6.**
 
 ## Phase 7 – Export & Import
 
