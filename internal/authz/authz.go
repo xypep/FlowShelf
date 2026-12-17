@@ -203,9 +203,12 @@ func CanBrowse(s Subject, mode AccessMode) bool {
 // EntryScope says which entries a subject may come across in listings,
 // search results and suggestions. It always applies on top of the category
 // rule: only categories the subject can see are considered at all.
+//
+// Staff get the same scope as everyone else: lists show admins and
+// moderators what members see. Other people's drafts, private, unlisted
+// and hidden entries reach them through the moderation queue and by link
+// (CanViewEntry), never mixed into lists and counts.
 type EntryScope struct {
-	// All includes private entries and drafts of other members (staff).
-	All bool
 	// OwnerID is the member whose own entries are always included,
 	// 0 for anonymous visitors.
 	OwnerID int64
@@ -228,7 +231,7 @@ func Personal(s Subject) EntryScope {
 
 // EntryScopeOf returns the scope of a subject.
 func EntryScopeOf(s Subject) EntryScope {
-	scope := EntryScope{All: Can(s, ViewAllEntries)}
+	var scope EntryScope
 	if s.SignedIn() {
 		scope.OwnerID = s.UserID
 	}
@@ -243,7 +246,7 @@ func PublicScope() EntryScope { return EntryScope{} }
 
 // ListedSQL returns a SQL condition, with its arguments, that holds for the
 // entries the scope covers inside the given categories: published public
-// entries, the subject's own entries, and for staff everything. alias is
+// entries and the subject's own entries – for staff too. alias is
 // the name of the entries table in the surrounding query. Unlisted entries
 // of others are reachable by link only and therefore never match, unless
 // the scope is that of a personal list (Unlisted).
@@ -269,14 +272,13 @@ func (sc EntryScope) ListedSQL(alias string, categoryIDs []int64) (string, []any
 	if sc.Unlisted {
 		forEverybody = alias + ".status = 'published' AND " + alias + ".visibility <> 'private'"
 	}
-	// What a moderator has hidden is for its owner and staff only.
+	// What a moderator has hidden is listed for its owner only; staff
+	// find it in the moderation queue.
 	forEverybody += " AND " + alias + ".hidden_at IS NULL"
-	switch {
-	case sc.All:
-	case sc.OwnerID != 0:
+	if sc.OwnerID != 0 {
 		sql.WriteString(" AND ((" + forEverybody + ") OR " + alias + ".owner_id = ?)")
 		args = append(args, sc.OwnerID)
-	default:
+	} else {
 		sql.WriteString(" AND " + forEverybody)
 	}
 	return sql.String(), args

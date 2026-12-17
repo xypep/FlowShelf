@@ -111,8 +111,8 @@ func TestTagSuggestionsDoNotLeakHiddenTags(t *testing.T) {
 	cases := map[string][]string{
 		"olga":    {"x-public"},                         // another uploader
 		"ulli":    {"x-public", "x-private", "x-draft"}, // the owner, who cannot see the category any more
-		"mona":    {"x-public", "x-private", "x-draft"}, // staff, but not let into the category
-		adminName: {"x-public", "x-private", "x-draft", "x-secret-category"},
+		"mona":    {"x-public"},                         // staff list what members list (D-48)
+		adminName: {"x-public", "x-secret-category"},    // and admins see every category
 	}
 	_ = olga
 	all := []string{"x-public", "x-private", "x-draft", "x-secret-category"}

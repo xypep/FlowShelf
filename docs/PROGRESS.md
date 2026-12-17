@@ -17,6 +17,11 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-17 – 7.0e Admin-Sicht in Listen (F-Y4)
+- **Gemacht:** Variante b umgesetzt: `authz.EntryScope` hat kein `All` mehr; Kategorie-Listen, Home, Suche, Tag-Wolke, Facetten, Sammlungen und Zähler zeigen Moderation und Admin dasselbe wie Mitgliedern (versteckte, private und unlisted Einträge nur für den Besitzer). Fremde Entwürfe/private Einträge bleiben über Moderation, Direktlink und die Library des Besitzers erreichbar. Code-Kommentare, D-13 (Listen-Regel) angeglichen, Entscheidung D-48.
+- **Geprüft:** `scripts/check.sh` → `tests: 34 packages ok, exit=0`, `go vet ./...` ok, `make lint` sauber. Erwartungen für Staff in `authz`, `tags`, `entries` (Suche, Listen, Facetten), `collections` und `web` (Suche, Tags, Kategorie-Chips, Sammlungen, Profil) auf das neue Verhalten umgestellt: Staff sieht genau die Mitglieder-Sicht plus eigene Einträge.
+- **Auffälligkeiten:** Mehrere bestehende Test-Erwartungen bewusst geändert, weil sich das gewollte Verhalten geändert hat (D-48); keine Prüfung entfernt. Direktlink-Zugriff für Staff (`CanViewEntry`) unverändert und weiter getestet.
+
 ### 2026-12-17 – 7.0d „All“-Chip (F-O2)
 - **Gemacht:** Kategorien ohne sichtbare Unterkategorien zeigen keine Chip-Reihe mehr (vorher: Geschwister mit „All“ als Weg zur Oberkategorie); nach oben führt der Breadcrumb. Entscheidung D-47.
 - **Geprüft:** `scripts/check.sh` → `tests: 34 packages ok, exit=0`, `make lint` sauber. Der Kategorie-Test verlangt jetzt: Blatt-Kategorie ohne `chip-nav`, Breadcrumb-Link zur Oberkategorie; die Chips mit Unterkategorien (Viewer, Besitzer, Moderator) unverändert.

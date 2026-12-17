@@ -398,7 +398,7 @@ func TestCollectionListsWhatTheReaderMaySee(t *testing.T) {
 		{otto, "Club Map, Iron Farm", 2},
 		{vera, "Club Map, Hidden Gem, Iron Farm", 3},                      // the owner of the collection
 		{ulli, "Club Map, Sketch, Secret Base, Hidden Gem, Iron Farm", 5}, // the owner of the entries
-		{mona, "Club Map, Sketch, Secret Base, Hidden Gem, Iron Farm", 5},
+		{mona, "Club Map, Iron Farm", 2},                                  // staff read like members (D-48)
 	}
 	for _, c := range cases {
 		if got := f.listed(c.who, id); got != c.want {

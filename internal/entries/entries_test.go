@@ -615,8 +615,9 @@ func TestListShowsOnlyWhatMayBeListed(t *testing.T) {
 		{"family", f.family, ListOptions{}, "family-public,members-public,sub-public,public"},
 		{"other uploader", f.olga, ListOptions{}, "members-public,sub-public,public"},
 		{"owner", f.ulli, ListOptions{}, "members-public,draft,private,unlisted,sub-public,public"},
-		{"moderator", f.mona, ListOptions{}, "members-public,draft,private,unlisted,sub-public,public"},
-		{"admin", f.admin, ListOptions{}, "family-public,members-public,draft,private,unlisted,sub-public,public"},
+		// Staff are listed what members are (D-48).
+		{"moderator", f.mona, ListOptions{}, "members-public,sub-public,public"},
+		{"admin", f.admin, ListOptions{}, "family-public,members-public,sub-public,public"},
 		{"category includes subcategories", f.anon, ListOptions{Category: f.node(open)}, "sub-public,public"},
 		{"subcategory only", f.anon, ListOptions{Category: f.node(sub)}, "sub-public"},
 		{"hidden category", f.viewer, ListOptions{Category: f.node(familyOnly)}, ""},

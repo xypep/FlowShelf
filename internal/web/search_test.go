@@ -114,8 +114,10 @@ func TestSearchNeverShowsHiddenEntries(t *testing.T) {
 		{"vera", []string{"public-entry", "members-entry"}},
 		{"olga", []string{"public-entry", "members-entry"}},
 		{"ulli", []string{"public-entry", "unlisted-entry", "private-entry", "draft-entry", "members-entry"}},
-		{"mona", all},
-		{adminName, all},
+		// Staff find what members find (D-48): others' drafts, private and
+		// unlisted entries reach them by link and in moderation only.
+		{"mona", []string{"public-entry", "members-entry", "staff-entry"}},
+		{adminName, []string{"public-entry", "members-entry", "staff-entry"}},
 	}
 	for _, tc := range cases {
 		c := newClient(t, srv.Handler())

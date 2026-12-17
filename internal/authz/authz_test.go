@@ -299,8 +299,10 @@ func TestEntryScopeOf(t *testing.T) {
 		{Subject{}, EntryScope{}},
 		{Subject{UserID: 7, Level: Viewer}, EntryScope{OwnerID: 7}},
 		{Subject{UserID: 7, Level: Uploader}, EntryScope{OwnerID: 7}},
-		{Subject{UserID: 7, Level: Moderator}, EntryScope{All: true, OwnerID: 7}},
-		{Subject{UserID: 7, Level: Admin}, EntryScope{All: true, OwnerID: 7}},
+		// Staff are listed what members are (D-48): others' drafts, private
+		// and hidden entries reach them by link and through moderation.
+		{Subject{UserID: 7, Level: Moderator}, EntryScope{OwnerID: 7}},
+		{Subject{UserID: 7, Level: Admin}, EntryScope{OwnerID: 7}},
 	}
 	for _, c := range cases {
 		if got := EntryScopeOf(c.subject); got != c.want {
@@ -319,7 +321,7 @@ func TestPersonalScope(t *testing.T) {
 		{Subject{}, EntryScope{}},
 		{Subject{UserID: 7, Level: Viewer}, EntryScope{OwnerID: 7, Unlisted: true}},
 		{Subject{UserID: 7, Level: Uploader}, EntryScope{OwnerID: 7, Unlisted: true}},
-		{Subject{UserID: 7, Level: Moderator}, EntryScope{All: true, OwnerID: 7, Unlisted: true}},
+		{Subject{UserID: 7, Level: Moderator}, EntryScope{OwnerID: 7, Unlisted: true}},
 	}
 	for _, c := range cases {
 		if got := Personal(c.subject); got != c.want {
@@ -359,15 +361,13 @@ func TestListedSQL(t *testing.T) {
 		wantSQL    string
 		wantArgs   []any
 	}{
-		{"no category", EntryScope{All: true}, nil, "0 = 1", nil},
+		{"no category", EntryScope{OwnerID: 9}, nil, "0 = 1", nil},
 		{"anonymous", EntryScope{}, []int64{3, 5},
 			"e.category_id IN (?, ?) AND e.status = 'published' AND e.visibility = 'public' AND e.hidden_at IS NULL", []any{int64(3), int64(5)}},
 		{"member", EntryScope{OwnerID: 9}, []int64{3},
 			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility = 'public' AND e.hidden_at IS NULL) OR e.owner_id = ?)", []any{int64(3), int64(9)}},
-		{"staff", EntryScope{All: true, OwnerID: 9}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
 		{"personal list", EntryScope{OwnerID: 9, Unlisted: true}, []int64{3},
 			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility <> 'private' AND e.hidden_at IS NULL) OR e.owner_id = ?)", []any{int64(3), int64(9)}},
-		{"personal list of staff", EntryScope{All: true, OwnerID: 9, Unlisted: true}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
 	}
 	for _, c := range cases {
 		gotSQL, gotArgs := c.scope.ListedSQL("e", c.categories)

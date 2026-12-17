@@ -670,7 +670,7 @@ func TestCollectionPageByReader(t *testing.T) {
 		{"olga", "Gold Farm,Iron Farm", "2 entries"},
 		{"vera", "Gold Farm,Hidden Gem,Iron Farm", "3 entries"},                    // the owner keeps what the link reaches
 		{"ulli", "Gold Farm,Sketch,Secret Base,Hidden Gem,Iron Farm", "5 entries"}, // his own entries
-		{"mona", "Gold Farm,Sketch,Secret Base,Hidden Gem,Iron Farm", "5 entries"},
+		{"mona", "Gold Farm,Iron Farm", "2 entries"},                               // staff read like members (D-48)
 	}
 	for _, c := range cases {
 		page := s.page(c.name, collectionURL(shared, ""))
@@ -861,7 +861,7 @@ func TestProfileListsPublicCollections(t *testing.T) {
 	shared := s.collect("vera", "Shared", true, s.open, s.link, s.secret)
 	s.collect("vera", "Mine", false, s.open)
 	tab := "/u/vera?tab=collections"
-	for name, count := range map[string]string{"": "1 entry", "olga": "1 entry", "vera": "2 entries", "mona": "3 entries"} {
+	for name, count := range map[string]string{"": "1 entry", "olga": "1 entry", "vera": "2 entries", "mona": "1 entry"} {
 		page := s.page(name, tab)
 		if !strings.Contains(page, `<a class="row-link" href="`+collectionURL(shared, "")+`">`) || !strings.Contains(page, `<span class="row-link-count">`+count+`</span>`) {
 			t.Errorf("%q: the tab lacks the shared collection with %q", name, count)

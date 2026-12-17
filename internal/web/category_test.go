@@ -155,7 +155,8 @@ func TestCategoryPageHeadAndChips(t *testing.T) {
 		t.Errorf("owner's chips = %q, want %q", got, want)
 	}
 	staff := signedIn(t, srv, "mona").get("/c/games/minecraft").Body.String()
-	if got, want := chipsOf(staff), "All=6*,Farms=2,Redstone=1,Restricted: Staff picks=0"; got != want {
+	// Staff count what members count (D-48), plus the category for them.
+	if got, want := chipsOf(staff), "All=5*,Farms=2,Redstone=0,Restricted: Staff picks=0"; got != want {
 		t.Errorf("moderator's chips = %q, want %q", got, want)
 	}
 	// A category without subcategories has no chips (an "All" there would

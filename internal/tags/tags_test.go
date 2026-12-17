@@ -297,11 +297,11 @@ func TestSuggestOnlyUsesEntriesThePersonMayList(t *testing.T) {
 		{"owner", withoutHidden, authz.EntryScope{OwnerID: f.owner}, "s-draft:1 s-private:1 s-public:1 s-unlisted:1"},
 		{"owner who can see the hidden category", everywhere, authz.EntryScope{OwnerID: f.owner},
 			"s-draft:1 s-hidden-category:1 s-private:1 s-public:1 s-unlisted:1"},
-		{"staff without the hidden category", withoutHidden, authz.EntryScope{All: true, OwnerID: f.other},
-			"s-draft:1 s-others-own:1 s-private:1 s-public:1 s-unlisted:1"},
-		{"staff with every category", everywhere, authz.EntryScope{All: true},
-			"s-draft:1 s-hidden-category:1 s-others-own:1 s-private:1 s-public:1 s-unlisted:1"},
-		{"no visible category", nil, authz.EntryScope{All: true}, ""},
+		// Staff get the scope of members (D-48): only what is listed for
+		// everybody, plus their own entries.
+		{"staff with every category", everywhere, authz.EntryScopeOf(authz.Subject{UserID: f.other, Level: authz.Admin}),
+			"s-hidden-category:1 s-others-own:1 s-public:1"},
+		{"no visible category", nil, authz.EntryScope{OwnerID: f.owner}, ""},
 	}
 	for _, c := range cases {
 		got, err := f.svc.Suggest(ctx, c.categories, c.scope, "s-", nil)

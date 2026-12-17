@@ -227,7 +227,8 @@ func TestFacetsCountWhatIsListed(t *testing.T) {
 	}{
 		"visitor":             {f.anon, games, 10, "verified 2; 1.20=1 1.21=2 Fabric=2 Forge=1; farm=3 compact=1 iron=1"},
 		"owner counts drafts": {f.ulli, games, 10, "verified 2; 1.20=2 1.21=2 Fabric=2 Forge=1; farm=4 compact=1 iron=1 secret-tag=1"},
-		"staff category":      {f.mona, games, 10, "verified 3; 1.20=3 1.21=2 Fabric=2 Forge=1; farm=4 compact=1 iron=1 secret-tag=1 staff-tag=1"},
+		"staff category":      {f.mona, games, 10, "verified 3; 1.20=2 1.21=2 Fabric=2 Forge=1; farm=3 compact=1 iron=1 staff-tag=1"},
+		// Someone else's draft stays out of the numbers of staff (D-48).
 		"only below the root": {f.anon, farms, 10, "verified 1; 1.20=1 1.21=1 Fabric=1; farm=2 compact=1"},
 		"most used tags only": {f.anon, games, 1, "verified 2; 1.20=1 1.21=2 Fabric=2 Forge=1; farm=3"},
 	} {

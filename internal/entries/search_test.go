@@ -79,7 +79,6 @@ func TestSearchRespectsVisibility(t *testing.T) {
 	add(f.ulli, published(members, "members-public", store.EntryPublic))
 	add(f.admin, published(familyOnly, "family-public", store.EntryPublic))
 
-	everything := "family-public,members-public,draft-public,draft,private,unlisted,public"
 	inSight := "members-public,draft-public,draft,private,unlisted,public"
 	cases := []struct {
 		name    string
@@ -91,8 +90,10 @@ func TestSearchRespectsVisibility(t *testing.T) {
 		{"family", f.family, "family-public,members-public,public"},
 		{"other uploader", f.olga, "members-public,public"},
 		{"owner", f.ulli, inSight},
-		{"moderator", f.mona, inSight},
-		{"admin", f.admin, everything},
+		// Staff find what members find (D-48); others' drafts, private and
+		// unlisted entries reach them by link and through moderation.
+		{"moderator", f.mona, "members-public,public"},
+		{"admin", f.admin, "family-public,members-public,public"},
 	}
 	for _, tc := range cases {
 		// Every way to hit the entries gives the same, permitted set.
