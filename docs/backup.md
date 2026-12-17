@@ -21,7 +21,7 @@ Ein Backup schützt vor einer beschädigten Datenbank und vor Fehlern (gelöscht
 | Backups auflisten | `flowshelf backups` |
 | Backup wiederherstellen | `flowshelf restore-backup <name>` (Server muss gestoppt sein) |
 
-Mit Docker Compose (im Ordner mit der `docker-compose.yml`, im Repo `deploy/`):
+Mit Docker Compose (im Ordner mit der `docker-compose.yml`, im Repo `deploy/`; so durchgespielt):
 
 ```sh
 docker compose run --rm flowshelf backups
@@ -63,13 +63,14 @@ Die Backups liegen auf derselben Platte wie alles andere. Für eine Kopie, die e
 1. **Ganzer Datenordner** (empfohlen): Server stoppen, das Volume kopieren, Server starten. Enthält Datenbank, Dateien, Backups und `secret.key`.
 
    ```sh
+   cd deploy
    docker compose stop flowshelf
-   docker run --rm -v flowshelf_flowshelf-data:/data -v "$PWD":/out alpine \
+   docker run --rm -v deploy_flowshelf-data:/data -v "$PWD":/out ubuntu:24.04 \
      tar czf /out/flowshelf-data.tar.gz -C /data .
    docker compose start flowshelf
    ```
 
-   (Den Volume-Namen zeigt `docker volume ls`.) Zurückspielen in ein leeres Volume mit `tar xzf` in die umgekehrte Richtung.
+   Der Volume-Name setzt sich aus dem Compose-Projekt (dem Ordnernamen, hier `deploy`) und `flowshelf-data` zusammen; `docker volume ls` zeigt ihn. Zurückspielen in ein leeres Volume mit `tar xzf /out/flowshelf-data.tar.gz -C /data` in die umgekehrte Richtung, dann starten.
 2. **Instanz-Export:** *Settings › Export › Download instance export* – eine ZIP-Datei mit Datenbank und allen Dateien, ohne `secret.key`. Einspielen auf einer neuen Instanz über die Einrichtungsseite oder `flowshelf restore <datei.zip>`. Die Datei enthält alle Passwort-Hashes: vertraulich behandeln.
 
 ## Update von FlowShelf und Backups
