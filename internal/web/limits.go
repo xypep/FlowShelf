@@ -19,7 +19,7 @@ type limits struct {
 	loginIP      *ratelimit.Limiter // sign-in attempts per address
 	loginAccount *ratelimit.Limiter // sign-in attempts per address and username
 	register     *ratelimit.Limiter // sign-up attempts per address
-	comments     *ratelimit.Limiter // comments per member
+	comments     *ratelimit.Limiter // comments and replies to suggestions per member
 	uploads      *ratelimit.Limiter // started uploads per member
 }
 

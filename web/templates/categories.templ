@@ -151,7 +151,7 @@ templ categoryList(p Page, rows []CategoryRow) {
 				<div class="tree-row">
 					<div class="tree-main">
 						<a class="tree-name" href={ categoryAction(row.ID, "") }>{ row.Name }</a>
-						<a class="tree-path" href={ templ.SafeURL(row.URL) }>{ row.URL }</a>
+						<span class="tree-path">{ row.URL }</span>
 					</div>
 					<div class="tree-meta">
 						if row.Rule != "" {
@@ -177,6 +177,7 @@ templ categoryList(p Page, rows []CategoryRow) {
 								@IconArrowDown()
 							</button>
 						</form>
+						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(row.URL) } aria-label={ "View " + row.Name }>View</a>
 						<a class="btn btn-ghost btn-sm" href={ categoryAction(row.ID, "") } aria-label={ "Edit " + row.Name }>Edit</a>
 					</div>
 				</div>

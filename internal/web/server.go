@@ -253,7 +253,8 @@ func (s *Server) Handler() http.Handler {
 			r.Post(templates.SuggestionsPath, s.handleSuggestionCreate)
 			r.Get(templates.SuggestionNewPath, s.handleSuggestionNew)
 			r.Get("/suggestions/{id}", s.handleSuggestion)
-			r.Post("/suggestions/{id}/replies", s.handleSuggestionReply)
+			// A reply is a comment: both draw on the same budget.
+			r.With(s.rateLimit(s.limits.comments, s.keyByVisitor)).Post("/suggestions/{id}/replies", s.handleSuggestionReply)
 			r.With(s.requirePermission(authz.ModerateContent)).Post("/suggestions/{id}/replies/{reply}/delete", s.handleSuggestionReplyDelete)
 			r.Group(func(r chi.Router) {
 				r.Use(s.requirePermission(authz.ManageCategories))

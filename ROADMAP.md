@@ -116,7 +116,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 - [x] **5.7 Ähnliche Einträge** (gleiche Kategorie + Tag-Überschneidung).
 - [x] **5.8 Statistiken** (Views mit einfacher Bot-/Duplikat-Filterung, Downloads, Favoriten; Stats-Seite mit serverseitigem SVG-Diagramm).
   - DoD Phase 5: Tests für Rechte und Kernlogik jeder Funktion.
-- [ ] **5.9 Phasen-Review 5.**
+- [x] **5.9 Phasen-Review 5.**
 
 ## Phase 6 – Repo-Sync
 
