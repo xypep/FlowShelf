@@ -159,9 +159,11 @@ type Service struct {
 	// database overrides it (see Enabled).
 	enabled bool
 
-	// running holds the entries a check is working on.
+	// running holds the entries a check is working on, paused the sources
+	// the scheduler leaves alone and until when.
 	mu      sync.Mutex
 	running map[int64]bool
+	paused  map[int64]time.Time
 }
 
 // Options set up a Service.
@@ -180,7 +182,7 @@ type Options struct {
 func NewService(conn *sql.DB, entryService *entries.Service, uploadService *uploads.Service, files *storage.Store, o Options) *Service {
 	s := &Service{
 		db: conn, entries: entryService, uploads: uploadService, files: files, now: time.Now, running: map[int64]bool{},
-		enabled: o.Enabled,
+		paused: map[int64]time.Time{}, enabled: o.Enabled,
 		open: func(source Source, token string) (repohost.Host, error) {
 			return repohost.New(repohost.Options{Kind: source.Kind, BaseURL: source.BaseURL, Token: token, UserAgent: o.UserAgent})
 		},
@@ -453,6 +455,23 @@ func (s *Service) Remove(ctx context.Context, subject authz.Subject, entryID int
 	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM entry_sync WHERE entry_id = ?`, entryID); err != nil {
 		return fmt.Errorf("remove sync: %w", err)
+	}
+	return nil
+}
+
+// CheckNow makes the check of the entry due at once, whatever its
+// interval and however long a failed check would still wait. The caller
+// wakes the scheduler.
+func (s *Service) CheckNow(ctx context.Context, subject authz.Subject, entryID int64) error {
+	if err := s.allowed(ctx, subject, entryID); err != nil {
+		return err
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE entry_sync SET next_at = ? WHERE entry_id = ?`, s.now().Unix(), entryID)
+	if err != nil {
+		return fmt.Errorf("make check due: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotConfigured
 	}
 	return nil
 }

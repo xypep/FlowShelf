@@ -50,6 +50,9 @@ type fakeHost struct {
 	// sizeless makes Open not say the size either.
 	sizeless bool
 
+	// budget is what the host says about its request limit.
+	budget repohost.Budget
+
 	// whileOpen runs at the start of every download.
 	whileOpen func()
 
@@ -126,7 +129,7 @@ func (h *fakeHost) Open(_ context.Context, file repohost.File) (io.ReadCloser, i
 	return io.NopCloser(strings.NewReader(body)), size, nil
 }
 
-func (h *fakeHost) Budget() repohost.Budget { return repohost.Budget{} }
+func (h *fakeHost) Budget() repohost.Budget { return h.budget }
 
 // opened lists the files that were downloaded since the last call.
 func (h *fakeHost) opened() []string {
@@ -166,6 +169,8 @@ type fixture struct {
 	clock   time.Time
 	// asked lists the hosts that were opened, as "name:token".
 	asked []string
+	// hosts answer for sources other than GitHub, by name.
+	hosts map[string]*fakeHost
 
 	vera, ulli, olga, mona, root authz.Subject
 	games                        int64
@@ -184,6 +189,9 @@ func newFixture(t *testing.T) *fixture {
 	f.svc.now = func() time.Time { return f.clock }
 	f.svc.UseHosts(func(source Source, token string) (repohost.Host, error) {
 		f.asked = append(f.asked, source.Name+":"+token)
+		if host, ok := f.hosts[source.Name]; ok {
+			return host, nil
+		}
 		return f.host, nil
 	})
 	f.vera = f.user("vera", store.RoleViewer, authz.Viewer)

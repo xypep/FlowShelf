@@ -2,14 +2,25 @@ package web
 
 import (
 	"context"
+	"sync"
 	"time"
 
+	"github.com/xypep/flowshelf/internal/reposync"
 	"github.com/xypep/flowshelf/internal/storage"
 )
 
 // RunBackground performs periodic housekeeping until ctx is cancelled. It is
 // started once by the process next to the HTTP server.
 func (s *Server) RunBackground(ctx context.Context) {
+	// Repository checks have their own rhythm. RunBackground returns only
+	// once a check that was under way has put its entry back in order.
+	var checks sync.WaitGroup
+	checks.Add(1)
+	go func() {
+		defer checks.Done()
+		s.sync.Schedule(ctx, s.log, reposync.Tick, s.syncNudge)
+	}()
+	defer checks.Wait()
 	s.housekeeping(ctx)
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()

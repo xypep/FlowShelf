@@ -71,6 +71,8 @@ type outcome struct {
 	etag, seen, seenFiles string
 	// again asks for the next check earlier than the interval says.
 	again time.Time
+	// wait is set when the host has almost no requests left until then.
+	wait time.Time
 }
 
 // unchanged keeps what the row remembers.
@@ -188,10 +190,16 @@ func (s *Service) check(ctx context.Context, r row) outcome {
 		return broken(fmt.Errorf("reach %s: %w", r.Source.Name, err))
 	}
 	job := job{Service: s, host: host, owner: owner, row: r}
+	var out outcome
 	if r.Mode == Releases {
-		return job.release(ctx)
+		out = job.release(ctx)
+	} else {
+		out = job.files(ctx)
 	}
-	return job.files(ctx)
+	if budget := host.Budget(); budget.Known && budget.Remaining <= lowBudget && budget.Reset.After(s.now()) {
+		out.wait = budget.Reset
+	}
+	return out
 }
 
 // owner returns the subject a check acts as: the owner of the entry, with
@@ -611,7 +619,7 @@ const sameSync = `entry_id = ? AND host_id = ? AND repo = ? AND mode = ? AND pat
 // record stores what a check came to and when the next one is due.
 func (s *Service) record(ctx context.Context, r row, out outcome) (Result, error) {
 	now := s.now()
-	result := Result{SourceID: r.Source.ID}
+	result := Result{SourceID: r.Source.ID, Wait: out.wait}
 	if out.fail != nil {
 		failures := r.Failures + 1
 		next := now.Add(r.Interval)
@@ -621,7 +629,10 @@ func (s *Service) record(ctx context.Context, r row, out outcome) (Result, error
 				next = out.fail.wait
 			}
 		}
-		result.Status, result.Wait = Failed, out.fail.wait
+		result.Status = Failed
+		if out.fail.wait.After(result.Wait) {
+			result.Wait = out.fail.wait
+		}
 		_, err := s.db.ExecContext(ctx, `
 			UPDATE entry_sync SET status = 'failed', message = ?, failures = ?, checked_at = ?, next_at = ?, updated_at = ?
 			WHERE `+sameSync, out.fail.message, failures, now.Unix(), next.Unix(), now.Unix(),

@@ -100,7 +100,11 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("listen on %s: %w", cfg.ListenAddr, err)
 	}
 	app := web.New(cfg, conn, logger)
-	go app.RunBackground(ctx)
+	backgroundDone := make(chan struct{})
+	go func() {
+		defer close(backgroundDone)
+		app.RunBackground(ctx)
+	}()
 	server := &http.Server{
 		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -129,6 +133,13 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("shutdown: %w", err)
+	}
+	// Background work stops with ctx; give it the moment it needs to leave
+	// things tidy before the database closes.
+	select {
+	case <-backgroundDone:
+	case <-shutdownCtx.Done():
+		logger.Warn("background work did not stop in time")
 	}
 	return nil
 }
