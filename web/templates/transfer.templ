@@ -7,7 +7,7 @@ templ EntryImportPage(p Page, f EntryImportForm) {
 		<div class="entry-edit stack">
 			<div class="page-head">
 				<h1>New entry</h1>
-				@EntryMethodTabs("zip")
+				@EntryMethodTabs("zip", p.User != nil && p.User.CanSync)
 			</div>
 			if len(f.Categories) == 0 {
 				<section class="panel empty">

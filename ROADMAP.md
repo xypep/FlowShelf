@@ -147,7 +147,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 - [x] **7.1 Natives ZIP-Format** (versioniertes Manifest + Dateien) für **Eintrag**, **Kategorie** und **gesamte Instanz**. Export und Import sind symmetrisch. Text-Inhalte (7.0b) gehören ins Manifest.
   - **Annahme Instanz-Export:** enthält Passwort-Hashes und Sync-Tokens (versiegelt, nur mit demselben `SECRET_KEY` lesbar), damit eine Wiederherstellung vollständig ist. Die Datei wird in UI und Dateiname klar als vertraulich gekennzeichnet (z. B. `…-instance-CONFIDENTIAL.zip`), Export nur für Admins mit erneuter Passwort-Eingabe. Eintrags-/Kategorie-Export enthalten **keine** Konten-Daten.
   - DoD: Round-Trip-Tests (Export → Import → identischer Inhalt) auf allen 3 Ebenen.
-- [ ] **7.2 Smart Import:** Text einfügen → markieren → Feld-Button → Feld befüllt (Vanilla-JS, ca. 30–50 Zeilen); Parser schlägt Zuordnungen vor; Nicht-Erkanntes landet in der Beschreibung. Alles in einem bearbeitbaren Formular, nichts wird ungeprüft gespeichert.
+- [x] **7.2 Smart Import:** Text einfügen → markieren → Feld-Button → Feld befüllt (Vanilla-JS, ca. 30–50 Zeilen); Parser schlägt Zuordnungen vor; Nicht-Erkanntes landet in der Beschreibung. Alles in einem bearbeitbaren Formular, nichts wird ungeprüft gespeichert.
   - DoD: Parser-Unit-Tests mit Beispieltexten (Deutsch + Englisch).
 - [ ] **7.3 URL-Import** über HTML + OpenGraph/schema.org (**kein** Headless-Browser), Felder Quelle/Original-Autor werden befüllt.
 - [ ] **7.4 Phasen-Review 7.**

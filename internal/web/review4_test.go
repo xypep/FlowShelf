@@ -16,6 +16,7 @@ import (
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/suggestions"
 	"github.com/xypep/flowshelf/web/static"
+	"github.com/xypep/flowshelf/web/templates"
 )
 
 // The roles a page is checked for, in the order of the columns of pageMatrix.
@@ -71,6 +72,7 @@ var pageMatrix = []pageRow{
 	// sync of an entry is set up by its owner and by staff.
 	{"/entries/new/repository", "/entries/new/repository", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
 	{"/entries/new/zip", "/entries/new/zip", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
+	{"/entries/new/smart", "/entries/new/smart", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
 	{"/e/{id}/sync", "/e/1/sync", [6]int{login, denied, denied, ok, ok, ok}, login, "Sync settings"},
 	// A comment is rewritten by its author alone; the one of the fixture is the admin's.
 	{"/e/{id}/comments/{comment}/edit", "/e/1/comments/1/edit", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit comment"},
@@ -373,7 +375,7 @@ func TestPagesLoadNothingFromOtherSites(t *testing.T) {
 
 	// Style sheets and our own scripts name no other site either.
 	h := newTestServer(t).Handler()
-	for _, name := range []string{"css/base.css", "css/components.css", "js/app.js", "js/upload.js"} {
+	for _, name := range []string{"css/base.css", "css/components.css", "js/app.js", "js/upload.js", "js/smart.js"} {
 		rec := get(t, h, static.URL(name))
 		if rec.Code != ok {
 			t.Fatalf("%s: status %d", name, rec.Code)
@@ -452,7 +454,8 @@ func TestPagesWorkWithoutJavaScript(t *testing.T) {
 	if forms < 20 || enhanced < 5 {
 		t.Fatalf("only %d forms and %d HTMX elements seen: the check looks at too little", forms, enhanced)
 	}
-	// The only scripts a page loads are the three of the site; inline is the theme snippet alone.
+	// The only scripts a page loads are those of the site (smart.js only on
+	// the smart import tab); inline is the theme snippet alone.
 	script := regexp.MustCompile(`(?s)<script\b([^>]*)>(.*?)</script>`)
 	for path, body := range pages {
 		var sources []string
@@ -464,7 +467,9 @@ func TestPagesWorkWithoutJavaScript(t *testing.T) {
 			}
 		}
 		for _, src := range sources {
-			if src != "/static/js/htmx.min.js" && src != "/static/js/app.js" && src != "/static/js/upload.js" {
+			allowed := src == "/static/js/htmx.min.js" || src == "/static/js/app.js" || src == "/static/js/upload.js" ||
+				(src == "/static/js/smart.js" && strings.HasSuffix(path, templates.SmartImportPath))
+			if !allowed {
 				t.Errorf("%s: loads script %q", path, src)
 			}
 		}

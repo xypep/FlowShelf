@@ -1,0 +1,96 @@
+package templates
+
+import "github.com/xypep/flowshelf/web/static"
+
+// smartSource is the left side of the smart import page: the pasted text,
+// what was taken from it and, with JavaScript, buttons that send a
+// selection to a field. The controls belong to the entry form next to it
+// (form="entry-form"), so one form carries everything.
+templ smartSource(s *SmartPanel) {
+	<section class="panel smart-source stack" aria-labelledby="smart-heading">
+		<h2 id="smart-heading">Paste source text</h2>
+		if s.Read && s.Error == "" {
+			<p class="smart-outcome" role="status">{ s.Outcome() }</p>
+		}
+		<div class="smart-tools" data-smart-tools hidden>
+			<p class="hint">Select a part of the text, then pick the field it belongs to.</p>
+			@SmartToolbar(s.Targets, false)
+			<p class="hint smart-status" data-smart-status role="status"></p>
+		</div>
+		if len(s.Segments) > 0 {
+			<div class="smart-text" data-smart-text tabindex="0" role="region" aria-label="Pasted text">
+				for _, segment := range s.Segments {
+					if segment.Field != "" {
+						<mark title={ "Recognised as " + segment.Field }>{ segment.Text }</mark>
+					} else {
+						{ segment.Text }
+					}
+				}
+			</div>
+			<p class="hint smart-legend"><mark>Highlighted</mark> parts were recognised.</p>
+			<details class="disclosure" open?={ s.Error != "" }>
+				<summary class="btn btn-ghost">Change the text</summary>
+				@smartTextField(s)
+			</details>
+		} else {
+			@smartTextField(s)
+		}
+		<script src={ static.URL("js/smart.js") } defer></script>
+	</section>
+}
+
+templ smartTextField(s *SmartPanel) {
+	<div class="stack">
+		<div class={ "field", templ.KV("has-error", s.Error != "") }>
+			<label for="f-source-text">Source text</label>
+			<textarea
+				class="textarea textarea-lg"
+				id="f-source-text"
+				name="source_text"
+				form="entry-form"
+				rows="12"
+				spellcheck="false"
+				{ invalid(s.Error != "")... }
+				if s.Error != "" {
+					aria-describedby="f-source-text-hint f-source-text-error"
+				} else {
+					aria-describedby="f-source-text-hint"
+				}
+			>{ s.Text }</textarea>
+			<span class="hint" id="f-source-text-hint">Paste a forum post, a readme or the text of a web page. Suggestions only fill in empty fields; nothing is saved until you save the entry.</span>
+			if s.Error != "" {
+				<span class="field-error" id="f-source-text-error">{ s.Error }</span>
+			}
+		</div>
+		<div class="actions">
+			<button
+				class="btn btn-secondary"
+				type="submit"
+				form="entry-form"
+				formaction={ templ.SafeURL(SmartImportPath) }
+				name="action"
+				value="suggest"
+				formnovalidate
+			>Suggest fields</button>
+		</div>
+	</div>
+}
+
+// SmartToolbar holds a button for every field a selection can go to. When
+// another category is chosen it comes along with the new fields (oob).
+// The buttons need the script and stay hidden until it shows them.
+templ SmartToolbar(targets []SmartTarget, oob bool) {
+	<div
+		class="smart-targets"
+		id="smart-targets"
+		role="group"
+		aria-label="Selection to"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		for _, target := range targets {
+			<button class="btn btn-secondary btn-sm" type="button" data-smart-to={ target.ID } hidden>{ target.Label }</button>
+		}
+	</div>
+}

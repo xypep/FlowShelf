@@ -267,6 +267,12 @@ func pictureHint(rules sizes.Rules) templates.UploadHintData {
 // renderEntryForm shows the entry form for a new entry (zero target) or an
 // existing one.
 func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status int, target formTarget, in entries.Input, errs validation.Errors) {
+	s.renderEntryFormWith(w, r, status, target, in, errs, nil)
+}
+
+// renderEntryFormWith shows the entry form; on the smart import tab with
+// the pasted text beside it. smart is nil unless the text was just read.
+func (s *Server) renderEntryFormWith(w http.ResponseWriter, r *http.Request, status int, target formTarget, in entries.Input, errs validation.Errors, smart *smartState) {
 	id, published := target.id, target.published
 	tree, err := s.categories.Tree(r.Context())
 	if err != nil {
@@ -320,6 +326,17 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 	if form.FieldsLegend, form.Fields, err = s.entryFieldset(r.Context(), tree, who, form.CategoryID, in.Form, errs); err != nil {
 		s.serverError(w, r, "load category fields", err)
 		return
+	}
+	if id == 0 && (smart != nil || smartRequested(r)) {
+		if smart == nil {
+			smart = &smartState{text: r.PostFormValue("source_text")}
+		}
+		defs, err := s.fieldsOf(r.Context(), tree, who, form.CategoryID)
+		if err != nil {
+			s.serverError(w, r, "load category fields", err)
+			return
+		}
+		form.Smart = smartPanel(*smart, defs, form.Fields)
 	}
 	title := "New entry"
 	if id != 0 {
@@ -431,7 +448,11 @@ func (s *Server) handleEntryFields(w http.ResponseWriter, r *http.Request) {
 		node = nil
 	}
 	texts := textsForm(target, node, s.entryInput(r), nil)
-	s.render(w, r, http.StatusOK, templates.EntryCategoryParts(legend, inputs, hint, texts))
+	var smart []templates.SmartTarget
+	if smartRequested(r) && positiveID(r.PostFormValue("entry_id")) == 0 {
+		smart = templates.SmartTargets(inputs)
+	}
+	s.render(w, r, http.StatusOK, templates.EntryCategoryParts(legend, inputs, hint, texts, smart))
 }
 
 // uploadHint returns the rules for files in a category as the entry form

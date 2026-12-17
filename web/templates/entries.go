@@ -142,6 +142,33 @@ type EntryForm struct {
 	// Published says how the entry is stored right now.
 	Published bool
 	Errors    map[string]string
+
+	// Smart is the pasted text of the smart import tab; nil elsewhere.
+	Smart *SmartPanel
+}
+
+// Method names the tab of the new-entry page the form is shown on.
+func (f EntryForm) Method() string {
+	if f.Smart != nil {
+		return "smart"
+	}
+	return "upload"
+}
+
+// SmartTargets are the fields of the form a selection of pasted text can
+// be sent to, by the element id of their control.
+func SmartTargets(fields []EntryFieldInput) []SmartTarget {
+	targets := []SmartTarget{
+		{ID: "f-title", Label: "Title"}, {ID: "f-description", Label: "Description"}, {ID: "f-tags", Label: "Tags"},
+		{ID: "f-original_author", Label: "Original author"}, {ID: "f-source_url", Label: "Source"}, {ID: "f-license", Label: "License"},
+	}
+	for _, f := range fields {
+		// Several boxes or three inputs take no single selection.
+		if f.Kind != "multiselect" && f.Kind != "dimensions" {
+			targets = append(targets, SmartTarget{ID: f.ID(), Label: f.Label})
+		}
+	}
+	return targets
 }
 
 // EntryFormFile is a file of the entry in the edit form.

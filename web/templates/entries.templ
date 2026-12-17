@@ -10,13 +10,11 @@ import (
 // EntryFormPage creates or changes an entry.
 templ EntryFormPage(p Page, f EntryForm) {
 	@Layout(p) {
-		<div class="entry-edit stack">
+		<div class={ "entry-edit", "stack", templ.KV("smart-edit", f.Smart != nil) }>
 			<div class="page-head">
 				if f.ID == 0 {
 					<h1>New entry</h1>
-					if p.User != nil && p.User.CanSync {
-						@EntryMethodTabs("upload")
-					}
+					@EntryMethodTabs(f.Method(), p.User != nil && p.User.CanSync)
 				} else {
 					<h1>Edit entry</h1>
 					<a class="btn btn-ghost" href={ templ.SafeURL(EntryURL(f.ID)) }>View entry</a>
@@ -37,7 +35,14 @@ templ EntryFormPage(p Page, f EntryForm) {
 				if f.NotSaved {
 					@Notice("danger", "The entry was not saved", "Check the marked fields and try again.")
 				}
-				@entryForm(p, f)
+				if f.Smart != nil {
+					<div class="smart-layout">
+						@smartSource(f.Smart)
+						@entryForm(p, f)
+					</div>
+				} else {
+					@entryForm(p, f)
+				}
 				if len(f.Versions) > 0 {
 					@entryVersions(p, f)
 				}
@@ -52,6 +57,7 @@ templ EntryFormPage(p Page, f EntryForm) {
 templ entryForm(p Page, f EntryForm) {
 	<form
 		class="panel form"
+		id="entry-form"
 		method="post"
 		action={ f.Action() }
 		hx-boost="true"
@@ -61,6 +67,9 @@ templ entryForm(p Page, f EntryForm) {
 		@CSRFField(p)
 		if f.ID != 0 {
 			<input type="hidden" name="entry_id" value={ strconv.FormatInt(f.ID, 10) }/>
+		}
+		if f.Smart != nil {
+			<input type="hidden" name="smart" value="1"/>
 		}
 		<div class={ "field", templ.KV("has-error", f.Errors["category"] != "") }>
 			<label for="f-category">Category</label>
@@ -398,10 +407,13 @@ templ UploadHint(h UploadHintData, swap bool) {
 
 // EntryCategoryParts is everything on the entry form that depends on the
 // chosen category: the field inputs (the swap target) and the upload rules.
-templ EntryCategoryParts(legend string, inputs []EntryFieldInput, hint UploadHintData, texts EntryTextsForm) {
+templ EntryCategoryParts(legend string, inputs []EntryFieldInput, hint UploadHintData, texts EntryTextsForm, smart []SmartTarget) {
 	@EntryFieldset(legend, inputs)
 	@UploadHint(hint, true)
 	@EntryTextsPart(texts, true)
+	if smart != nil {
+		@SmartToolbar(smart, true)
+	}
 }
 
 // EntryFieldset holds the inputs of the chosen category's fields. It is

@@ -255,8 +255,14 @@ func (s *Server) Handler() http.Handler {
 			r.Use(s.requirePermission(authz.CreateEntry))
 			r.Get(templates.NewEntryPath, s.handleEntryNew)
 			r.Get(templates.SyncNewPath, s.handleSyncNew)
-			r.Get(templates.EntryImportPath, s.handleEntryImportForm)
-			r.With(s.rateLimit(s.limits.uploads, s.keyByVisitor)).Post(templates.EntryImportPath, s.handleEntryImport)
+			// Ways of filling the form from something else.
+			r.Group(func(r chi.Router) {
+				r.Use(s.requirePermission(authz.ImportEntry))
+				r.Get(templates.SmartImportPath, s.handleSmartImportForm)
+				r.Post(templates.SmartImportPath, s.handleSmartSuggest)
+				r.Get(templates.EntryImportPath, s.handleEntryImportForm)
+				r.With(s.rateLimit(s.limits.uploads, s.keyByVisitor)).Post(templates.EntryImportPath, s.handleEntryImport)
+			})
 			r.With(s.rateLimit(s.limits.sync, s.keyByVisitor)).Post(templates.SyncNewPath, s.handleSyncCreate)
 			r.Post(templates.EntriesPath, s.handleEntryCreate)
 			r.Post(templates.EntryFieldsPath, s.handleEntryFields)
