@@ -121,7 +121,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 ## Phase 6 – Repo-Sync
 
 - [x] **6.1 Provider-Schnittstelle** (GitHub zuerst; Forgejo/Gitea und GitLab über dieselbe Schnittstelle).
-- [ ] **6.2 Sync-Logik:** Releases **und** Dateien/Pfade, nur bei Änderungen aktualisieren (ETag/Commit-SHA/Release-ID), neue Version anlegen, Changelog aus Release-Notes.
+- [x] **6.2 Sync-Logik:** Releases **und** Dateien/Pfade, nur bei Änderungen aktualisieren (ETag/Commit-SHA/Release-ID), neue Version anlegen, Changelog aus Release-Notes.
 - [ ] **6.3 Einstellungen:** globaler Schalter, Intervall pro Eintrag, Token für private Repos (verschlüsselt gespeichert mit `SECRET_KEY`).
 - [ ] **6.4 Scheduler** im Prozess; holt verpasste Prüfungen nach dem Start nach (Server läuft nicht 24/7); Backoff bei Fehlern; respektiert API-Rate-Limits.
 - [ ] **6.5 UI:** „From repository“-Tab im Upload, Sync-Status auf Detailseite und in der Library.

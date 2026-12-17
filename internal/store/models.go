@@ -175,6 +175,28 @@ type EntrySearch struct {
 	Author      string
 }
 
+type EntrySync struct {
+	EntryID   int64
+	HostID    int64
+	Repo      string
+	Mode      string
+	Path      string
+	Ref       string
+	IntervalS int64
+	Token     []byte
+	Status    string
+	Message   string
+	Etag      string
+	Seen      string
+	SeenFiles string
+	Failures  int64
+	CheckedAt *int64
+	ChangedAt *int64
+	NextAt    int64
+	CreatedAt int64
+	UpdatedAt int64
+}
+
 type EntryTag struct {
 	EntryID  int64
 	TagID    int64
@@ -254,6 +276,14 @@ type Setting struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type SyncHost struct {
+	ID        int64
+	Kind      string
+	Name      string
+	BaseUrl   string
+	CreatedAt int64
 }
 
 type Tag struct {
