@@ -114,7 +114,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 - [x] **5.5 Melden & Moderations-Warteschlange** (Gründe, Status, Aktionen: ausblenden, löschen, verwerfen).
 - [x] **5.6 Kategorie-Vorschläge** mit kleiner Diskussion; Admin nimmt an/lehnt ab.
 - [x] **5.7 Ähnliche Einträge** (gleiche Kategorie + Tag-Überschneidung).
-- [ ] **5.8 Statistiken** (Views mit einfacher Bot-/Duplikat-Filterung, Downloads, Favoriten; Stats-Seite mit serverseitigem SVG-Diagramm).
+- [x] **5.8 Statistiken** (Views mit einfacher Bot-/Duplikat-Filterung, Downloads, Favoriten; Stats-Seite mit serverseitigem SVG-Diagramm).
   - DoD Phase 5: Tests für Rechte und Kernlogik jeder Funktion.
 - [ ] **5.9 Phasen-Review 5.**
 

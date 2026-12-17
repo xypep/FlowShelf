@@ -1665,8 +1665,9 @@ mark {
 
 /* ---------- Stats ---------- */
 
-/* Headline numbers: four side by side, two by two on narrow screens. */
-.stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5); }
+/* Headline numbers: five side by side; three above two on tablets; two by
+   two on phones, where the last one takes the whole row. */
+.stat-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-5); }
 .stat-tile {
   display: flex;
   flex-direction: column;
@@ -1722,6 +1723,15 @@ mark {
 /* The same numbers as a table, for touch screens and screen readers. */
 .chart-table { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-item); }
 .chart-table .table th { position: sticky; top: 0; }
+/* Four columns on a phone: the day stays on one line, the numbers move
+   closer together instead. */
+.chart-table .table td:first-child { white-space: nowrap; }
+@media (max-width: 639px) {
+  .chart-table .table th, .chart-table .table td { padding-inline: var(--space-3); }
+}
+@media (max-width: 359px) {
+  .chart-table .table th, .chart-table .table td { padding-inline: var(--space-1); font-size: var(--fs-sm); }
+}
 
 .shares { display: flex; flex-direction: column; gap: 18px; margin-left: 0; padding: 0; list-style: none; }
 .share { display: flex; flex-direction: column; gap: 6px; }
@@ -1736,10 +1746,15 @@ mark {
 @media (hover: hover) and (pointer: fine) {
   .stats-entry:hover { text-decoration: underline; }
 }
-@media (max-width: 900px) {
-  .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+@media (max-width: 1100px) {
+  .stat-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); }
+  .stat-tile { grid-column: span 2; }
+  .stat-tile:nth-child(n+4) { grid-column: span 3; }
 }
 @media (max-width: 639px) {
+  .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-tile, .stat-tile:nth-child(n+4) { grid-column: auto; }
+  .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .chart-plot { height: 150px; aspect-ratio: auto; }
   .stat-tile { padding: var(--space-4); }
   .stat-tile dd { font-size: var(--fs-xl); }

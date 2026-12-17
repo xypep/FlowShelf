@@ -37,6 +37,7 @@ import (
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/users"
+	"github.com/xypep/flowshelf/internal/visits"
 	"github.com/xypep/flowshelf/internal/youtube"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
@@ -65,6 +66,7 @@ type Server struct {
 	images       *images.Service
 	thumbs       *youtube.Thumbnails
 	limits       *limits
+	views        *visits.Recent
 	log          *slog.Logger
 
 	setupDone atomic.Bool // true once the first admin exists
@@ -116,6 +118,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		images:       imageService,
 		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
 		limits:       newLimits(),
+		views:        visits.NewRecent(viewWindow, viewMemory),
 		log:          logger,
 	}
 }

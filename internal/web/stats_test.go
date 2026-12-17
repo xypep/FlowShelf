@@ -26,6 +26,13 @@ func used(t *testing.T, srv *Server, entry int64, ago int, views, downloads int)
 		entry, statsDay(ago), views, downloads)
 }
 
+// kept makes a member keep an entry as a favorite since a day in the past.
+func kept(t *testing.T, srv *Server, username string, entry int64, ago int) {
+	t.Helper()
+	sqlExec(t, srv, `INSERT INTO favorites (user_id, entry_id, created_at) SELECT id, ?, ? FROM users WHERE username = ?`,
+		entry, time.Now().UTC().AddDate(0, 0, -ago).Unix(), username)
+}
+
 // stored gives an entry a file of the given size.
 func stored(t *testing.T, srv *Server, entry int64, name string, size int64) {
 	t.Helper()
@@ -76,7 +83,8 @@ func TestStatsOfAnEmptyInstance(t *testing.T) {
 	srv := newTestServer(t)
 	body := adminClient(t, srv).get("/stats").Body.String()
 	want := []string{
-		"Entries=0 (none new in 14 days)", "Views=0 (last 14 days)", "Downloads=0 (last 14 days)", "Storage=0 B (nothing stored yet)",
+		"Entries=0 (none new in 14 days)", "Views=0 (last 14 days)", "Downloads=0 (last 14 days)",
+		"Favorites=0 (none new in 14 days)", "Storage=0 B (nothing stored yet)",
 	}
 	if got := statsTiles(body); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("tiles = %q, want %q", got, want)
@@ -114,6 +122,10 @@ func TestStatsNumbers(t *testing.T) {
 	used(t, srv, synth, 2, 34, 1)
 	used(t, srv, synth, 10, 500, 100)
 	used(t, srv, iron, 40, 9000, 900)
+	kept(t, srv, "olga", iron, 2)
+	kept(t, srv, "vera", iron, 4)
+	kept(t, srv, "mona", iron, 40)
+	kept(t, srv, "vera", synth, 10)
 	stored(t, srv, iron, "farm.zip", 3<<20)
 	stored(t, srv, synth, "music.zip", 1<<20)
 	stored(t, srv, draft, "draft.zip", 4<<20)
@@ -121,7 +133,8 @@ func TestStatsNumbers(t *testing.T) {
 	admin := adminClient(t, srv)
 	body := admin.get("/stats").Body.String()
 	want := []string{
-		"Entries=2 (+1 in 14 days)", "Views=1,774 (last 14 days)", "Downloads=133 (last 14 days)", "Storage=8 MB (in 3 files)",
+		"Entries=2 (+1 in 14 days)", "Views=1,774 (last 14 days)", "Downloads=133 (last 14 days)",
+		"Favorites=4 (+3 in 14 days)", "Storage=8 MB (in 3 files)",
 	}
 	if got := statsTiles(body); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("14 days: tiles = %q, want %q", got, want)
@@ -140,7 +153,8 @@ func TestStatsNumbers(t *testing.T) {
 		`<title>` + day(3) + `: 0 views</title>`,
 		`role="img" aria-label="Views per day from ` + day(13) + ` to ` + day(0) + `, between 0 and 1,234, most on ` + day(2) + `"`,
 		// The same numbers as a table.
-		`<td><time datetime="` + statsDay(2) + `">` + day(2) + `</time></td><td class="num">1,234</td><td class="num">31</td>`,
+		`<td><time datetime="` + statsDay(2) + `">` + day(2) + `</time></td><td class="num">1,234</td><td class="num">31</td><td class="num">1</td>`,
+		`<td><time datetime="` + statsDay(3) + `">` + day(3) + `</time></td><td class="num">0</td><td class="num">0</td><td class="num">0</td>`,
 		// Storage by top-level category, largest first.
 		`<span class="share-name">Games</span> <span class="share-size num">7 MB</span>`,
 		`<span class="share-name">Music</span> <span class="share-size num">1 MB</span>`,
@@ -156,14 +170,15 @@ func TestStatsNumbers(t *testing.T) {
 	}
 	// Top entries: most viewed first, whatever their visibility; names are escaped.
 	rows := regexp.MustCompile(`<a class="cell-title stats-entry" href="(/e/\d+)">([^<]*)</a></td><td data-label="Category">([^<]*)</td>`+
-		`<td class="num" data-label="Views">([^<]*)</td><td class="num" data-label="Downloads">([^<]*)</td>`).FindAllStringSubmatch(body, -1)
+		`<td class="num" data-label="Views">([^<]*)</td><td class="num" data-label="Downloads">([^<]*)</td>`+
+		`<td class="num" data-label="Favorites">([^<]*)</td>`).FindAllStringSubmatch(body, -1)
 	var top []string
 	for _, m := range rows {
 		top = append(top, strings.Join(m[1:], " | "))
 	}
 	wantTop := []string{
-		fmt.Sprintf("/e/%d | Iron Farm | Games / Farms | 1,240 | 32", iron),
-		fmt.Sprintf("/e/%d | Synthwave &lt;Pack&gt; | Music | 534 | 101", synth),
+		fmt.Sprintf("/e/%d | Iron Farm | Games / Farms | 1,240 | 32 | 2", iron),
+		fmt.Sprintf("/e/%d | Synthwave &lt;Pack&gt; | Music | 534 | 101 | 1", synth),
 	}
 	if strings.Join(top, "\n") != strings.Join(wantTop, "\n") {
 		t.Errorf("top entries = %q, want %q", top, wantTop)
@@ -175,7 +190,8 @@ func TestStatsNumbers(t *testing.T) {
 
 	week := admin.get("/stats?days=7").Body.String()
 	want = []string{
-		"Entries=2 (+1 in 7 days)", "Views=1,274 (last 7 days)", "Downloads=33 (last 7 days)", "Storage=8 MB (in 3 files)",
+		"Entries=2 (+1 in 7 days)", "Views=1,274 (last 7 days)", "Downloads=33 (last 7 days)",
+		"Favorites=4 (+2 in 7 days)", "Storage=8 MB (in 3 files)",
 	}
 	if got := statsTiles(week); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("7 days: tiles = %q, want %q", got, want)
@@ -187,7 +203,7 @@ func TestStatsNumbers(t *testing.T) {
 		t.Error("7 days: top entries do not count the week only")
 	}
 	quarter := admin.get("/stats?days=90").Body.String()
-	if got := statsTiles(quarter); len(got) != 4 || got[1] != "Views=10,774 (last 90 days)" {
+	if got := statsTiles(quarter); len(got) != 5 || got[1] != "Views=10,774 (last 90 days)" || got[3] != "Favorites=4 (+4 in 90 days)" {
 		t.Errorf("90 days: tiles = %q", got)
 	}
 }

@@ -48,6 +48,7 @@ templ StatsPage(p Page, v StatsView) {
 										<th scope="col">Day</th>
 										<th scope="col" class="num">Views</th>
 										<th scope="col" class="num">Downloads</th>
+										<th scope="col" class="num">Favorites</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -56,6 +57,7 @@ templ StatsPage(p Page, v StatsView) {
 											<td><time datetime={ day.ISO() }>{ day.Label() }</time></td>
 											<td class="num">{ FormatNumber(day.Views) }</td>
 											<td class="num">{ FormatNumber(day.Downloads) }</td>
+											<td class="num">{ FormatNumber(day.Favorites) }</td>
 										</tr>
 									}
 								</tbody>
@@ -107,6 +109,7 @@ templ StatsPage(p Page, v StatsView) {
 								<th scope="col">Category</th>
 								<th scope="col" class="num">Views</th>
 								<th scope="col" class="num">Downloads</th>
+								<th scope="col" class="num">Favorites</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -116,6 +119,7 @@ templ StatsPage(p Page, v StatsView) {
 									<td data-label="Category">{ entry.Category }</td>
 									<td class="num" data-label="Views">{ FormatNumber(entry.Views) }</td>
 									<td class="num" data-label="Downloads">{ FormatNumber(entry.Downloads) }</td>
+									<td class="num" data-label="Favorites">{ FormatNumber(entry.Favorites) }</td>
 								</tr>
 							}
 						</tbody>

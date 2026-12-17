@@ -40,11 +40,13 @@ func ValidRange(days int) int {
 	return DefaultRange
 }
 
-// Day is the use of the instance on one day (UTC).
+// Day is the use of the instance on one day (UTC). Favorites are those
+// added on the day and still kept: taking a favorite back removes it.
 type Day struct {
 	Date      time.Time
 	Views     int64
 	Downloads int64
+	Favorites int64
 }
 
 // CategoryStorage is the size of the files filed in a top-level category
@@ -54,13 +56,15 @@ type CategoryStorage struct {
 	Bytes int64
 }
 
-// TopEntry is one of the most viewed entries of the period.
+// TopEntry is one of the most viewed entries of the period, with what
+// happened to it in the period.
 type TopEntry struct {
 	ID        int64
 	Title     string
 	Category  *categories.Node
 	Views     int64
 	Downloads int64
+	Favorites int64
 }
 
 // Overview is everything the statistics page shows.
@@ -74,6 +78,10 @@ type Overview struct {
 	// Views and Downloads are the sums of the period.
 	Views     int64
 	Downloads int64
+	// Favorites counts what members keep as a favorite right now;
+	// NewFavorites those added in the period.
+	Favorites    int64
+	NewFavorites int64
 	// PerDay has one item per day of the period, oldest first, days
 	// without use included.
 	PerDay []Day
@@ -123,6 +131,10 @@ func (s *Service) Overview(ctx context.Context, subject authz.Subject, days int)
 	for _, day := range out.PerDay {
 		out.Views += day.Views
 		out.Downloads += day.Downloads
+		out.NewFavorites += day.Favorites
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM favorites`).Scan(&out.Favorites); err != nil {
+		return Overview{}, fmt.Errorf("count favorites: %w", err)
 	}
 	totals, err := s.q.BlobTotals(ctx)
 	if err != nil {
@@ -164,11 +176,42 @@ func (s *Service) perDay(ctx context.Context, first time.Time, days int) ([]Day,
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read daily statistics: %w", err)
 	}
+	favorites, err := s.favoritesPerDay(ctx, first)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Day, days)
 	for i := range out {
 		date := first.AddDate(0, 0, i)
-		out[i] = byDay[date.Format(dayLayout)]
+		name := date.Format(dayLayout)
+		out[i] = byDay[name]
 		out[i].Date = date
+		out[i].Favorites = favorites[name]
+	}
+	return out, nil
+}
+
+// favoritesPerDay counts the favorites added since first by the day (UTC)
+// they were added.
+func (s *Service) favoritesPerDay(ctx context.Context, first time.Time) (map[string]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT strftime('%Y-%m-%d', created_at, 'unixepoch'), COUNT(*)
+		FROM favorites WHERE created_at >= ? GROUP BY 1`, first.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("read favorites by day: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var day string
+		var n int64
+		if err := rows.Scan(&day, &n); err != nil {
+			return nil, fmt.Errorf("read favorites by day: %w", err)
+		}
+		out[day] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read favorites by day: %w", err)
 	}
 	return out, nil
 }
@@ -223,12 +266,13 @@ func (s *Service) storage(ctx context.Context, tree *categories.Tree) ([]Categor
 // ties. Entries nobody opened or downloaded in the period stay out.
 func (s *Service) top(ctx context.Context, tree *categories.Tree, first time.Time) ([]TopEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT e.id, e.title, e.category_id, SUM(s.views) AS v, SUM(s.downloads) AS d
+		SELECT e.id, e.title, e.category_id, SUM(s.views) AS v, SUM(s.downloads) AS d,
+		       (SELECT COUNT(*) FROM favorites f WHERE f.entry_id = e.id AND f.created_at >= ?)
 		FROM entry_daily_stats s JOIN entries e ON e.id = s.entry_id
 		WHERE s.day >= ?
 		GROUP BY e.id HAVING v + d > 0
 		ORDER BY v DESC, d DESC, e.id
-		LIMIT ?`, first.Format(dayLayout), topEntries)
+		LIMIT ?`, first.Unix(), first.Format(dayLayout), topEntries)
 	if err != nil {
 		return nil, fmt.Errorf("rank entries: %w", err)
 	}
@@ -237,7 +281,7 @@ func (s *Service) top(ctx context.Context, tree *categories.Tree, first time.Tim
 	for rows.Next() {
 		var entry TopEntry
 		var categoryID int64
-		if err := rows.Scan(&entry.ID, &entry.Title, &categoryID, &entry.Views, &entry.Downloads); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Title, &categoryID, &entry.Views, &entry.Downloads, &entry.Favorites); err != nil {
 			return nil, fmt.Errorf("rank entries: %w", err)
 		}
 		entry.Category = tree.ByID(categoryID)

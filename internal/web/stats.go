@@ -25,10 +25,13 @@ func statsView(o stats.Overview) templates.StatsView {
 	view := templates.StatsView{
 		Days: o.Days, Ranges: statsRanges(o.Days),
 		Entries: o.Entries, NewEntries: o.NewEntries, Views: o.Views, Downloads: o.Downloads,
+		Favorites: o.Favorites, NewFavorites: o.NewFavorites,
 		StoredFiles: o.StoredFiles, StoredBytes: o.StoredBytes,
 	}
 	for _, day := range o.PerDay {
-		view.Chart.Days = append(view.Chart.Days, templates.ChartDay{Date: day.Date, Views: day.Views, Downloads: day.Downloads})
+		view.Chart.Days = append(view.Chart.Days, templates.ChartDay{
+			Date: day.Date, Views: day.Views, Downloads: day.Downloads, Favorites: day.Favorites,
+		})
 	}
 	var filed int64
 	for _, share := range o.Storage {
@@ -42,6 +45,7 @@ func statsView(o stats.Overview) templates.StatsView {
 	for _, entry := range o.Top {
 		row := templates.StatsEntry{
 			Title: entry.Title, URL: templates.EntryURL(entry.ID), Views: entry.Views, Downloads: entry.Downloads,
+			Favorites: entry.Favorites,
 		}
 		if entry.Category != nil {
 			row.Category = categoryPath(entry.Category)

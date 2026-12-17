@@ -647,7 +647,7 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 	// A draft is seen by its owner and moderators only: nobody to report it.
 	view.CanReport = authz.Can(who, authz.ReportContent) && who.UserID != entry.OwnerID && entry.Published()
 	view.Crumbs = entryCrumbs(entry)
-	if status == http.StatusOK && !samePage && countsAsView(r, entry) {
+	if status == http.StatusOK && !samePage && s.countsAsView(r, entry) {
 		// Looking at the next picture is not another visit. A counter
 		// that cannot be written must not hide the page.
 		if err := s.entries.CountView(r.Context(), entry.ID); err != nil {

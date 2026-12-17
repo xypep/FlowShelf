@@ -20,6 +20,9 @@ type client struct {
 	remoteAddr string
 }
 
+// testBrowser is what the test client calls itself unless a test says otherwise.
+const testBrowser = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
 func newClient(t *testing.T, h http.Handler) *client {
 	t.Helper()
 	return &client{t: t, h: h, cookies: map[string]*http.Cookie{}}
@@ -29,6 +32,10 @@ func (c *client) do(req *http.Request) *httptest.ResponseRecorder {
 	c.t.Helper()
 	if c.remoteAddr != "" {
 		req.RemoteAddr = c.remoteAddr
+	}
+	// A request without a User-Agent comes from a program, not a browser.
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", testBrowser)
 	}
 	for _, cookie := range c.cookies {
 		req.AddCookie(cookie)

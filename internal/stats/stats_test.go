@@ -93,6 +93,14 @@ func (f *fixture) used(entry int64, ago int, views, downloads int64) {
 		entry, today.AddDate(0, 0, -ago).Format(dayLayout), views, downloads)
 }
 
+// kept makes a member keep an entry as a favorite since the given moment.
+func (f *fixture) kept(user, entry int64, since time.Time) {
+	f.t.Helper()
+	f.exec(`INSERT OR IGNORE INTO users (id, username, password_hash, status, role, created_at, updated_at)
+		VALUES (?, ?, 'x', 'active', ?, 1, 1)`, user, fmt.Sprintf("member%d", user), store.RoleViewer)
+	f.exec(`INSERT INTO favorites (user_id, entry_id, created_at) VALUES (?, ?, ?)`, user, entry, since.Unix())
+}
+
 func (f *fixture) overview(days int) Overview {
 	f.t.Helper()
 	out, err := f.svc.Overview(ctx, admin, days)
@@ -132,7 +140,8 @@ func TestOverviewOfAnEmptyInstance(t *testing.T) {
 	if out.Days != 7 || len(out.PerDay) != 7 {
 		t.Fatalf("days = %d with %d items, want 7 and 7", out.Days, len(out.PerDay))
 	}
-	if out.Entries != 0 || out.NewEntries != 0 || out.Views != 0 || out.Downloads != 0 || out.StoredBytes != 0 || out.StoredFiles != 0 {
+	if out.Entries != 0 || out.NewEntries != 0 || out.Views != 0 || out.Downloads != 0 ||
+		out.Favorites != 0 || out.NewFavorites != 0 || out.StoredBytes != 0 || out.StoredFiles != 0 {
 		t.Errorf("totals of an empty instance: %+v", out)
 	}
 	if len(out.Storage) != 0 || len(out.Top) != 0 {
@@ -184,6 +193,50 @@ func TestOverviewCountsThePeriod(t *testing.T) {
 	}
 	if other := f.overview(30); other.Days != 14 {
 		t.Errorf("a period not on offer gives %d days, want 14", other.Days)
+	}
+}
+
+func TestOverviewFavorites(t *testing.T) {
+	f := newFixture(t)
+	f.entry(1, 2, "Iron Farm", today.AddDate(0, 0, -40))
+	f.entry(2, 3, "Synthwave Pack", today.AddDate(0, 0, -3))
+	f.entry(3, 1, "Draft", time.Time{})
+	f.used(1, 0, 5, 0)
+	f.used(2, 0, 9, 0)
+	// Today, the first second of the week, the last second before it, long ago.
+	f.kept(2, 1, today.Add(11*time.Hour))
+	f.kept(3, 1, today.AddDate(0, 0, -6))
+	f.kept(4, 1, today.AddDate(0, 0, -6).Add(-time.Second))
+	f.kept(5, 1, today.AddDate(0, 0, -60))
+	f.kept(2, 2, today.Add(time.Hour))
+	// A favorite on a draft is still a favorite.
+	f.kept(1, 3, today.AddDate(0, 0, -1))
+
+	week := f.overview(7)
+	if week.Favorites != 6 || week.NewFavorites != 4 {
+		t.Errorf("7 days: %d favorites, %d new, want 6 and 4", week.Favorites, week.NewFavorites)
+	}
+	var perDay []int64
+	for _, day := range week.PerDay {
+		perDay = append(perDay, day.Favorites)
+	}
+	if want := []int64{1, 0, 0, 0, 0, 1, 2}; !reflect.DeepEqual(perDay, want) {
+		t.Errorf("favorites per day = %v, want %v", perDay, want)
+	}
+	var top []string
+	for _, entry := range week.Top {
+		top = append(top, fmt.Sprintf("%s %d", entry.Title, entry.Favorites))
+	}
+	if want := []string{"Synthwave Pack 1", "Iron Farm 2"}; !reflect.DeepEqual(top, want) {
+		t.Errorf("favorites of the top entries = %v, want %v", top, want)
+	}
+	if fortnight := f.overview(14); fortnight.Favorites != 6 || fortnight.NewFavorites != 5 {
+		t.Errorf("14 days: %d favorites, %d new, want 6 and 5", fortnight.Favorites, fortnight.NewFavorites)
+	}
+	// Taking a favorite back takes it out of the numbers.
+	f.exec(`DELETE FROM favorites WHERE user_id = 2`)
+	if week := f.overview(7); week.Favorites != 4 || week.NewFavorites != 2 {
+		t.Errorf("after two were taken back: %d favorites, %d new, want 4 and 2", week.Favorites, week.NewFavorites)
 	}
 }
 

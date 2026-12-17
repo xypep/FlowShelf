@@ -74,6 +74,7 @@ type StatsEntry struct {
 	Category  string
 	Views     int64
 	Downloads int64
+	Favorites int64
 }
 
 // StatsView is the data of the statistics page.
@@ -84,6 +85,10 @@ type StatsView struct {
 	NewEntries int
 	Views      int64
 	Downloads  int64
+	// Favorites are those kept right now, NewFavorites those added in
+	// the period.
+	Favorites    int64
+	NewFavorites int64
 	// StoredFiles and StoredBytes say what the disk holds.
 	StoredFiles int64
 	StoredBytes int64
@@ -102,18 +107,21 @@ type StatsTile struct {
 // Tiles are the headline numbers, in the order they are shown.
 func (v StatsView) Tiles() []StatsTile {
 	period := "last " + strconv.Itoa(v.Days) + " days"
-	added := "none new in " + strconv.Itoa(v.Days) + " days"
-	if v.NewEntries > 0 {
-		added = "+" + FormatNumber(int64(v.NewEntries)) + " in " + strconv.Itoa(v.Days) + " days"
+	added := func(n int64) string {
+		if n == 0 {
+			return "none new in " + strconv.Itoa(v.Days) + " days"
+		}
+		return "+" + FormatNumber(n) + " in " + strconv.Itoa(v.Days) + " days"
 	}
 	stored := "nothing stored yet"
 	if v.StoredFiles > 0 {
 		stored = "in " + FormatNumber(v.StoredFiles) + " " + pluralWord(v.StoredFiles, "file", "files")
 	}
 	return []StatsTile{
-		{Label: "Entries", Value: FormatNumber(int64(v.Entries)), Note: added},
+		{Label: "Entries", Value: FormatNumber(int64(v.Entries)), Note: added(int64(v.NewEntries))},
 		{Label: "Views", Value: FormatNumber(v.Views), Note: period},
 		{Label: "Downloads", Value: FormatNumber(v.Downloads), Note: period},
+		{Label: "Favorites", Value: FormatNumber(v.Favorites), Note: added(v.NewFavorites)},
 		{Label: "Storage", Value: FormatBytes(v.StoredBytes), Note: stored},
 	}
 }
@@ -135,6 +143,7 @@ type ChartDay struct {
 	Date      time.Time
 	Views     int64
 	Downloads int64
+	Favorites int64
 }
 
 // Label names the day: "Dec 2".

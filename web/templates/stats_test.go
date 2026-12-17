@@ -31,18 +31,23 @@ func TestStatsURL(t *testing.T) {
 }
 
 func TestStatsTiles(t *testing.T) {
-	view := StatsView{Days: 14, Entries: 2030, NewEntries: 46, Views: 24900, Downloads: 5312, StoredFiles: 1, StoredBytes: 3 << 30}
+	view := StatsView{
+		Days: 14, Entries: 2030, NewEntries: 46, Views: 24900, Downloads: 5312,
+		Favorites: 1204, NewFavorites: 31, StoredFiles: 1, StoredBytes: 3 << 30,
+	}
 	want := []StatsTile{
 		{"Entries", "2,030", "+46 in 14 days"},
 		{"Views", "24,900", "last 14 days"},
 		{"Downloads", "5,312", "last 14 days"},
+		{"Favorites", "1,204", "+31 in 14 days"},
 		{"Storage", "3 GB", "in 1 file"},
 	}
 	if got := view.Tiles(); !reflect.DeepEqual(got, want) {
 		t.Errorf("tiles = %+v, want %+v", got, want)
 	}
 	quiet := StatsView{Days: 7}.Tiles()
-	if quiet[0].Note != "none new in 7 days" || quiet[3].Note != "nothing stored yet" || quiet[3].Value != "0 B" {
+	if len(quiet) != 5 || quiet[0].Note != "none new in 7 days" || quiet[3].Value != "0" || quiet[3].Note != "none new in 7 days" ||
+		quiet[4].Note != "nothing stored yet" || quiet[4].Value != "0 B" {
 		t.Errorf("tiles of an empty instance = %+v", quiet)
 	}
 }

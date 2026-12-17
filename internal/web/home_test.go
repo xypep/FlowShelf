@@ -3,11 +3,14 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/visits"
 )
 
 // sqlExec runs a statement for things that get proper actions in later
@@ -401,8 +404,9 @@ func TestEntryPageCountsViews(t *testing.T) {
 		{"a member", func() int { return signedIn(t, srv, "vera").get(page).Code }, 1},
 		{"a visitor", func() int { return newClient(t, srv.Handler()).get(page).Code }, 2},
 		{"the owner", func() int { return signedIn(t, srv, "ulli").get(page).Code }, 2},
-		{"a browser fetching ahead", func() int { return signedIn(t, srv, "vera").get(page, "Sec-Purpose", "prefetch;prerender").Code }, 2},
-		{"an older browser fetching ahead", func() int { return signedIn(t, srv, "vera").get(page, "Purpose", "prefetch").Code }, 2},
+		// Olga has not been counted yet, so only the purpose keeps these out.
+		{"a browser fetching ahead", func() int { return signedIn(t, srv, "olga").get(page, "Sec-Purpose", "prefetch;prerender").Code }, 2},
+		{"an older browser fetching ahead", func() int { return signedIn(t, srv, "olga").get(page, "Purpose", "prefetch").Code }, 2},
 		{"staff", func() int { return signedIn(t, srv, "mona").get(page).Code }, 3},
 	}
 	for _, step := range steps {
@@ -441,5 +445,71 @@ func TestEntryPageCountsViews(t *testing.T) {
 	// The home page shows the number.
 	if body := signedIn(t, srv, "vera").get("/").Body.String(); !strings.Contains(body, `<span class="num">3 views</span>`) {
 		t.Error("the card does not show the views")
+	}
+}
+
+func TestEntryPageCountsAVisitorOnce(t *testing.T) {
+	srv := newTestServer(t, publicAccess)
+	cast(t, srv)
+	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
+	id := addEntry(t, srv, "ulli", games, "Farm", store.EntryPublic, true)
+	other := addEntry(t, srv, "ulli", games, "Mine", store.EntryPublic, true)
+	page := entryURL(id, "")
+	from := func(addr string) *client {
+		c := newClient(t, srv.Handler())
+		c.remoteAddr = addr
+		return c
+	}
+	const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+	vera := signedIn(t, srv, "vera")
+	home, cafe := from("203.0.113.7:4000"), from("198.51.100.9:4000")
+
+	steps := []struct {
+		name    string
+		visit   func() int
+		counted int
+	}{
+		{"a member", func() int { return vera.get(page).Code }, 1},
+		{"the same member again", func() int { return vera.get(page).Code }, 1},
+		{"the same member on another device", func() int { return signedIn(t, srv, "vera").get(page, "User-Agent", chrome).Code }, 1},
+		{"another member", func() int { return signedIn(t, srv, "olga").get(page).Code }, 2},
+		{"a visitor", func() int { return home.get(page).Code }, 3},
+		{"the same visitor again", func() int { return home.get(page).Code }, 3},
+		{"the same visitor from another port", func() int { return from("203.0.113.7:5123").get(page).Code }, 3},
+		{"another browser at the same address", func() int { return home.get(page, "User-Agent", chrome).Code }, 4},
+		{"the same browser at another address", func() int { return cafe.get(page).Code }, 5},
+		{"a search engine", func() int {
+			return cafe.get(page, "User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)").Code
+		}, 5},
+		{"a link preview", func() int { return from("192.0.2.4:1").get(page, "User-Agent", "WhatsApp/2.23.20.0").Code }, 5},
+		{"a command line", func() int { return from("192.0.2.5:1").get(page, "User-Agent", "curl/8.5.0").Code }, 5},
+		{"a program that does not say what it is", func() int {
+			req := httptest.NewRequest(http.MethodGet, page, nil)
+			req.RemoteAddr = "192.0.2.6:1"
+			rec := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec, req)
+			return rec.Code
+		}, 5},
+	}
+	for _, step := range steps {
+		if code := step.visit(); code != http.StatusOK {
+			t.Fatalf("%s: status %d", step.name, code)
+		}
+		if views, days := viewsOf(t, srv, id); views != step.counted || days != step.counted {
+			t.Errorf("after %s: %d views (%d in the statistics), want %d", step.name, views, days, step.counted)
+		}
+	}
+	// Having seen one entry does not use up the view of another.
+	vera.get(entryURL(other, ""))
+	vera.get(entryURL(other, ""))
+	if views, _ := viewsOf(t, srv, other); views != 1 {
+		t.Errorf("the other entry: %d views, want 1", views)
+	}
+	// Once the time is over, coming back is a view again.
+	srv.views = visits.NewRecent(time.Nanosecond, 10)
+	vera.get(page)
+	vera.get(page)
+	if views, _ := viewsOf(t, srv, id); views != 7 {
+		t.Errorf("after the time was over: %d views, want 7", views)
 	}
 }

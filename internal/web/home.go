@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/entries"
+	"github.com/xypep/flowshelf/internal/visits"
 	"github.com/xypep/flowshelf/web/templates"
 )
 
@@ -223,14 +225,39 @@ func (s *Server) handleRandom(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, templates.EntryURL(id), http.StatusSeeOther)
 }
 
+// Views are counted once per visitor and entry within viewWindow; the server
+// remembers at most viewMemory such visits (a few MB), and only as salted
+// hashes that are gone after a restart.
+const (
+	viewWindow = time.Hour
+	viewMemory = 50_000
+)
+
 // countsAsView decides which visits of an entry page count as a view: the
-// entry is published, the visitor is not its owner, and a person is
-// looking – not a browser fetching the page ahead of a click.
-func countsAsView(r *http.Request, entry entries.Entry) bool {
+// entry is published, the visitor is not its owner, a person is looking –
+// not a program or a browser fetching the page ahead of a click – and the
+// same visitor has not been counted for this entry within viewWindow.
+func (s *Server) countsAsView(r *http.Request, entry entries.Entry) bool {
 	who := subject(r)
 	if !entry.Published() || (who.SignedIn() && who.UserID == entry.OwnerID) {
 		return false
 	}
 	purpose := strings.ToLower(r.Header.Get("Sec-Purpose") + " " + r.Header.Get("Purpose"))
-	return !strings.Contains(purpose, "prefetch") && !strings.Contains(purpose, "prerender")
+	if strings.Contains(purpose, "prefetch") || strings.Contains(purpose, "prerender") {
+		return false
+	}
+	if visits.IsBot(r.UserAgent()) {
+		return false
+	}
+	return s.views.First(s.viewer(r), entry.ID)
+}
+
+// viewer names who is looking, for counting views: a member by account,
+// everyone else by address and browser, so two people behind one router
+// are told apart as far as that is possible without a cookie.
+func (s *Server) viewer(r *http.Request) string {
+	if id := identity(r); id != nil {
+		return "u:" + strconv.FormatInt(id.User.ID, 10)
+	}
+	return "a:" + s.clientIP(r) + "|" + r.UserAgent()
 }
