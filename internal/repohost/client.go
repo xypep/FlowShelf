@@ -6,23 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/xypep/flowshelf/internal/netguard"
 )
 
 // maxAnswer bounds a JSON answer; file contents are streamed, not read
 // through this limit.
 const maxAnswer = 8 << 20
-
-// maxRedirects is how often one request may be sent on.
-const maxRedirects = 5
 
 // client sends the requests of one Host.
 type client struct {
@@ -57,61 +54,10 @@ func newClient(base string, o Options) *client {
 // guard a crafted link could make this server fetch from the network it
 // sits in. The host an admin configured may be local: a Forgejo on the LAN
 // is a normal thing to have.
-func guardedClient(host string) *http.Client {
-	allowed := map[string]bool{strings.ToLower(host): true}
-	// Behind an outgoing proxy every connection goes to the proxy, which
-	// then decides what can be reached.
-	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
-		if u, err := url.Parse(os.Getenv(name)); err == nil && u.Hostname() != "" {
-			allowed[strings.ToLower(u.Hostname())] = true
-		}
-	}
-	dialer := &net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-		name, port, err := net.SplitHostPort(address)
-		if err != nil {
-			return nil, err
-		}
-		addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", name)
-		if err != nil {
-			return nil, err
-		}
-		trusted := allowed[strings.ToLower(name)]
-		var lastErr error = fmt.Errorf("%w: %s", ErrRefused, name)
-		for _, addr := range addrs {
-			if !trusted && !public(addr) {
-				continue
-			}
-			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(addr.Unmap().String(), port))
-			if err == nil {
-				return conn, nil
-			}
-			lastErr = err
-		}
-		return nil, lastErr
-	}
-	transport.ResponseHeaderTimeout = 30 * time.Second
-	transport.MaxIdleConnsPerHost = 2
-	return &http.Client{
-		Transport: transport,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= maxRedirects {
-				return errors.New("the host sent the request on too many times")
-			}
-			return nil
-		},
-	}
-}
-
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+func guardedClient(host string) *http.Client { return netguard.Client(host) }
 
 // public reports whether an address belongs to the open internet.
-func public(addr netip.Addr) bool {
-	addr = addr.Unmap()
-	return addr.IsValid() && !addr.IsLoopback() && !addr.IsPrivate() && !addr.IsLinkLocalUnicast() &&
-		!addr.IsLinkLocalMulticast() && !addr.IsMulticast() && !addr.IsUnspecified() && !cgnat.Contains(addr)
-}
+func public(addr netip.Addr) bool { return netguard.Public(addr) }
 
 // request sends a GET. The token only ever goes to the host itself; Go
 // drops it again should the host send the request on to another domain.

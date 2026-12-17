@@ -6,6 +6,9 @@ import "strconv"
 // entry form next to a pasted text.
 const SmartImportPath = "/entries/new/smart"
 
+// URLImportPath reads a web page into the smart import tab.
+const URLImportPath = "/entries/new/url"
+
 // SmartPanel is the source side of the smart import page.
 type SmartPanel struct {
 	// Text is the pasted text.
@@ -21,6 +24,12 @@ type SmartPanel struct {
 	Read bool
 	// Error is a problem with the text itself, such as its length.
 	Error string
+
+	// PageURL is the address of a web page to read; PageError what went
+	// wrong reading it; Page the title of the page that was read.
+	PageURL   string
+	PageError string
+	Page      string
 }
 
 // SmartSegment is a piece of the pasted text. Field is the label of the
@@ -39,11 +48,15 @@ type SmartTarget struct {
 
 // Outcome says what reading the text did.
 func (s SmartPanel) Outcome() string {
+	read := ""
+	if s.Page != "" {
+		read = "Read “" + s.Page + "”. "
+	}
 	switch s.Found {
 	case 0:
-		return "No fields recognised. The text is in the description; select parts of it to fill in fields."
+		return read + "No fields recognised. The text is in the description; select parts of it to fill in fields."
 	case 1:
-		return "1 field filled in. Check it before you save."
+		return read + "1 field filled in. Check it before you save."
 	}
-	return strconv.Itoa(s.Found) + " fields filled in. Check them before you save."
+	return read + strconv.Itoa(s.Found) + " fields filled in. Check them before you save."
 }

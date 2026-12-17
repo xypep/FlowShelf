@@ -38,6 +38,7 @@ import (
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/transfer"
 	"github.com/xypep/flowshelf/internal/uploads"
+	"github.com/xypep/flowshelf/internal/urlimport"
 	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/internal/version"
 	"github.com/xypep/flowshelf/internal/visits"
@@ -68,6 +69,7 @@ type Server struct {
 	sync         *reposync.Service
 	transfer     *transfer.Service
 	instance     *transfer.Instance
+	pages        *urlimport.Fetcher
 	files        *storage.Store
 	uploads      *uploads.Service
 	images       *images.Service
@@ -129,6 +131,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		}),
 		transfer:  transfer.NewService(conn, entryService, categoryService, fieldService, uploadService, files),
 		instance:  transfer.NewInstance(conn, files, migrations.FS),
+		pages:     urlimport.New(urlimport.Options{UserAgent: "FlowShelf/" + version.Version + " (link import)"}),
 		syncNudge: make(chan struct{}, 1),
 		files:     files,
 		uploads:   uploadService,
@@ -260,6 +263,8 @@ func (s *Server) Handler() http.Handler {
 				r.Use(s.requirePermission(authz.ImportEntry))
 				r.Get(templates.SmartImportPath, s.handleSmartImportForm)
 				r.Post(templates.SmartImportPath, s.handleSmartSuggest)
+				// Fetching a page costs a request to another site: limited like sync.
+				r.With(s.rateLimit(s.limits.sync, s.keyByVisitor)).Post(templates.URLImportPath, s.handleURLImport)
 				r.Get(templates.EntryImportPath, s.handleEntryImportForm)
 				r.With(s.rateLimit(s.limits.uploads, s.keyByVisitor)).Post(templates.EntryImportPath, s.handleEntryImport)
 			})

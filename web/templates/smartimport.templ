@@ -9,7 +9,8 @@ import "github.com/xypep/flowshelf/web/static"
 templ smartSource(s *SmartPanel) {
 	<section class="panel smart-source stack" aria-labelledby="smart-heading">
 		<h2 id="smart-heading">Paste source text</h2>
-		if s.Read && s.Error == "" {
+		@smartPageField(s)
+		if s.Read && s.Error == "" && s.PageError == "" {
 			<p class="smart-outcome" role="status">{ s.Outcome() }</p>
 		}
 		<div class="smart-tools" data-smart-tools hidden>
@@ -91,6 +92,45 @@ templ SmartToolbar(targets []SmartTarget, oob bool) {
 	>
 		for _, target := range targets {
 			<button class="btn btn-secondary btn-sm" type="button" data-smart-to={ target.ID } hidden>{ target.Label }</button>
+		}
+	</div>
+}
+
+// smartPageField reads a web page into the text: its title, description,
+// author, license and text. Pictures are not fetched.
+templ smartPageField(s *SmartPanel) {
+	<div class={ "field", templ.KV("has-error", s.PageError != "") }>
+		<label for="f-page-url">Web page <span class="optional">(optional)</span></label>
+		<div class="row smart-page-row">
+			<input
+				class="input grow"
+				id="f-page-url"
+				name="page_url"
+				type="url"
+				form="entry-form"
+				value={ s.PageURL }
+				placeholder="https://…"
+				maxlength="2000"
+				{ invalid(s.PageError != "")... }
+				if s.PageError != "" {
+					aria-describedby="f-page-url-hint f-page-url-error"
+				} else {
+					aria-describedby="f-page-url-hint"
+				}
+			/>
+			<button
+				class="btn btn-secondary"
+				type="submit"
+				form="entry-form"
+				formaction={ templ.SafeURL(URLImportPath) }
+				name="action"
+				value="fetch"
+				formnovalidate
+			>Read page</button>
+		</div>
+		<span class="hint" id="f-page-url-hint">Takes title, description, author, license and text from the page. Pictures are not downloaded.</span>
+		if s.PageError != "" {
+			<span class="field-error" id="f-page-url-error">{ s.PageError }</span>
 		}
 	</div>
 }

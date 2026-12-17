@@ -331,6 +331,7 @@ func (s *Server) renderEntryFormWith(w http.ResponseWriter, r *http.Request, sta
 		if smart == nil {
 			smart = &smartState{text: r.PostFormValue("source_text")}
 		}
+		smart.pageURL = r.PostFormValue("page_url")
 		defs, err := s.fieldsOf(r.Context(), tree, who, form.CategoryID)
 		if err != nil {
 			s.serverError(w, r, "load category fields", err)

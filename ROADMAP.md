@@ -149,7 +149,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
   - DoD: Round-Trip-Tests (Export → Import → identischer Inhalt) auf allen 3 Ebenen.
 - [x] **7.2 Smart Import:** Text einfügen → markieren → Feld-Button → Feld befüllt (Vanilla-JS, ca. 30–50 Zeilen); Parser schlägt Zuordnungen vor; Nicht-Erkanntes landet in der Beschreibung. Alles in einem bearbeitbaren Formular, nichts wird ungeprüft gespeichert.
   - DoD: Parser-Unit-Tests mit Beispieltexten (Deutsch + Englisch).
-- [ ] **7.3 URL-Import** über HTML + OpenGraph/schema.org (**kein** Headless-Browser), Felder Quelle/Original-Autor werden befüllt.
+- [x] **7.3 URL-Import** über HTML + OpenGraph/schema.org (**kein** Headless-Browser), Felder Quelle/Original-Autor werden befüllt.
 - [ ] **7.4 Phasen-Review 7.**
 
 ## Phase 8 – Betrieb & Abschluss

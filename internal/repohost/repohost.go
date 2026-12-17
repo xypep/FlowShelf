@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/xypep/flowshelf/internal/netguard"
 )
 
 // Kind names the software a host runs.
@@ -61,7 +63,7 @@ var (
 	ErrTooManyFiles = errors.New("too many files in the folder")
 	// ErrRefused: an address the host pointed to is not one this server
 	// fetches from (see the guard in client.go).
-	ErrRefused = errors.New("address not allowed")
+	ErrRefused = netguard.ErrRefused
 )
 
 // RateLimitError says the host wants no more requests until Until.

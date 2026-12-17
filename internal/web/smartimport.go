@@ -13,6 +13,7 @@ import (
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/smartimport"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/urlimport"
 	"github.com/xypep/flowshelf/web/templates"
 )
 
@@ -23,6 +24,11 @@ type smartState struct {
 	read  bool
 	found int
 	err   string
+	// pageURL is the address of a web page to read, pageErr what went
+	// wrong reading it, page its title.
+	pageURL string
+	pageErr string
+	page    string
 }
 
 // smartRequested reports whether the entry form belongs to the smart
@@ -58,6 +64,38 @@ func (s *Server) handleSmartSuggest(w http.ResponseWriter, r *http.Request) {
 		state.found = applySuggestions(&in, smartimport.Parse(state.text, smartFields(defs)), defs)
 	}
 	s.renderEntryFormWith(w, r, http.StatusOK, formTarget{}, in, refreshProblems(in), state)
+}
+
+// handleURLImport reads the web page a member names – title, description,
+// author, license, text – into the pasted text and fills the empty fields
+// from it like a pasted text. The source is the page's own address.
+func (s *Server) handleURLImport(w http.ResponseWriter, r *http.Request) {
+	in := s.entryInput(r)
+	state := &smartState{text: r.PostFormValue("source_text")}
+	page, err := s.pages.Fetch(r.Context(), r.PostFormValue("page_url"))
+	if err != nil {
+		state.pageErr = urlimport.Problem(err)
+		s.renderEntryFormWith(w, r, http.StatusOK, formTarget{}, in, refreshProblems(in), state)
+		return
+	}
+	defs, err := s.visibleFields(r.Context(), subject(r), in.CategoryID)
+	if err != nil {
+		s.serverError(w, r, "load category fields", err)
+		return
+	}
+	state.text, state.read = page.SourceText(), true
+	state.page = first(page.Title, page.URL)
+	state.found = applySuggestions(&in, smartimport.Parse(state.text, smartFields(defs)), defs)
+	s.renderEntryFormWith(w, r, http.StatusOK, formTarget{}, in, refreshProblems(in), state)
+}
+
+func first(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // visibleFields returns the fields of a category the subject can see; none
@@ -184,6 +222,7 @@ func smartPanel(state smartState, defs []fields.Field, inputs []templates.EntryF
 	panel := &templates.SmartPanel{
 		Text: state.text, Targets: templates.SmartTargets(inputs),
 		Read: state.read, Found: state.found, Error: state.err,
+		PageURL: state.pageURL, PageError: state.pageErr, Page: state.page,
 	}
 	if state.err != "" || strings.TrimSpace(state.text) == "" {
 		return panel
