@@ -737,6 +737,20 @@ func TestBrokenExports(t *testing.T) {
 		err.Error() != "This is the export of an entry; it cannot be imported here." {
 		t.Errorf("entry as instance: %v", err)
 	}
+	// A database that would unpack to far more than it can hold is refused
+	// before anything is written.
+	bomb := filepath.Join(t.TempDir(), "bomb.zip")
+	bf, _ := os.Create(bomb)
+	zw := zip.NewWriter(bf)
+	mw, _ := zw.Create(ManifestName)
+	io.WriteString(mw, manifestJSON(Manifest{Format: Format, Version: 1, Kind: KindInstance, Schema: 1}))
+	raw, _ := zw.CreateRaw(&zip.FileHeader{Name: DatabaseName, Method: zip.Deflate, CompressedSize64: 4, UncompressedSize64: 1 << 32})
+	raw.Write([]byte{1, 2, 3, 4})
+	zw.Close()
+	bf.Close()
+	if _, err := newInstance(t).inst.Restore(ctx, bomb); err == nil || err.Error() != "The export is damaged: its database is larger than it can be." {
+		t.Errorf("database bomb: %v", err)
+	}
 	newer := manifestJSON(Manifest{Format: Format, Version: 1, Kind: KindInstance, Schema: 999})
 	if _, err := dst.inst.Restore(ctx, archive(t, map[string]string{ManifestName: newer})); err == nil || !strings.Contains(err.Error(), "database version 999") {
 		t.Errorf("newer schema: %v", err)

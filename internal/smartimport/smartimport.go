@@ -135,6 +135,9 @@ type parser struct {
 	res    Result
 	// kept are the lines of the description, with their offsets.
 	kept []line
+	// inline finds "Label: value" of each field inside a sentence;
+	// compiled once per parse, not once per line.
+	inline []*regexp.Regexp
 }
 
 type line struct {
@@ -147,6 +150,9 @@ type line struct {
 func Parse(text string, fields []Field) Result {
 	text = Normalize(text)
 	p := &parser{text: text, fields: fields, res: Result{Values: map[string][]string{}}}
+	for _, f := range fields {
+		p.inline = append(p.inline, inlineLabel(f.Label))
+	}
 	lines := splitLines(text)
 	p.findTitle(lines)
 	for _, l := range lines {
@@ -410,12 +416,11 @@ func (p *parser) assignField(f Field, start, end int) bool {
 // in the description as well; the field gets a copy.
 func (p *parser) scanInline() {
 	for _, l := range p.kept {
-		for _, f := range p.fields {
+		for i, f := range p.fields {
 			if p.has(f.Key) {
 				continue
 			}
-			pattern := inlineLabel(f.Label)
-			if m := pattern.FindStringSubmatchIndex(l.text); m != nil {
+			if m := p.inline[i].FindStringSubmatchIndex(l.text); m != nil {
 				p.assignField(f, l.start+m[2], l.start+m[3])
 			}
 		}
@@ -691,9 +696,9 @@ func optionIn(options []string, raw string) string {
 	return ""
 }
 
-func splitList(raw string) []string {
-	return regexp.MustCompile(`\s*(?:[,;/]|\band\b|\bund\b)\s*`).Split(raw, -1)
-}
+var listSeparator = regexp.MustCompile(`\s*(?:[,;/]|\band\b|\bund\b)\s*`)
+
+func splitList(raw string) []string { return listSeparator.Split(raw, -1) }
 
 // licenseIn names the license a value mentions, or "".
 func licenseIn(value string) string {

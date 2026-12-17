@@ -251,10 +251,22 @@ func (i *Instance) checkEmpty(ctx context.Context) error {
 	return nil
 }
 
+// A database in an export holds no file contents, so it is small and does
+// not pack down to nothing: these bounds stop a crafted archive (a "zip
+// bomb") from filling the disk. The ZIP reader refuses data beyond the
+// size an entry declares.
+const (
+	maxDatabaseBytes = 16 << 30
+	maxDatabaseRatio = 1000
+)
+
 func (i *Instance) extractDatabase(a *Archive) (string, error) {
 	f, err := a.file(DatabaseName, -1)
 	if err != nil {
 		return "", err
+	}
+	if f.UncompressedSize64 > maxDatabaseBytes || f.UncompressedSize64 > maxDatabaseRatio*f.CompressedSize64+(1<<20) {
+		return "", problem("The export is damaged: its database is larger than it can be.")
 	}
 	dir, err := i.files.TempDir()
 	if err != nil {

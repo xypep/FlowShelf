@@ -283,3 +283,16 @@ func TestYesNoAndOptions(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkLongText is the worst case a form can send: the longest text
+// and many fields. Run with: go test -bench . ./internal/smartimport/
+func BenchmarkLongText(b *testing.B) {
+	var fields []Field
+	for i := 0; i < 12; i++ {
+		fields = append(fields, Field{Key: "f" + string(rune('a'+i)), Label: "Field number " + string(rune('a'+i)), Kind: KindNumber, Unit: "m"})
+	}
+	text := Normalize(strings.Repeat("Some line of text that says nothing much here, and more words.\n", 1100))
+	for b.Loop() {
+		Parse(text, fields)
+	}
+}

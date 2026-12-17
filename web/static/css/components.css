@@ -2114,4 +2114,6 @@ mark {
 .smart-tools[hidden] { display: none; }
 .smart-targets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .smart-outcome { font-weight: var(--fw-medium); }
+/* Address and button side by side while the address keeps room to read. */
+.smart-page-row > .input { flex: 1 1 14rem; width: auto; }
 .smart-status:empty { display: none; }
