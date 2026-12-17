@@ -1,0 +1,28 @@
+[
+ {
+  "name": "setup",
+  "path": "/setup",
+  "user": "anon",
+  "size": "1280-light",
+  "status": 200,
+  "file": "setup-1280-light.png",
+  "small": [],
+  "overflow": 0,
+  "h1": "Set up FlowShelf",
+  "theme": "light",
+  "problems": []
+ },
+ {
+  "name": "setup",
+  "path": "/setup",
+  "user": "anon",
+  "size": "390-dark",
+  "status": 200,
+  "file": "setup-390-dark.png",
+  "small": [],
+  "overflow": 0,
+  "h1": "Set up FlowShelf",
+  "theme": "dark",
+  "problems": []
+ }
+]

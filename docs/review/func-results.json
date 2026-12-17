@@ -1,0 +1,112 @@
+[
+ {
+  "step": "Download mainbus-blueprint.bin (Viewer)",
+  "res": "ok",
+  "note": "sha256 25512d661b5f vs 25512d661b5f, Dateiname mainbus-blueprint.bin"
+ },
+ {
+  "step": "Download mainbus.txt (Viewer)",
+  "res": "ok",
+  "note": "sha256 f8f8b2cb09d9 vs f8f8b2cb09d9, Dateiname mainbus.txt"
+ },
+ {
+  "step": "Comment by vera on e/5",
+  "res": "ok",
+  "note": "ohne Neuladen eingefügt; Textfeld danach geleert; Zähler 1"
+ },
+ {
+  "step": "Comment by mona on e/5",
+  "res": "ok",
+  "note": "ohne Neuladen eingefügt; Textfeld danach geleert; Zähler 2"
+ },
+ {
+  "step": "Comment by olga on e/1",
+  "res": "ok",
+  "note": "ohne Neuladen eingefügt; Textfeld danach geleert; Zähler 1"
+ },
+ {
+  "step": "Comment by vera on e/1",
+  "res": "ok",
+  "note": "ohne Neuladen eingefügt; Textfeld danach geleert; Zähler 2"
+ },
+ {
+  "step": "Favorite setzen (vera, e/5)",
+  "res": "ok",
+  "note": "aria-pressed=true auch nach Reload"
+ },
+ {
+  "step": "Verify e/5 (Moderator)",
+  "res": "ok",
+  "note": "Verified-Badge sichtbar: 1"
+ },
+ {
+  "step": "Verify e/8 (Moderator)",
+  "res": "ok",
+  "note": "Verified-Badge sichtbar: 1"
+ },
+ {
+  "step": "Pin e/5 (Admin) → Hero auf Home",
+  "res": "ok",
+  "note": "Pinned Verified Main Bus 40/s Green Circuits Blueprints · Factorio · olga 3 view"
+ },
+ {
+  "step": "Moderator sieht keinen Pin-Knopf",
+  "res": "ok",
+  "note": ""
+ },
+ {
+  "step": "Sammlung anlegen + 2 Einträge hinzufügen (vera)",
+  "res": "ok",
+  "note": "2 Karten in /collections/1"
+ },
+ {
+  "step": "Filter 26.3 in Schematics",
+  "res": "ok",
+  "note": "2 → 1 Karten, URL ?f1=1, Zusammenfassung „1 result 26.3“"
+ },
+ {
+  "step": "Tag-Chip „survival“ zusätzlich",
+  "res": "ok",
+  "note": "URL ?f1=1, 1 Karten"
+ },
+ {
+  "step": "Suche „farm“ (Viewer)",
+  "res": "Fehler",
+  "note": ""
+ },
+ {
+  "step": "Suche findet private Einträge anderer nicht",
+  "res": "ok",
+  "note": "No entries match “Ambient” Check the spelling or try fewer words. Entries you are not allowed to see"
+ },
+ {
+  "step": "Suche „weizen“ (Teilwort aus „Weizenfarm“)",
+  "res": "ok",
+  "note": "1 entry for “weizen” Kompakte Weizenfarm 4×4 A compact 4×4 wheat farm for early survival. Place it n"
+ },
+ {
+  "step": "Theme-Wechsel Dark → Reload → System",
+  "res": "ok",
+  "note": "nach Klick dark, nach Reload dark, zurück: pref=system"
+ },
+ {
+  "step": "Viewer kann nicht hochladen",
+  "res": "ok",
+  "note": "Upload-Knopf in Navbar: 0; GET /entries/new → 403; POST /uploads → 403; POST /entries → 403"
+ },
+ {
+  "step": "Meldung (vera, e/9)",
+  "res": "ok",
+  "note": "http://127.0.0.1:18080/e/9"
+ },
+ {
+  "step": "Kategorie-Vorschlag (vera)",
+  "res": "ok",
+  "note": "http://127.0.0.1:18080/suggestions/1"
+ },
+ {
+  "step": "Konsolen-/JS-Fehler während der Stichprobe",
+  "res": "Fehler",
+  "note": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ }
+]

@@ -1,0 +1,11 @@
+[
+ {"name":"empty-home","path":"/","user":"root"},
+ {"name":"empty-library","path":"/library","user":"root"},
+ {"name":"empty-moderation","path":"/moderation","user":"root"},
+ {"name":"empty-suggestions","path":"/suggestions","user":"root"},
+ {"name":"empty-stats","path":"/stats","user":"root"},
+ {"name":"empty-entry-new","path":"/entries/new","user":"root"},
+ {"name":"empty-settings-categories","path":"/settings/categories","user":"root"},
+ {"name":"empty-profile","path":"/u/root","user":"root"},
+ {"name":"empty-search","path":"/search?q=farm","user":"root"}
+]
