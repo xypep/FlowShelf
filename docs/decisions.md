@@ -644,3 +644,16 @@ Technische Entscheidungen, die während der Umsetzung getroffen werden. Produkt-
 - **Alternativen:** Token-Feld als `type="text"` – verworfen (Token stünde lesbar auf dem Bildschirm und in der Formular-Historie des Browsers). Zeitlimit über den HTTP-Client insgesamt – verworfen (derselbe Client lädt im Hintergrund große Dateien; das Limit gehört an die Frage aus dem Formular).
 - **Folgen:** `reposync.Service.ask`/`askTimeout`, `syncform.templ`, `SyncState.Failed`; Tests `TestConfigureDoesNotWaitForASilentHost`, Erweiterungen in `sync_entry_test.go`.
 - **Annahme?** ja (20 Sekunden)
+
+## D-45: Screenshot aus der Zwischenablage – überall auf der Seite, nur Bilder, Textfelder behalten das Einfügen (2026-12-17)
+- **Kontext:** „7.0a: Strg+V fügt ein Bild als Vorschaubild hinzu – derselbe tus-Weg wie Drag & Drop, nur in `upload.js`. Nicht-Bilder werden ignoriert; Text-Einfügen in Eingabefeldern bleibt unberührt.“ Offen: Wo muss der Fokus stehen? Was, wenn die Zwischenablage Text **und** ein Bild enthält (Office-Programme legen zu kopiertem Text ein Bild davon ab)? Wie heißen eingefügte Bilder (der Browser nennt jedes „image.png“)?
+- **Entscheidung:**
+  - Ein `paste`-Listener auf dem **Dokument**: Wer gerade einen Screenshot gemacht hat, drückt Strg+V irgendwo auf der Seite. Er gilt für die Dropzone mit `data-paste` – nur die Bilder-Dropzone des Eintragsformulars (Neu und Bearbeiten). In die Datei-Dropzone gelangt nie etwas per Einfügen.
+  - Übernommen werden nur Dateien der erlaubten Bildtypen (JPEG, PNG, WebP, GIF, AVIF); alles andere bleibt unbeachtet und der Browser verhält sich wie immer (`preventDefault` nur, wenn ein Bild übernommen wird).
+  - **Steht der Fokus in einem Textfeld und liegt Text in der Zwischenablage, gehört das Einfügen dem Feld** – auch wenn zusätzlich ein Bild dabei ist. Liegt dort nur ein Bild, wird es übernommen (ein Textfeld könnte es ohnehin nicht aufnehmen).
+  - Eingefügte Bilder heißen „Screenshot JJJJ-MM-TT hh.mm.ss.png“ (bei mehreren „(2)“ …), damit die Zeilen unterscheidbar sind.
+  - Der Hinweis „Paste a screenshot with Ctrl+V“ steht in der Bilder-Dropzone (also nur mit JavaScript sichtbar, wie die Dropzone selbst); auf Apple-Geräten zeigt die Taste „⌘“ statt „Ctrl“.
+  - Der Listener wird einmal je Seite registriert und bei jedem Lauf des Skripts (HTMX rendert das Formular neu) auf die aktuellen Dropzones umgehängt.
+- **Alternativen:** Einfügen nur bei Fokus in der Dropzone – verworfen (die Dropzone ist kein naheliegendes Fokusziel; „Strg+V nach Screenshot“ soll einfach gehen). Auch die Datei-Dropzone – verworfen (die Aufgabe spricht von Vorschaubildern). Bei Text + Bild immer das Bild nehmen – verworfen (kopierter Text aus Word/LibreOffice würde nicht mehr eingefügt).
+- **Folgen:** `web/static/js/upload.js` (Abschnitt „Pasting a picture“), `entries.templ` (`data-paste`, `.dropzone-paste`), CSS. Server unverändert: Der Upload läuft über `/uploads` mit `purpose=image` wie jeder andere.
+- **Annahme?** ja (Listener auf der ganzen Seite, Textfeld-Regel, Dateiname)

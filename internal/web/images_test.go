@@ -166,6 +166,7 @@ func TestEntryFormOffersPictures(t *testing.T) {
 		`for="f-images"`, `accept="image/jpeg,image/png,image/webp,image/gif,image/avif"`,
 		`JPEG, PNG, WebP, GIF or AVIF, up to 32 MB each. The first picture is the cover.`,
 		`id="f-images-status"`,
+		`data-paste`, `Paste a screenshot with <kbd>Ctrl</kbd>+<kbd>V</kbd>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("form lacks %s", want)
@@ -173,6 +174,10 @@ func TestEntryFormOffersPictures(t *testing.T) {
 	}
 	if n := strings.Count(body, `data-dropzone`); n != 2 {
 		t.Errorf("dropzones = %d, want one for files and one for pictures", n)
+	}
+	// Pasting adds pictures, never files: only the picture dropzone takes it.
+	if n := strings.Count(body, `data-paste`); n != 1 {
+		t.Errorf("dropzones taking pasted pictures = %d, want 1", n)
 	}
 	if n := strings.Count(body, `/static/js/upload.`); n != 1 {
 		t.Errorf("the upload script is loaded %d times", n)

@@ -10,6 +10,9 @@
 // its pictures (data-purpose="image", hidden field "image"). They share one
 // queue, so only one upload runs at a time.
 //
+// A dropzone marked data-paste also takes pictures pasted anywhere on the
+// page (Ctrl+V after a screenshot). Pasting text into a field stays as it is.
+//
 // The script is loaded with the form and runs again when HTMX re-renders the
 // form, so it sets up every dropzone only once.
 (function () {
@@ -380,6 +383,9 @@
     if (!place.form || !place.list || !place.picker) return;
     zone.setAttribute("data-ready", "");
     zone.hidden = false;
+    // On Apple devices the paste shortcut is Command+V.
+    var key = zone.querySelector(".dropzone-paste kbd");
+    if (key && /Mac|iPhone|iPad/.test(navigator.platform || "")) key.textContent = "⌘";
     places.push(place);
 
     place.picker.addEventListener("change", function () {
@@ -415,4 +421,59 @@
   }
 
   Array.prototype.forEach.call(zones, setUp);
+
+  // ---- Pasting a picture ----------------------------------------------------
+
+  var PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+
+  function pastePlace() {
+    for (var i = 0; i < places.length; i++) {
+      if (places[i].zone.hasAttribute("data-paste") && places[i].zone.isConnected) return places[i];
+    }
+    return null;
+  }
+
+  // A field that takes typed text: pasting there is for the field, unless
+  // the clipboard holds nothing but a picture.
+  function isTextField(node) {
+    if (!node || !node.tagName) return false;
+    if (node.isContentEditable || node.tagName === "TEXTAREA") return true;
+    return node.tagName === "INPUT" && !/^(button|checkbox|radio|file|submit|reset|image|range|color|hidden)$/.test(node.type);
+  }
+
+  function pastedPictures(data) {
+    var found = [];
+    var files = data.files && data.files.length ? data.files : [];
+    if (!files.length && data.items) {
+      files = [];
+      Array.prototype.forEach.call(data.items, function (item) {
+        if (item.kind === "file") { var f = item.getAsFile(); if (f) files.push(f); }
+      });
+    }
+    Array.prototype.forEach.call(files, function (file) {
+      if (PICTURE_TYPES.indexOf(file.type) < 0) return;
+      // Pasted pictures are all called "image.png"; give each its own name.
+      var stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, ".");
+      var name = "Screenshot " + stamp + (found.length ? " (" + (found.length + 1) + ")" : "") + "." + file.type.slice(6).replace("jpeg", "jpg");
+      found.push(new File([file], name, { type: file.type, lastModified: Date.now() }));
+    });
+    return found;
+  }
+
+  // One listener per page; each run of this script (HTMX re-renders the
+  // form) points it at the dropzones of that run.
+  if (!window.__flowshelfPaste) {
+    document.addEventListener("paste", function (event) { window.__flowshelfPaste(event); });
+  }
+  window.__flowshelfPaste = function (event) {
+    var place = pastePlace();
+    var data = event.clipboardData;
+    if (!place || !data) return;
+    var types = Array.prototype.slice.call(data.types || []);
+    if (isTextField(event.target) && types.indexOf("text/plain") >= 0) return;
+    var pictures = pastedPictures(data);
+    if (!pictures.length) return;
+    event.preventDefault();
+    add(place, pictures);
+  };
 })();

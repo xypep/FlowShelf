@@ -984,6 +984,15 @@ mark {
 .dropzone-over { background: var(--tonal-soft); border-color: var(--accent); }
 .dropzone-text { margin: 0; font-weight: var(--fw-medium); }
 .dropzone .hint { margin: 0; }
+/* Where pictures can also be pasted (Ctrl+V after a screenshot). */
+.dropzone-paste { margin: 0; font-size: var(--fs-sm); color: var(--text-subtle); }
+.dropzone-paste kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
 /* "browse" opens the file picker; a text link with a full-height tap target. */
 .dropzone-browse {
   display: inline-flex;
