@@ -61,10 +61,7 @@ func (s *Server) requestLogger(next http.Handler) http.Handler {
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		next.ServeHTTP(ww, r)
 
-		route := chi.RouteContext(r.Context()).RoutePattern()
-		if route == "" {
-			route = "(unmatched)"
-		}
+		route := routeOf(r)
 		status := ww.Status()
 		if status == 0 {
 			status = http.StatusOK
@@ -77,6 +74,17 @@ func (s *Server) requestLogger(next http.Handler) http.Handler {
 			"duration_ms", time.Since(start).Milliseconds(),
 		)
 	})
+}
+
+// routeOf is the route pattern of a request, for logs: never the raw path,
+// which can hold a token (invite links).
+func routeOf(r *http.Request) string {
+	if rc := chi.RouteContext(r.Context()); rc != nil {
+		if route := rc.RoutePattern(); route != "" {
+			return route
+		}
+	}
+	return "(unmatched)"
 }
 
 // recoverer turns a panic in a handler into a 500 page and a log entry.

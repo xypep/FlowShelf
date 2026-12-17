@@ -179,7 +179,7 @@ func (s *Server) uploadError(w http.ResponseWriter, r *http.Request, action stri
 		status, text = http.StatusBadRequest, "upload was interrupted"
 	}
 	if status == http.StatusInternalServerError {
-		s.log.Error(action, "error", err, "path", r.URL.Path)
+		s.log.Error(action, "error", err, "route", routeOf(r))
 		text = "internal error"
 	}
 	http.Error(w, text, status)

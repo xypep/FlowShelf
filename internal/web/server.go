@@ -294,14 +294,17 @@ func (s *Server) Handler() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ReportContent))
 			r.Get("/e/{id}/report", s.handleReportForm)
-			r.Post("/e/{id}/report", s.handleReportCreate)
+			// Reports land in the moderators' queue: each member has a budget.
+			requests := s.rateLimit(s.limits.requests, s.keyByVisitor)
+			r.With(requests).Post("/e/{id}/report", s.handleReportCreate)
 			r.Get("/e/{id}/comments/{comment}/report", s.handleReportForm)
-			r.Post("/e/{id}/comments/{comment}/report", s.handleReportCreate)
+			r.With(requests).Post("/e/{id}/comments/{comment}/report", s.handleReportCreate)
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.SuggestCategory))
 			r.Get(templates.SuggestionsPath, s.handleSuggestions)
-			r.Post(templates.SuggestionsPath, s.handleSuggestionCreate)
+			// Suggestions share the budget of reports, not the one of comments.
+			r.With(s.rateLimit(s.limits.requests, s.keyByVisitor)).Post(templates.SuggestionsPath, s.handleSuggestionCreate)
 			r.Get(templates.SuggestionNewPath, s.handleSuggestionNew)
 			r.Get("/suggestions/{id}", s.handleSuggestion)
 			// A reply is a comment: both draw on the same budget.
@@ -428,7 +431,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, comp
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := component.Render(r.Context(), w); err != nil {
-		s.log.Error("render page", "path", r.URL.Path, "error", err)
+		s.log.Error("render page", "route", routeOf(r), "error", err)
 	}
 }
 
