@@ -113,6 +113,14 @@ Steht seit 2026-12-15. Details: [`design-guide.md`](design-guide.md), Mockups: [
 | Smart Import als eigener Tab neben dem Formular | Text und Formular gleichzeitig sichtbar, Markieren-und-Zuweisen funktioniert |
 | Kein Player; YouTube nur als Galerie-Thumbnail mit externem Link | „Nur Archiv und Download“, Seite bleibt leicht |
 
+### Ergänzungen 2026-12-17 (nach Review)
+| Thema | Entscheidung |
+|---|---|
+| Vorschaubilder | Zusätzlich **Strg+V aus der Zwischenablage** (z. B. Screenshot mit Win+Shift+S) |
+| Text-Inhalte | Einträge können **Text-Inhalte mit Copy-Button** haben; erstes Format **Factorio-Blueprint-String** (Prüfung + Metadaten, kein Renderer). Vorläufig pro Kategorie freischaltbar (Annahme). |
+| Blueprint-Bilder | Kein automatischer Renderer vorerst – Screenshot reicht. Renderer als Add-on im Backlog. |
+| Review-Fixes | Download-Box einheitlich, „All“-Chip weg ohne Unterkategorien, `GOMEMLIMIT`; Admin-Sicht in Listen wie Mitglieder (Annahme); Instanz-Export mit Passwort-Hashes, als vertraulich gekennzeichnet (Annahme) |
+
 ### Featured
 - Automatisch nach **Beliebtheit + Trending**, **verifizierte Einträge bevorzugt**
 - Admins können Einträge zusätzlich **anpinnen**

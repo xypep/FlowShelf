@@ -130,7 +130,22 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 
 ## Phase 7 – Export & Import
 
-- [ ] **7.1 Natives ZIP-Format** (versioniertes Manifest + Dateien) für **Eintrag**, **Kategorie** und **gesamte Instanz**. Export und Import sind symmetrisch.
+> **Neu (2026-12-17, aus Review `review/2026-12-17` und Planung im Chat):** Aufgaben 7.0a–7.0g kommen **vor 7.1**. Funde-IDs (F-…) beziehen sich auf `docs/review/REPORT.md` im Branch `review/2026-12-17` (`git show origin/review/2026-12-17:docs/review/REPORT.md`).
+> Punkte mit „**Annahme**“ sind Defaults des Planungs-Chats; der Nutzer kann sie noch ändern.
+
+- [ ] **7.0a Screenshot aus der Zwischenablage:** Im Upload-/Bearbeiten-Formular fügt **Strg+V** (Paste-Event, `clipboardData.files`) ein Bild als Vorschaubild hinzu – derselbe tus-Weg wie Drag & Drop, nur in `upload.js`. Sichtbarer Hinweis „Paste a screenshot with Ctrl+V“ an der Bilder-Dropzone. Nicht-Bilder in der Zwischenablage werden ignoriert; Text-Einfügen in Eingabefeldern bleibt unberührt.
+  - DoD: Browser-Durchlauf (Playwright, synthetisches Paste-Event mit PNG) legt ein Vorschaubild an; Hinweis sichtbar; normales Einfügen in Textfelder unverändert.
+- [ ] **7.0b Text-Inhalte mit Copy-Button (erstes Format: Factorio-Blueprint-String):** Ein Eintrag kann neben Dateien **Text-Inhalte** haben (Titel optional, Text, Format). Ablage als Text in der DB (keine Datei), versioniert wie Dateien. Anzeige auf der Detailseite als Box mit gekürzter Vorschau, großem Button „Copy blueprint“ (bzw. „Copy text“) und Nebenaktion „Download as .txt“. Format „Factorio blueprint“: beim Speichern prüfen (Versions-Byte, base64, zlib, JSON; auch unkomprimiertes JSON akzeptieren), kaputte Strings mit klarer Meldung ablehnen, Metadaten auslesen (Label, Blueprint/Buch, Anzahl Blueprints, Anzahl Entities, Spielversion) und anzeigen. Grenzen: Größe je Text (z. B. 2 MB) und entpackte Größe begrenzen (Zip-Bombe). **Kein** Renderer.
+  - **Annahme:** Text-Inhalte sind **pro Kategorie freischaltbar** (Admin, vererbt an Unterkategorien), Standard aus.
+  - DoD: Parser-Tests mit echten Strings (Blueprint, Buch, 2.0-JSON, kaputt, zu groß/entpackt zu groß); Rechte-/Sichtbarkeitstests; Seiten in `pageMatrix`; Copy funktioniert ohne Framework (bestehendes Copy-Link-Muster), ohne JS bleibt „Download as .txt“.
+- [ ] **7.0c Download-Box vereinheitlichen (F-O1):** Hat die aktuelle Version mehrere Dateien/Text-Inhalte, gibt es trotzdem einen Primary „Download vX (ZIP)“ (gestreamt, nutzt die Bausteine von 7.1 bzw. wird mit 7.1 zusammen gebaut); Favorit/Sammlung immer als Icon-Buttons mit `aria-label` neben dem Primary, Dateiliste darunter. Diese Aufgabe darf **zusammen mit 7.1** abgeschlossen werden.
+- [ ] **7.0d „All“-Chip (F-O2):** Hat eine Kategorie keine Unterkategorien, entfällt die Chip-Reihe; der Breadcrumb führt nach oben.
+- [ ] **7.0e Admin-Sicht in Listen (F-Y4):** **Annahme (Variante b):** Kategorie-Listen, Home, Suche und Zähler zeigen Admins/Moderatoren **dasselbe wie Mitgliedern**; fremde Entwürfe/private/unlisted Einträge erscheinen nur in Moderation, Library des Besitzers und per Direktlink. D-13 und Code-Kommentar angleichen, neue Entscheidung in `decisions.md`.
+- [ ] **7.0f Speicher (F-O4):** `GOMEMLIMIT` (Ausgangswert 80 MiB, als Config/Env überschreibbar) im Dockerfile/Compose bzw. per `debug.SetMemoryLimit` beim Start; Messung vorher/nachher (frisch, nach 20 Logins, nach Uploads) in `PROGRESS.md`.
+- [ ] **7.0g Phasen-Review 7.0:** Durchlauf im echten Prozess in vier Größen (HANDOVER 8.3) für alle geänderten Seiten.
+
+- [ ] **7.1 Natives ZIP-Format** (versioniertes Manifest + Dateien) für **Eintrag**, **Kategorie** und **gesamte Instanz**. Export und Import sind symmetrisch. Text-Inhalte (7.0b) gehören ins Manifest.
+  - **Annahme Instanz-Export:** enthält Passwort-Hashes und Sync-Tokens (versiegelt, nur mit demselben `SECRET_KEY` lesbar), damit eine Wiederherstellung vollständig ist. Die Datei wird in UI und Dateiname klar als vertraulich gekennzeichnet (z. B. `…-instance-CONFIDENTIAL.zip`), Export nur für Admins mit erneuter Passwort-Eingabe. Eintrags-/Kategorie-Export enthalten **keine** Konten-Daten.
   - DoD: Round-Trip-Tests (Export → Import → identischer Inhalt) auf allen 3 Ebenen.
 - [ ] **7.2 Smart Import:** Text einfügen → markieren → Feld-Button → Feld befüllt (Vanilla-JS, ca. 30–50 Zeilen); Parser schlägt Zuordnungen vor; Nicht-Erkanntes landet in der Beschreibung. Alles in einem bearbeitbaren Formular, nichts wird ungeprüft gespeichert.
   - DoD: Parser-Unit-Tests mit Beispieltexten (Deutsch + Englisch).
@@ -141,7 +156,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 
 - [ ] **8.1 Automatische Backups** (SQLite-Online-Backup + Datei-Index, Aufbewahrung konfigurierbar) und Wiederherstellung dokumentiert.
 - [ ] **8.2 Sicherheits-Review:** Rechteprüfung aller Routen, Upload-Pfade (kein Path Traversal), Content-Type-Sniffing, CSP, Rate Limits, Geheimnisse nie im Log.
-- [ ] **8.3 Performance-Check:** Leerlauf-RAM des Containers messen und in `PROGRESS.md` notieren (Ziel < 100 MB); Seiten-Gewicht der Home-Seite notieren.
+- [ ] **8.3 Performance-Check:** Leerlauf-RAM des Containers messen und in `PROGRESS.md` notieren (Ziel < 100 MB); Seiten-Gewicht der Home-Seite notieren. Zusätzlich messen: RAM **nach** 20 Logins und nach Uploads (15 min später erneut), RAM **während** eines 2-GB-Uploads, **Spitzen-RAM der libvips-Unterprozesse** beim Umrechnen großer Bilder, Plattenverbrauch je Vorschaubild (Original + Varianten).
 - [ ] **8.4 Smoke-Test `scripts/smoke.sh`:** startet die Binary mit frischem `DATA_DIR`, führt Setup durch, legt Kategorie + Eintrag an, lädt Datei hoch, lädt sie wieder herunter, prüft Inhalt, exportiert ZIP, importiert es in eine zweite Instanz. Exit 0 = Erfolg.
 - [ ] **8.5 Dokumentation:** `README.md` (Was, Installation mit Docker, Konfiguration, Backup/Restore, Update), `docs/architecture.md` aktuell.
 - [ ] **8.6 Abschluss-Review:** alle Phasen-Reviews grün, `go vet ./...`, `go test ./...`, `scripts/smoke.sh` grün, `PROGRESS.md` mit Zusammenfassung, offene Punkte nach `docs/backlog.md`.

@@ -11,8 +11,8 @@ Dieses Dokument ist für die Person oder das Modell, das die Arbeit an FlowShelf
 | **Branch** | `dev` (alles ist dort committet und gepusht; `main` ist unberührt) |
 | **Letzter Code-Commit** | `7ca76e3` – `fix(sync): phase 6 review …` |
 | **Erledigt** | Phasen 0–6 vollständig (alle Checkboxen bis einschließlich 6.6) |
-| **Offen** | 10 Checkboxen: 7.1, 7.2, 7.3, 7.4, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6 |
-| **Nächste Aufgabe** | **7.1 Natives ZIP-Format** (Export/Import für Eintrag, Kategorie, Instanz) |
+| **Offen** | 17 Checkboxen: 7.0a–7.0g (neu nach Review, siehe ROADMAP), 7.1–7.4, 8.1–8.6 |
+| **Nächste Aufgabe** | **7.0a Screenshot aus der Zwischenablage** (danach 7.0b–7.0g, dann 7.1; 7.0c darf mit 7.1 zusammen fertig werden) |
 | **Zustand des Baums** | `go vet ./...`, `go test ./...` (33 Pakete), `go test -race ./...`, `make lint` grün; CI (GitHub Actions) auf `dev` grün |
 | **Blockiert** | nichts |
 | **Entscheidungen** | D-1 bis D-44 in `docs/decisions.md`; die nächste freie Nummer ist **D-45** |
