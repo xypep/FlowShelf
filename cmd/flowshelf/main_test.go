@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"testing"
@@ -131,6 +133,10 @@ func TestServeHealthcheckAndShutdown(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("server did not shut down")
 	}
+	if os.Getenv("GOMEMLIMIT") == "" &&
+		!strings.Contains(logs.String(), `msg="memory limit" bytes=83886080 source=memory_limit`) {
+		t.Errorf("start log does not name the default memory limit:\n%s", logs.String())
+	}
 	if strings.Contains(logs.String(), "secret") {
 		t.Errorf("logs must not mention secrets:\n%s", logs.String())
 	}
@@ -138,5 +144,41 @@ func TestServeHealthcheckAndShutdown(t *testing.T) {
 	// With the server gone the healthcheck must fail.
 	if code := run(context.Background(), []string{"healthcheck"}, &out, &errOut); code != 1 {
 		t.Fatalf("healthcheck against stopped server: exit = %d, want 1", code)
+	}
+}
+
+func TestApplyMemoryLimit(t *testing.T) {
+	before := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() { debug.SetMemoryLimit(before) })
+	noEnv := func(string) string { return "" }
+
+	if limit, source := applyMemoryLimit(80<<20, noEnv); limit != 80<<20 || source != "memory_limit" {
+		t.Errorf("configured: %d %q", limit, source)
+	}
+	if got := debug.SetMemoryLimit(-1); got != 80<<20 {
+		t.Errorf("runtime limit = %d, want 80 MiB", got)
+	}
+
+	if limit, source := applyMemoryLimit(0, noEnv); limit != 0 || source != "off" {
+		t.Errorf("off: %d %q", limit, source)
+	}
+	if got := debug.SetMemoryLimit(-1); got != noMemoryLimit {
+		t.Errorf("runtime limit = %d, want none", got)
+	}
+
+	// GOMEMLIMIT is read by the runtime itself; the configured value must not
+	// replace what is in effect.
+	debug.SetMemoryLimit(50 << 20)
+	withEnv := func(k string) string {
+		if k == "GOMEMLIMIT" {
+			return "50MiB"
+		}
+		return ""
+	}
+	if limit, source := applyMemoryLimit(80<<20, withEnv); limit != 50<<20 || source != "GOMEMLIMIT" {
+		t.Errorf("env: %d %q", limit, source)
+	}
+	if got := debug.SetMemoryLimit(-1); got != 50<<20 {
+		t.Errorf("runtime limit = %d, the configured value replaced GOMEMLIMIT", got)
 	}
 }

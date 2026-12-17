@@ -20,6 +20,7 @@ services:
       FLOWSHELF_REGISTRATION: invite+approval # invite | approval | invite+approval | closed
       FLOWSHELF_BASE_URL: http://localhost:8080
       FLOWSHELF_UPLOAD_MAX_BYTES: 5GB
+      FLOWSHELF_MEMORY_LIMIT: 80MB            # soft limit for the Go heap; "off" removes it
       TZ: Europe/Berlin
     volumes:
       - flowshelf-data:/data

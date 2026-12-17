@@ -17,6 +17,20 @@ _Aufgaben, die ohne den Nutzer nicht weitergehen (mit Grund)._
 - **Auffälligkeiten:** … (oder „keine“)
 -->
 
+### 2026-12-17 – 7.0f Speicher (F-O4)
+- **Gemacht:** Neue Einstellung `memory_limit` (`FLOWSHELF_MEMORY_LIMIT`), Standard 80 MB, `"off"`/`"0"` schaltet ab, unter 16 MB abgelehnt. Der Server setzt das weiche Limit beim Start per `debug.SetMemoryLimit` und schreibt es ins Log; ein gesetztes `GOMEMLIMIT` gewinnt. Beispiel-Konfiguration, Compose (`FLOWSHELF_MEMORY_LIMIT: 80MB`) und ein Kommentar im Dockerfile beschreiben es. Entscheidung D-49.
+- **Geprüft:** `scripts/check.sh` → `tests: 34 packages ok, exit=0`, `go vet ./...` ok, `make lint` sauber. Neue/erweiterte Tests: `config` (Standard 80 MiB, Datei, Env schlägt Datei, `off`/`0`/Einheiten, Fehler bei Text und < 16 MB), `cmd/flowshelf` (`TestApplyMemoryLimit`: Wert gesetzt, „off“ hebt auf, `GOMEMLIMIT` wird nicht überschrieben; Start-Log nennt `bytes=83886080 source=memory_limit`). **Messung im echten Prozess** (VmRSS, gleiches Skript, gleiche Last: Einrichtung, 20 Logins nacheinander, 5 × 20 MB per tus plus 3 Bilder an einem Eintrag, 20 Seitenaufrufe, Leerlauf):
+
+  | Zeitpunkt | vorher | nachher (80 MB) |
+  |---|---|---|
+  | frisch gestartet | 41,7 MB | 41,8 MB |
+  | nach Einrichtung | 67,3 MB | 68,6 MB |
+  | nach 20 Logins | 145,9 MB | 87,7 MB |
+  | nach Uploads | 150,9 MB | 75,8 MB |
+  | 1 min Leerlauf | 151,0 MB | 75,8 MB |
+  | 3 min Leerlauf | 119,6 MB | 53,8 MB |
+- **Auffälligkeiten:** Treiber des Spitzenwerts sind die argon2id-Hashes (19 MiB je Anmeldung); die Parameter bleiben unverändert. Die Messung lief ohne Container (Binary direkt); der Container-Leerlauf wird in 8.3 gemessen.
+
 ### 2026-12-17 – 7.0e Admin-Sicht in Listen (F-Y4)
 - **Gemacht:** Variante b umgesetzt: `authz.EntryScope` hat kein `All` mehr; Kategorie-Listen, Home, Suche, Tag-Wolke, Facetten, Sammlungen und Zähler zeigen Moderation und Admin dasselbe wie Mitgliedern (versteckte, private und unlisted Einträge nur für den Besitzer). Fremde Entwürfe/private Einträge bleiben über Moderation, Direktlink und die Library des Besitzers erreichbar. Code-Kommentare, D-13 (Listen-Regel) angeglichen, Entscheidung D-48.
 - **Geprüft:** `scripts/check.sh` → `tests: 34 packages ok, exit=0`, `go vet ./...` ok, `make lint` sauber. Erwartungen für Staff in `authz`, `tags`, `entries` (Suche, Listen, Facetten), `collections` und `web` (Suche, Tags, Kategorie-Chips, Sammlungen, Profil) auf das neue Verhalten umgestellt: Staff sieht genau die Mitglieder-Sicht plus eigene Einträge.

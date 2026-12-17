@@ -60,6 +60,13 @@ func (r Registration) Open() bool { return r != RegistrationClosed }
 
 const minSecretKeyLen = 32
 
+// DefaultMemoryLimit keeps the idle server well below the 100 MB target: the
+// garbage collector works harder before the heap grows past it.
+const DefaultMemoryLimit = 80 << 20
+
+// minMemoryLimit guards against limits so low the collector would run nonstop.
+const minMemoryLimit = 16 << 20
+
 // Config is the validated runtime configuration.
 type Config struct {
 	AccessMode     AccessMode
@@ -83,6 +90,9 @@ type Config struct {
 	// YouTubeThumbnails lets the server fetch the preview picture of linked
 	// YouTube videos once and keep a copy. Off: videos show without picture.
 	YouTubeThumbnails bool
+	// MemoryLimit is the soft limit for memory managed by the Go runtime, in
+	// bytes; 0 switches it off. A GOMEMLIMIT environment variable wins.
+	MemoryLimit int64
 }
 
 // Default returns the built-in defaults.
@@ -100,6 +110,7 @@ func Default() Config {
 		SyncEnabled:    true,
 
 		YouTubeThumbnails: true,
+		MemoryLimit:       DefaultMemoryLimit,
 	}
 }
 
@@ -111,6 +122,7 @@ var keys = []string{
 	"access_mode", "registration", "data_dir", "listen_addr", "base_url",
 	"upload_max_bytes", "secret_key", "trust_proxy", "session_ttl",
 	"backup_interval", "backup_keep", "sync_enabled", "youtube_thumbnails",
+	"memory_limit",
 }
 
 // Load reads the configuration. path may be empty, in which case
@@ -215,6 +227,12 @@ func (c *Config) set(key, value string) error {
 		c.SyncEnabled, err = parseBool(value)
 	case "youtube_thumbnails":
 		c.YouTubeThumbnails, err = parseBool(value)
+	case "memory_limit":
+		if strings.EqualFold(value, "off") {
+			c.MemoryLimit = 0
+		} else {
+			c.MemoryLimit, err = ParseBytes(value)
+		}
 	}
 	return err
 }
@@ -256,6 +274,9 @@ func (c Config) validate() []string {
 	}
 	if c.BackupKeep < 1 {
 		add("backup_keep: must be at least 1")
+	}
+	if c.MemoryLimit != 0 && c.MemoryLimit < minMemoryLimit {
+		add("memory_limit: must be at least 16MB (or \"off\" to have no limit)")
 	}
 	return problems
 }

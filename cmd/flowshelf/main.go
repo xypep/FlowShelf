@@ -14,11 +14,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -76,12 +78,37 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 }
 
+// noMemoryLimit is the runtime's value for "no soft memory limit".
+const noMemoryLimit = int64(math.MaxInt64)
+
+// applyMemoryLimit sets the runtime's soft memory limit from the configuration
+// unless GOMEMLIMIT is set: the runtime has read that one already at start,
+// and an operator who sets it on purpose should win. It returns the limit now
+// in effect (0 when there is none) and where it came from.
+func applyMemoryLimit(configured int64, getenv func(string) string) (int64, string) {
+	if getenv("GOMEMLIMIT") != "" {
+		current := debug.SetMemoryLimit(-1)
+		if current == noMemoryLimit {
+			return 0, "GOMEMLIMIT"
+		}
+		return current, "GOMEMLIMIT"
+	}
+	if configured <= 0 {
+		debug.SetMemoryLimit(noMemoryLimit)
+		return 0, "off"
+	}
+	debug.SetMemoryLimit(configured)
+	return configured, "memory_limit"
+}
+
 // serve starts the HTTP server and blocks until ctx is cancelled or the
 // listener fails. In-flight requests get a grace period on shutdown.
 func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err := cfg.EnsureSecretKey(); err != nil {
 		return err
 	}
+	limit, source := applyMemoryLimit(cfg.MemoryLimit, os.Getenv)
+	logger.Info("memory limit", "bytes", limit, "source", source)
 	conn, err := db.Open(filepath.Join(cfg.DataDir, db.FileName))
 	if err != nil {
 		return err

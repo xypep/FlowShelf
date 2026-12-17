@@ -56,3 +56,9 @@ sync_enabled = true
 # never make the visitor's browser contact YouTube. Off: no outgoing request,
 # videos are shown without a picture.
 youtube_thumbnails = true
+
+# Soft memory limit for the server process. Above it the Go garbage collector
+# works harder so the process stays small; it never stops the server. Raise it
+# for very busy instances, "off" (or "0") removes it. A GOMEMLIMIT environment
+# variable, if set, wins over this setting.
+memory_limit = "80MB"

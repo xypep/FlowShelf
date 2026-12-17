@@ -48,6 +48,9 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.YouTubeThumbnails {
 		t.Error("YouTubeThumbnails should default to on")
 	}
+	if cfg.MemoryLimit != 80<<20 {
+		t.Errorf("MemoryLimit = %d, want 80 MiB", cfg.MemoryLimit)
+	}
 }
 
 func TestLoadMissingDefaultFileIsFine(t *testing.T) {
@@ -79,6 +82,7 @@ backup_interval = "12h"
 backup_keep = 3
 sync_enabled = false
 youtube_thumbnails = false
+memory_limit = "120MB"
 `)
 	cfg, err := Load(path, env(nil))
 	if err != nil {
@@ -89,7 +93,7 @@ youtube_thumbnails = false
 		ListenAddr: "127.0.0.1:9000", BaseURL: "https://shelf.example.org",
 		UploadMaxBytes: 2 << 30, SecretKey: "0123456789abcdef0123456789abcdef",
 		TrustProxy: true, SessionTTL: 7 * 24 * time.Hour, BackupInterval: 12 * time.Hour,
-		BackupKeep: 3, SyncEnabled: false,
+		BackupKeep: 3, SyncEnabled: false, MemoryLimit: 120 << 20,
 	}
 	if cfg != want {
 		t.Errorf("cfg = %+v\nwant  %+v", cfg, want)
@@ -146,6 +150,8 @@ func TestInvalidValues(t *testing.T) {
 		{"ttl too small", map[string]string{"FLOWSHELF_SESSION_TTL": "1s"}, "at least 1m"},
 		{"backup keep", map[string]string{"FLOWSHELF_BACKUP_KEEP": "0"}, "backup_keep"},
 		{"backup keep text", map[string]string{"FLOWSHELF_BACKUP_KEEP": "many"}, "backup_keep"},
+		{"memory limit text", map[string]string{"FLOWSHELF_MEMORY_LIMIT": "plenty"}, "memory_limit"},
+		{"memory limit too low", map[string]string{"FLOWSHELF_MEMORY_LIMIT": "8MB"}, "memory_limit: must be at least 16MB"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -270,5 +276,35 @@ func TestYouTubeThumbnailsSwitch(t *testing.T) {
 	}
 	if _, err := Load("", env(map[string]string{"FLOWSHELF_YOUTUBE_THUMBNAILS": "maybe"})); err == nil {
 		t.Error("a value that is neither true nor false was accepted")
+	}
+}
+
+func TestMemoryLimitSetting(t *testing.T) {
+	cases := []struct {
+		env  string
+		want int64
+	}{
+		{"", 80 << 20},
+		{"200MB", 200 << 20},
+		{"1 GiB", 1 << 30},
+		{"16MB", 16 << 20},
+		{"0", 0},
+		{"off", 0},
+		{"OFF", 0},
+	}
+	for _, tc := range cases {
+		cfg, err := Load("", env(map[string]string{"FLOWSHELF_MEMORY_LIMIT": tc.env}))
+		if err != nil {
+			t.Errorf("%q: %v", tc.env, err)
+			continue
+		}
+		if cfg.MemoryLimit != tc.want {
+			t.Errorf("%q: MemoryLimit = %d, want %d", tc.env, cfg.MemoryLimit, tc.want)
+		}
+	}
+	path := writeFile(t, "memory_limit = \"off\"\n")
+	cfg, err := Load(path, env(map[string]string{"FLOWSHELF_MEMORY_LIMIT": "64MB"}))
+	if err != nil || cfg.MemoryLimit != 64<<20 {
+		t.Errorf("env wins over file: %d, %v", cfg.MemoryLimit, err)
 	}
 }

@@ -69,6 +69,9 @@ RUN ldconfig
 COPY --from=build /out/flowshelf /usr/local/bin/flowshelf
 
 USER flowshelf
+# The server sets a soft memory limit of 80 MB at start (setting memory_limit,
+# FLOWSHELF_MEMORY_LIMIT). GOMEMLIMIT is left unset so that setting applies;
+# a GOMEMLIMIT given at run time wins over it.
 ENV FLOWSHELF_DATA_DIR=/data \
     FLOWSHELF_LISTEN_ADDR=:8080
 VOLUME ["/data", "/config"]
