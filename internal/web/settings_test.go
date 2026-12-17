@@ -172,6 +172,7 @@ func TestSettingsSections(t *testing.T) {
 		"/settings/users":      "Users &amp; roles",
 		"/settings/categories": "Categories &amp; fields",
 		"/settings/storage":    "Storage",
+		"/settings/sync":       "Sync sources",
 	} {
 		var all, marked []string
 		for _, m := range item.FindAllStringSubmatch(admin.get(path).Body.String(), -1) {
@@ -180,7 +181,7 @@ func TestSettingsSections(t *testing.T) {
 				marked = append(marked, m[3])
 			}
 		}
-		if got := strings.Join(all, " "); got != "/settings /settings/users /settings/categories /settings/storage" {
+		if got := strings.Join(all, " "); got != "/settings /settings/users /settings/categories /settings/storage /settings/sync" {
 			t.Errorf("%s: sections = %q", path, got)
 		}
 		if len(marked) != 1 || marked[0] != label {

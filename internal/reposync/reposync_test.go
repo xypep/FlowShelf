@@ -26,6 +26,9 @@ var ctx = context.Background()
 // maxFile is the size limit of the test instance.
 const maxFile = 1 << 20
 
+// testSecret is the secret key of the test instance.
+const testSecret = "0123456789abcdef0123456789abcdef-test"
+
 // fakeHost answers for a repository host.
 type fakeHost struct {
 	info    repohost.Info
@@ -161,10 +164,12 @@ type fixture struct {
 	svc     *Service
 	host    *fakeHost
 	clock   time.Time
+	// asked lists the hosts that were opened, as "name:token".
+	asked []string
 
-	vera, ulli, olga, mona authz.Subject
-	games                  int64
-	entry                  int64
+	vera, ulli, olga, mona, root authz.Subject
+	games                        int64
+	entry                        int64
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -175,13 +180,17 @@ func newFixture(t *testing.T) *fixture {
 	f.files = storage.New(f.dataDir, conn)
 	f.uploads = uploads.NewService(conn, f.files, maxFile)
 	f.entries.LimitFiles(f.uploads.RulesIn)
-	f.svc = NewService(conn, f.entries, f.uploads, f.files, "FlowShelf-test")
+	f.svc = NewService(conn, f.entries, f.uploads, f.files, Options{UserAgent: "FlowShelf-test", Secret: []byte(testSecret), Enabled: true})
 	f.svc.now = func() time.Time { return f.clock }
-	f.svc.UseHosts(func(Source, string) (repohost.Host, error) { return f.host, nil })
+	f.svc.UseHosts(func(source Source, token string) (repohost.Host, error) {
+		f.asked = append(f.asked, source.Name+":"+token)
+		return f.host, nil
+	})
 	f.vera = f.user("vera", store.RoleViewer, authz.Viewer)
 	f.ulli = f.user("ulli", store.RoleUploader, authz.Uploader)
 	f.olga = f.user("olga", store.RoleUploader, authz.Uploader)
 	f.mona = f.user("mona", store.RoleModerator, authz.Moderator)
+	f.root = f.user("root", store.RoleAdmin, authz.Admin)
 	category, err := f.cats.Create(ctx, categories.Params{Name: "Games", Visibility: store.CategoryInherit})
 	if err != nil {
 		t.Fatal(err)

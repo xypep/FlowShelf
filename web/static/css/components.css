@@ -323,6 +323,7 @@ a.segment::after, button.segment::after { content: ""; position: absolute; inset
 .cell-title { font-weight: var(--fw-semibold); color: var(--text); overflow-wrap: anywhere; }
 .cell-sub { display: block; font-size: var(--fs-sm); color: var(--text-subtle); overflow-wrap: anywhere; }
 .cell-fit { width: 1%; white-space: nowrap; }
+.cell-wrap { overflow-wrap: anywhere; }
 .table tr.is-quiet td { color: var(--text-subtle); }
 
 /* Narrow screens: every row becomes a small card, the column heading moves

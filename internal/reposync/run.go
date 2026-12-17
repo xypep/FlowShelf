@@ -86,7 +86,7 @@ func broken(err error) outcome {
 }
 
 // explain turns what a host answered into a message for people.
-func explain(source Source, mode Mode, err error) failure {
+func explain(source Source, mode Mode, withToken bool, err error) failure {
 	var limit *repohost.RateLimitError
 	var status *repohost.StatusError
 	f := failure{temporary: repohost.Temporary(err)}
@@ -110,6 +110,9 @@ func explain(source Source, mode Mode, err error) failure {
 		f.message = fmt.Sprintf("%s answered with an error (%d).", source.Name, status.Status)
 	default:
 		f.message = fmt.Sprintf("%s could not be reached.", source.Name)
+	}
+	if errors.Is(err, repohost.ErrNotFound) && !withToken {
+		f.message += " A private repository needs an access token."
 	}
 	return f
 }
@@ -144,6 +147,9 @@ func (s *Service) Run(ctx context.Context, entryID int64) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if on, err := s.Enabled(ctx); err != nil || !on {
+		return Result{}, errors.Join(err, ErrDisabled)
+	}
 	out := s.check(ctx, r)
 	// Storing the result must not be cut short by a shutdown.
 	saveCtx := context.WithoutCancel(ctx)
@@ -173,7 +179,11 @@ func (s *Service) check(ctx context.Context, r row) outcome {
 	if problem != "" {
 		return failed(failure{message: problem})
 	}
-	host, err := s.open(r.Source, "")
+	token, err := s.openToken(r)
+	if err != nil {
+		return failed(failure{message: unreadableToken})
+	}
+	host, err := s.open(r.Source, token)
 	if err != nil {
 		return broken(fmt.Errorf("reach %s: %w", r.Source.Name, err))
 	}
@@ -236,7 +246,7 @@ func (j job) release(ctx context.Context) outcome {
 	case errors.Is(err, repohost.ErrNoRelease):
 		return outcome{note: "The repository has not published a release yet."}
 	case err != nil:
-		return failed(explain(j.row.Source, Releases, err))
+		return failed(explain(j.row.Source, Releases, j.row.HasToken, err))
 	}
 	mark := releaseMark(release)
 	if mark == j.row.seen {
@@ -288,7 +298,7 @@ func (j job) files(ctx context.Context) outcome {
 	case errors.Is(err, repohost.ErrNotModified):
 		return unchanged(j.row)
 	case err != nil:
-		return failed(explain(j.row.Source, Files, err))
+		return failed(explain(j.row.Source, Files, j.row.HasToken, err))
 	}
 	switch count := len(snapshot.Files); {
 	case count == 0:
@@ -563,7 +573,7 @@ func (j job) fileProblem(name string, err error) outcome {
 		return broken(fmt.Errorf("store %s: %w", name, err))
 	}
 	// Everything else comes from the host.
-	f := explain(j.row.Source, j.row.Mode, err)
+	f := explain(j.row.Source, j.row.Mode, j.row.HasToken, err)
 	f.message = fmt.Sprintf("%s: %s", name, f.message)
 	return failed(f)
 }

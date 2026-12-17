@@ -30,6 +30,7 @@ import (
 	"github.com/xypep/flowshelf/internal/images"
 	"github.com/xypep/flowshelf/internal/registration"
 	"github.com/xypep/flowshelf/internal/reports"
+	"github.com/xypep/flowshelf/internal/reposync"
 	"github.com/xypep/flowshelf/internal/stats"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
@@ -37,6 +38,7 @@ import (
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/users"
+	"github.com/xypep/flowshelf/internal/version"
 	"github.com/xypep/flowshelf/internal/visits"
 	"github.com/xypep/flowshelf/internal/youtube"
 	"github.com/xypep/flowshelf/web/static"
@@ -61,6 +63,7 @@ type Server struct {
 	suggestions  *suggestions.Service
 	favorites    *favorites.Service
 	collections  *collections.Service
+	sync         *reposync.Service
 	files        *storage.Store
 	uploads      *uploads.Service
 	images       *images.Service
@@ -68,6 +71,9 @@ type Server struct {
 	limits       *limits
 	views        *visits.Recent
 	log          *slog.Logger
+
+	// syncNudge wakes the sync scheduler before its next tick.
+	syncNudge chan struct{}
 
 	setupDone atomic.Bool // true once the first admin exists
 	// background counts running background jobs, so tests can wait for them.
@@ -113,13 +119,17 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		suggestions:  suggestions.NewService(conn, categoryService),
 		favorites:    favorites.NewService(conn, entryService),
 		collections:  collections.NewService(conn, entryService),
-		files:        files,
-		uploads:      uploadService,
-		images:       imageService,
-		thumbs:       youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
-		limits:       newLimits(),
-		views:        visits.NewRecent(viewWindow, viewMemory),
-		log:          logger,
+		sync: reposync.NewService(conn, entryService, uploadService, files, reposync.Options{
+			UserAgent: "FlowShelf/" + version.Version, Secret: []byte(cfg.SecretKey), Enabled: cfg.SyncEnabled,
+		}),
+		syncNudge: make(chan struct{}, 1),
+		files:     files,
+		uploads:   uploadService,
+		images:    imageService,
+		thumbs:    youtube.NewThumbnails(filepath.Join(cfg.DataDir, "cache", "youtube"), thumbnailSource),
+		limits:    newLimits(),
+		views:     visits.NewRecent(viewWindow, viewMemory),
+		log:       logger,
 	}
 }
 
@@ -288,6 +298,10 @@ func (s *Server) Handler() http.Handler {
 			r.Get(templates.StorageAdminPath, s.handleStorageAdmin)
 			r.Post(templates.StorageTypesPath, s.handleStorageTypes)
 			r.With(s.requirePermission(authz.ManageRoles)).Post(templates.StorageQuotasPath, s.handleStorageQuotas)
+			r.Get(templates.SyncAdminPath, s.handleSyncAdmin)
+			r.Post(templates.SyncSwitchPath, s.handleSyncSwitch)
+			r.Post(templates.SyncSourcesPath, s.handleSyncSourceAdd)
+			r.Post(templates.SyncSourcesPath+"/{id}/delete", s.handleSyncSourceRemove)
 		})
 		r.With(s.requirePermission(authz.ManageRoles)).Post("/settings/roles/{key}", s.handleRoleUpdate)
 		r.Group(func(r chi.Router) {

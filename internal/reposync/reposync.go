@@ -16,6 +16,7 @@ import (
 	"github.com/xypep/flowshelf/internal/authz"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/repohost"
+	"github.com/xypep/flowshelf/internal/secretbox"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/validation"
@@ -31,6 +32,8 @@ var (
 	ErrNotConfigured = errors.New("reposync: the entry is not synced")
 	// ErrBusy means the entry is being checked right now.
 	ErrBusy = errors.New("reposync: the entry is being checked right now")
+	// ErrDisabled means repository sync is switched off for the instance.
+	ErrDisabled = errors.New("reposync: sync is switched off")
 )
 
 // Mode says what of a repository an entry follows.
@@ -71,7 +74,12 @@ const (
 	PathField     = "path"
 	RefField      = "ref"
 	IntervalField = "interval"
+	TokenField    = "token"
 )
+
+// TokenMaxLen is the longest access token that is accepted. The tokens of
+// the known hosts are far shorter.
+const TokenMaxLen = 500
 
 // Source is a service repositories are fetched from (a row of sync_hosts).
 type Source struct {
@@ -91,6 +99,10 @@ type Config struct {
 	// root) and the branch or tag ("" is the default branch).
 	Path, Ref string
 	Interval  time.Duration
+	// Token is a new access token for a private repository. Empty keeps
+	// the stored one, unless ClearToken asks to forget it.
+	Token      string
+	ClearToken bool
 }
 
 // Checked is a Config that passed validation and whose repository the
@@ -101,6 +113,9 @@ type Checked struct {
 	Config Config
 	// Info is what the host says about the repository.
 	Info repohost.Info
+	// token is a new token to store; clear forgets the stored one.
+	token string
+	clear bool
 }
 
 // State is the sync of one entry: what it follows and how the last check
@@ -112,7 +127,10 @@ type State struct {
 	Mode      Mode
 	Path, Ref string
 	Interval  time.Duration
-	Status    Status
+	// HasToken says an access token is stored. The token itself is never
+	// handed out.
+	HasToken bool
+	Status   Status
 	// Message explains a failure, or notes something about a check that
 	// worked ("no release yet").
 	Message string
@@ -135,22 +153,48 @@ type Service struct {
 	files   *storage.Store
 	open    Opener
 	now     func() time.Time
+	// box seals access tokens; nil when the instance has no secret key.
+	box *secretbox.Box
+	// enabled is the switch from the config file; the setting in the
+	// database overrides it (see Enabled).
+	enabled bool
 
 	// running holds the entries a check is working on.
 	mu      sync.Mutex
 	running map[int64]bool
 }
 
-// NewService returns a Service that fetches over the network and names
-// itself to hosts with userAgent.
-func NewService(conn *sql.DB, entryService *entries.Service, uploadService *uploads.Service, files *storage.Store, userAgent string) *Service {
-	return &Service{
+// Options set up a Service.
+type Options struct {
+	// UserAgent names this program to the hosts.
+	UserAgent string
+	// Secret is the secret key of the instance. Access tokens are stored
+	// encrypted with a key derived from it; without it none can be stored.
+	Secret []byte
+	// Enabled is the switch from the config file. It holds until an admin
+	// flips the switch in the settings.
+	Enabled bool
+}
+
+// NewService returns a Service that fetches over the network.
+func NewService(conn *sql.DB, entryService *entries.Service, uploadService *uploads.Service, files *storage.Store, o Options) *Service {
+	s := &Service{
 		db: conn, entries: entryService, uploads: uploadService, files: files, now: time.Now, running: map[int64]bool{},
+		enabled: o.Enabled,
 		open: func(source Source, token string) (repohost.Host, error) {
-			return repohost.New(repohost.Options{Kind: source.Kind, BaseURL: source.BaseURL, Token: token, UserAgent: userAgent})
+			return repohost.New(repohost.Options{Kind: source.Kind, BaseURL: source.BaseURL, Token: token, UserAgent: o.UserAgent})
 		},
 	}
+	if len(o.Secret) > 0 {
+		// The only way this fails is an empty secret.
+		s.box, _ = secretbox.New(o.Secret, "sync-token")
+	}
+	return s
 }
+
+// tokenContext ties a sealed token to its entry: copied to another row it
+// does not open.
+func tokenContext(entryID int64) string { return fmt.Sprintf("entry:%d", entryID) }
 
 // UseHosts replaces how hosts are reached. Tests use it to answer for the
 // hosts themselves.
@@ -233,6 +277,14 @@ func (s *Service) clean(ctx context.Context, in Config) (Checked, error) {
 	if !ValidInterval(in.Interval) {
 		errs.Add(IntervalField, "Choose how often to check.")
 	}
+	out.token, out.clear = strings.TrimSpace(in.Token), in.ClearToken && strings.TrimSpace(in.Token) == ""
+	switch {
+	case out.token == "":
+	case len(out.token) > TokenMaxLen || strings.ContainsFunc(out.token, func(r rune) bool { return r <= ' ' || r == 0x7f }):
+		errs.Add(TokenField, "That does not look like an access token. Paste it without spaces or line breaks.")
+	case s.box == nil:
+		errs.Add(TokenField, "Access tokens cannot be stored: this server has no secret key.")
+	}
 	return out, errs.OrNil()
 }
 
@@ -240,6 +292,12 @@ func (s *Service) clean(ctx context.Context, in Config) (Checked, error) {
 // that a typo shows now and not hours later in a failed check. Problems
 // come back as validation.Errors.
 func (s *Service) Check(ctx context.Context, subject authz.Subject, in Config) (Checked, error) {
+	return s.checkWith(ctx, subject, in, nil)
+}
+
+// checkWith is Check for an entry that may already have a sync: its stored
+// token is used when the input brings no new one and stays on the host.
+func (s *Service) checkWith(ctx context.Context, subject authz.Subject, in Config, current *row) (Checked, error) {
 	if !authz.CanOn(subject, authz.ConfigureSync, subject.UserID) {
 		return Checked{}, ErrForbidden
 	}
@@ -247,7 +305,13 @@ func (s *Service) Check(ctx context.Context, subject authz.Subject, in Config) (
 	if err != nil {
 		return Checked{}, err
 	}
-	host, err := s.open(checked.Source, "")
+	token := checked.token
+	if token == "" && !checked.clear && current != nil && current.token != nil && current.Source.ID == checked.Source.ID {
+		if token, err = s.openToken(*current); err != nil {
+			return Checked{}, validation.Errors{TokenField: unreadableToken + " Or remove it."}
+		}
+	}
+	host, err := s.open(checked.Source, token)
 	if err != nil {
 		return Checked{}, fmt.Errorf("reach %s: %w", checked.Source.Name, err)
 	}
@@ -255,10 +319,33 @@ func (s *Service) Check(ctx context.Context, subject authz.Subject, in Config) (
 		if ctx.Err() != nil {
 			return Checked{}, ctx.Err()
 		}
-		problem := explain(checked.Source, checked.Config.Mode, err)
-		return Checked{}, validation.Errors{RepoField: problem.message}
+		problem := explain(checked.Source, checked.Config.Mode, token != "", err)
+		field := RepoField
+		if errors.Is(err, repohost.ErrUnauthorized) {
+			field = TokenField
+		}
+		return Checked{}, validation.Errors{field: problem.message}
 	}
 	return checked, nil
+}
+
+// unreadableToken tells that a stored token was sealed with another
+// secret key (or is damaged).
+const unreadableToken = "The stored access token can no longer be read. Enter it again."
+
+// openToken returns the access token of a sync, "" when it has none.
+func (s *Service) openToken(r row) (string, error) {
+	if r.token == nil {
+		return "", nil
+	}
+	if s.box == nil {
+		return "", secretbox.ErrUnreadable
+	}
+	plain, err := s.box.Open(r.token, tokenContext(r.EntryID))
+	if err != nil {
+		return "", err
+	}
+	return string(plain), nil
 }
 
 // Configure checks a Config and makes it the sync of the entry. The first
@@ -267,7 +354,14 @@ func (s *Service) Configure(ctx context.Context, subject authz.Subject, entryID 
 	if err := s.allowed(ctx, subject, entryID); err != nil {
 		return Checked{}, err
 	}
-	checked, err := s.Check(ctx, subject, in)
+	var current *row
+	switch r, err := s.load(ctx, entryID); {
+	case err == nil:
+		current = &r
+	case !errors.Is(err, ErrNotConfigured):
+		return Checked{}, err
+	}
+	checked, err := s.checkWith(ctx, subject, in, current)
 	if err != nil {
 		return Checked{}, err
 	}
@@ -291,37 +385,60 @@ func (s *Service) allowed(ctx context.Context, subject authz.Subject, entryID in
 
 // Save stores a checked Config as the sync of the entry. A change of what
 // is followed forgets what earlier checks saw; a change of the interval
-// alone keeps it.
+// alone keeps it. The stored token stays unless the Config brings a new
+// one, asks to forget it, or names another host: a token is never sent
+// to a host it was not entered for.
 func (s *Service) Save(ctx context.Context, subject authz.Subject, entryID int64, checked Checked) error {
 	if err := s.allowed(ctx, subject, entryID); err != nil {
 		return err
 	}
 	c := checked.Config
 	now := s.now().Unix()
+	interval := int64(c.Interval / time.Second)
 	current, err := s.load(ctx, entryID)
-	switch {
-	case errors.Is(err, ErrNotConfigured):
-		_, err = s.db.ExecContext(ctx, `
-			INSERT INTO entry_sync (entry_id, host_id, repo, mode, path, ref, interval_s, next_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			entryID, c.SourceID, c.Repo, c.Mode, c.Path, c.Ref, int64(c.Interval/time.Second), now, now, now)
-	case err != nil:
+	exists := err == nil
+	if err != nil && !errors.Is(err, ErrNotConfigured) {
 		return err
-	case current.follows(c):
+	}
+	var token []byte
+	switch {
+	case checked.token != "":
+		if s.box == nil {
+			return validation.Errors{TokenField: "Access tokens cannot be stored: this server has no secret key."}
+		}
+		if token, err = s.box.Seal([]byte(checked.token), tokenContext(entryID)); err != nil {
+			return fmt.Errorf("seal access token: %w", err)
+		}
+	case !checked.clear && exists && current.Source.ID == c.SourceID:
+		token = current.token
+	}
+	sameToken := exists && checked.token == "" && (token == nil) == (current.token == nil)
+	switch {
+	case !exists:
+		_, err = s.db.ExecContext(ctx, `
+			INSERT INTO entry_sync (entry_id, host_id, repo, mode, path, ref, interval_s, token, next_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			entryID, c.SourceID, c.Repo, c.Mode, c.Path, c.Ref, interval, token, now, now, now)
+	case current.follows(c) && sameToken:
 		next := now
 		if !current.CheckedAt.IsZero() && current.Status == OK {
 			next = current.CheckedAt.Add(c.Interval).Unix()
 		}
 		_, err = s.db.ExecContext(ctx, `UPDATE entry_sync SET interval_s = ?, next_at = ?, updated_at = ? WHERE entry_id = ?`,
-			int64(c.Interval/time.Second), next, now, entryID)
+			interval, next, now, entryID)
+	case current.follows(c):
+		// Another token can see other things: ask anew, and at once.
+		_, err = s.db.ExecContext(ctx, `
+			UPDATE entry_sync SET interval_s = ?, token = ?, etag = '', failures = 0, next_at = ?, updated_at = ? WHERE entry_id = ?`,
+			interval, token, now, now, entryID)
 	default:
 		_, err = s.db.ExecContext(ctx, `
 			UPDATE entry_sync
-			SET host_id = ?, repo = ?, mode = ?, path = ?, ref = ?, interval_s = ?,
+			SET host_id = ?, repo = ?, mode = ?, path = ?, ref = ?, interval_s = ?, token = ?,
 			    status = 'pending', message = '', etag = '', seen = '', seen_files = '', failures = 0,
 			    checked_at = NULL, next_at = ?, updated_at = ?
 			WHERE entry_id = ?`,
-			c.SourceID, c.Repo, c.Mode, c.Path, c.Ref, int64(c.Interval/time.Second), now, now, entryID)
+			c.SourceID, c.Repo, c.Mode, c.Path, c.Ref, interval, token, now, now, entryID)
 	}
 	if err != nil {
 		return fmt.Errorf("save sync: %w", err)
@@ -357,6 +474,8 @@ func (s *Service) Of(ctx context.Context, entryID int64) (State, bool, error) {
 type row struct {
 	State
 	etag, seen, seenFiles string
+	// token is the sealed access token, nil when there is none.
+	token []byte
 }
 
 // follows reports whether the row already follows what c names.
@@ -370,17 +489,18 @@ func (s *Service) load(ctx context.Context, entryID int64) (row, error) {
 	var checked, changed sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `
 		SELECT s.entry_id, h.id, h.kind, h.name, h.base_url, s.repo, s.mode, s.path, s.ref, s.interval_s,
-		       s.status, s.message, s.failures, s.checked_at, s.changed_at, s.next_at, s.etag, s.seen, s.seen_files
+		       s.status, s.message, s.failures, s.checked_at, s.changed_at, s.next_at, s.etag, s.seen, s.seen_files, s.token
 		FROM entry_sync s JOIN sync_hosts h ON h.id = s.host_id
 		WHERE s.entry_id = ?`, entryID).
 		Scan(&r.EntryID, &r.Source.ID, &r.Source.Kind, &r.Source.Name, &r.Source.BaseURL, &r.Repo, &r.Mode, &r.Path, &r.Ref, &interval,
-			&r.Status, &r.Message, &r.Failures, &checked, &changed, &next, &r.etag, &r.seen, &r.seenFiles)
+			&r.Status, &r.Message, &r.Failures, &checked, &changed, &next, &r.etag, &r.seen, &r.seenFiles, &r.token)
 	if errors.Is(err, sql.ErrNoRows) {
 		return row{}, ErrNotConfigured
 	}
 	if err != nil {
 		return row{}, fmt.Errorf("load sync: %w", err)
 	}
+	r.HasToken = r.token != nil
 	r.Interval = time.Duration(interval) * time.Second
 	r.NextAt = time.Unix(next, 0)
 	if checked.Valid {

@@ -96,6 +96,7 @@ func TestNavbarMarksTheSection(t *testing.T) {
 		"/settings/users":      `href="/settings" aria-current="true"`,
 		"/settings/categories": `href="/settings" aria-current="true"`,
 		"/settings/storage":    `href="/settings" aria-current="true"`,
+		"/settings/sync":       `href="/settings" aria-current="true"`,
 		"/stats":               `href="/stats" aria-current="true"`,
 	}
 	for path, want := range cases {

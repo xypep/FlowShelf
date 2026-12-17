@@ -85,6 +85,7 @@ var pageMatrix = []pageRow{
 	{"/settings/categories/{id}", "/settings/categories/1", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit Games"},
 	{"/settings/fields/{fieldID}", "/settings/fields/1", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit field Platform"},
 	{"/settings/storage", "/settings/storage", [6]int{login, denied, denied, denied, denied, ok}, login, "Storage"},
+	{"/settings/sync", "/settings/sync", [6]int{login, denied, denied, denied, denied, ok}, login, "Sync sources"},
 	// Getting an account: for visitors; who has one is sent home.
 	{"/login", "/login", [6]int{ok, home, home, home, home, home}, ok, "Sign in"},
 	{"/register", "/register", [6]int{denied, home, home, home, home, home}, denied, "Invite link needed"},
