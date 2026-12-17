@@ -90,7 +90,7 @@ func (s *Server) handleFavoriteSet(w http.ResponseWriter, r *http.Request) {
 func keptCards(listing entries.Listing) []templates.EntryCard {
 	cards := profileCards(listing)
 	for i, item := range listing.Items {
-		cards[i].Badges = badgesOf(item.Visibility, item.Status)
+		cards[i].Badges = badgesOf(item)
 	}
 	return cards
 }

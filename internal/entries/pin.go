@@ -13,7 +13,8 @@ import (
 )
 
 // ErrNotPublic means that an entry was to be pinned that the home page
-// does not show: a draft, or one that is private or unlisted.
+// does not show: a draft, one that is private or unlisted, or one a
+// moderator has hidden.
 var ErrNotPublic = errors.New("only published, public entries can be pinned")
 
 // SetPinned puts an entry on top of the featured entries of the home
@@ -35,7 +36,7 @@ func (s *Service) SetPinned(ctx context.Context, subject authz.Subject, id int64
 		}
 		params := store.SetEntryPinnedParams{ID: id}
 		if on {
-			if !featurable(entry.Status, entry.Visibility) {
+			if !featurable(entry.Status, entry.Visibility) || entry.HiddenAt != nil {
 				return ErrNotPublic
 			}
 			if entry.PinnedAt != nil {

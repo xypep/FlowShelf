@@ -269,6 +269,8 @@ func (sc EntryScope) ListedSQL(alias string, categoryIDs []int64) (string, []any
 	if sc.Unlisted {
 		forEverybody = alias + ".status = 'published' AND " + alias + ".visibility <> 'private'"
 	}
+	// What a moderator has hidden is for its owner and staff only.
+	forEverybody += " AND " + alias + ".hidden_at IS NULL"
 	switch {
 	case sc.All:
 	case sc.OwnerID != 0:
@@ -285,6 +287,8 @@ type EntryFacts struct {
 	OwnerID    int64
 	Visibility store.EntryVisibility
 	Published  bool
+	// Hidden is set while a moderator has taken the entry out of sight.
+	Hidden bool
 	// AnonymousDownload is the owner's switch "download without an
 	// account". It only matters for CanDownloadFrom.
 	AnonymousDownload bool
@@ -294,8 +298,9 @@ type EntryFacts struct {
 // category with the given audience. An entry is never more visible than its
 // category: whoever cannot see the category cannot see the entry, not even
 // its owner. Inside a visible category the owner and staff see everything,
-// everybody else sees what is published and not private. Unlisted entries
-// can be opened by link but are left out of listings (see ListedSQL).
+// everybody else sees what is published, not private and not hidden by a
+// moderator. Unlisted entries can be opened by link but are left out of
+// listings (see ListedSQL).
 func CanViewEntry(s Subject, e EntryFacts, category Audience) bool {
 	if !CanSee(s, category) {
 		return false
@@ -303,7 +308,7 @@ func CanViewEntry(s Subject, e EntryFacts, category Audience) bool {
 	if Can(s, ViewAllEntries) || (s.SignedIn() && s.UserID == e.OwnerID) {
 		return true
 	}
-	return e.Published && e.Visibility != store.EntryPrivate
+	return e.Published && e.Visibility != store.EntryPrivate && !e.Hidden
 }
 
 // CanDownloadFrom reports whether the subject may download the files of an

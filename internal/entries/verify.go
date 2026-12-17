@@ -12,8 +12,8 @@ import (
 	"github.com/xypep/flowshelf/internal/store"
 )
 
-// ErrNotPublished means that a draft was to be verified: there is nothing
-// yet that others could rely on.
+// ErrNotPublished means that a draft was to be verified, or an entry a
+// moderator has hidden: there is nothing that others could rely on.
 var ErrNotPublished = errors.New("only published entries can be verified")
 
 // Verifier is who set the verified mark of an entry.
@@ -40,7 +40,7 @@ func (s *Service) SetVerified(ctx context.Context, subject authz.Subject, id int
 		}
 		params := store.SetEntryVerifiedParams{ID: id}
 		if on {
-			if entry.Status != store.EntryPublished {
+			if entry.Status != store.EntryPublished || entry.HiddenAt != nil {
 				return ErrNotPublished
 			}
 			if entry.VerifiedAt != nil {

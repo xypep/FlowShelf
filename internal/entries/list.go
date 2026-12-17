@@ -102,6 +102,9 @@ type Summary struct {
 	Views      int64
 	Downloads  int64
 	Verified   bool
+	// Hidden is set while a moderator has taken the entry out of sight;
+	// only its owner and moderators find it in a listing then.
+	Hidden bool
 	// Cover is nil for an entry without pictures.
 	Cover *Cover
 }
@@ -197,7 +200,7 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT e.id, e.title, e.description, e.category_id, e.owner_id, u.username,
 		       e.visibility, e.status, e.updated_at, e.views, e.downloads, e.verified_at IS NOT NULL,
-		       COALESCE(i.id, 0), COALESCE(i.width, 0), COALESCE(i.height, 0), `+snippet+`
+		       e.hidden_at IS NOT NULL, COALESCE(i.id, 0), COALESCE(i.width, 0), COALESCE(i.height, 0), `+snippet+`
 		FROM `+from+` JOIN users u ON u.id = e.owner_id
 		LEFT JOIN `+coverJoin+`
 		WHERE `+condition+`
@@ -215,7 +218,7 @@ func (s *Service) List(ctx context.Context, subject authz.Subject, opts ListOpti
 		cover := Cover{}
 		if err := rows.Scan(&item.ID, &item.Title, &description, &categoryID, &item.OwnerID, &item.OwnerName,
 			&item.Visibility, &item.Status, &item.UpdatedAt, &item.Views, &item.Downloads, &item.Verified,
-			&cover.ImageID, &cover.Width, &cover.Height, &snippet); err != nil {
+			&item.Hidden, &cover.ImageID, &cover.Width, &cover.Height, &snippet); err != nil {
 			return Listing{}, fmt.Errorf("read entry row: %w", err)
 		}
 		if cover.ImageID != 0 {

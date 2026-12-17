@@ -223,7 +223,7 @@ func listingCards(listing entries.Listing, node *categories.Node) []templates.En
 		card := templates.EntryCard{
 			URL: templates.EntryURL(item.ID), Title: item.Title, Line: item.OwnerName,
 			Views: item.Views, Downloads: item.Downloads, Verified: item.Verified,
-			Badges: badgesOf(item.Visibility, item.Status),
+			Badges: badgesOf(item),
 		}
 		if item.Category != nil && item.Category.ID != node.ID {
 			card.Line = item.Category.Name + " · " + item.OwnerName

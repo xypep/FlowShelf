@@ -153,6 +153,10 @@ type Viewer struct {
 	CanViewStats bool
 	// CanCreateEntry shows the library and the "New entry" button.
 	CanCreateEntry bool
+	// CanModerate shows the link to the moderation queue; OpenReports
+	// is how much waits there.
+	CanModerate bool
+	OpenReports int
 }
 
 // Initial is the letter shown in the avatar.

@@ -98,6 +98,7 @@ type Entry struct {
 	VerifiedAt        *int64
 	PinnedAt          *int64
 	VerifiedBy        *int64
+	HiddenAt          *int64
 }
 
 type EntryDailyStat struct {
@@ -186,6 +187,24 @@ type Invite struct {
 	UsedAt    *int64
 	UsedBy    *int64
 	RevokedAt *int64
+}
+
+type Report struct {
+	ID         int64
+	Kind       string
+	EntryID    *int64
+	CommentID  *int64
+	CategoryID *int64
+	Label      string
+	AuthorName string
+	ReporterID *int64
+	Reason     string
+	Note       string
+	Status     string
+	Resolution *string
+	ResolvedBy *int64
+	ResolvedAt *int64
+	CreatedAt  int64
 }
 
 type Role struct {

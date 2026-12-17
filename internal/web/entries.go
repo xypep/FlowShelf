@@ -429,15 +429,19 @@ func (s *Server) loadEntry(w http.ResponseWriter, r *http.Request) (entries.Entr
 	return entry, true
 }
 
-func badgesOf(visibility store.EntryVisibility, status store.EntryStatus) templates.EntryBadges {
-	return templates.EntryBadges{Draft: status != store.EntryPublished, Visibility: string(visibility)}
+// badgesOf are the states a card shows of a listed entry. The verified
+// mark is not among them: cards show it from their own field.
+func badgesOf(item entries.Summary) templates.EntryBadges {
+	return templates.EntryBadges{
+		Draft: item.Status != store.EntryPublished, Visibility: string(item.Visibility), Hidden: item.Hidden,
+	}
 }
 
-// markedBadges are the badges of an entry where no card shows the
-// verified mark for them: rows of a list and the entry page.
-func markedBadges(visibility store.EntryVisibility, status store.EntryStatus, verified bool) templates.EntryBadges {
-	badges := badgesOf(visibility, status)
-	badges.Verified = verified
+// rowBadges are the badges of a listed entry where no card shows the
+// verified mark for them: the rows of a list.
+func rowBadges(item entries.Summary) templates.EntryBadges {
+	badges := badgesOf(item)
+	badges.Verified = item.Verified
 	return badges
 }
 
@@ -449,7 +453,10 @@ func entrySwitches(who authz.Subject, entry entries.Entry) (verify, pin *templat
 	if authz.Can(who, authz.VerifyEntry) && (entry.Published() || entry.Verified()) {
 		verify = templates.VerifySwitch(entry.ID, entry.Verified())
 	}
-	shown := entry.Published() && entry.Visibility == store.EntryPublic
+	shown := entry.Published() && entry.Visibility == store.EntryPublic && !entry.Hidden()
+	if entry.Hidden() && !entry.Verified() {
+		verify = nil
+	}
 	if authz.Can(who, authz.PinEntry) && (shown || entry.Pinned()) {
 		pin = templates.PinSwitch(entry.ID, entry.Pinned())
 	}
@@ -625,7 +632,10 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		ID: entry.ID, Title: entry.Title, OwnerName: entry.OwnerName,
 		UpdatedAt: entry.UpdatedAt, CreatedAt: entry.CreatedAt, Views: entry.Views, Downloads: entry.Downloads,
 		Favorites: favorites, Keep: keep,
-		Badges:          markedBadges(entry.Visibility, entry.Status, entry.Verified()),
+		Badges: templates.EntryBadges{
+			Draft: !entry.Published(), Visibility: string(entry.Visibility),
+			Verified: entry.Verified(), Pinned: entry.Pinned(), Hidden: entry.Hidden(),
+		},
 		Gallery:         s.entryGallery(entry, chosen),
 		DescriptionHTML: markdown.Render(entry.Description),
 		Details:         entryDetails(entry, who),
@@ -636,8 +646,14 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		CanEdit:         authz.CanOn(who, authz.EditEntry, entry.OwnerID),
 		CanDownload:     entry.CanDownload,
 	}
-	view.Badges.Pinned = entry.Pinned()
 	view.Verify, view.Pin = entrySwitches(who, entry)
+	view.Hidden, view.OwnHidden = entry.Hidden(), who.SignedIn() && who.UserID == entry.OwnerID
+	// A draft is out of sight anyway.
+	if authz.Can(who, authz.ModerateContent) && (entry.Published() || entry.Hidden()) {
+		view.Hide = templates.HideSwitch(entry.ID, entry.Hidden())
+	}
+	// A draft is seen by its owner and moderators only: nobody to report it.
+	view.CanReport = authz.Can(who, authz.ReportContent) && who.UserID != entry.OwnerID && entry.Published()
 	view.Crumbs = entryCrumbs(entry)
 	if status == http.StatusOK && !samePage && countsAsView(r, entry) {
 		// Looking at the next picture is not another visit. A counter
@@ -747,7 +763,7 @@ func entryRows(listing entries.Listing, who authz.Subject) []templates.EntryRow 
 			ID: item.ID, Title: item.Title, Excerpt: item.Excerpt, Snippet: snippetOf(item.Snippet),
 			Category:  categoryPath(item.Category),
 			OwnerName: item.OwnerName, UpdatedAt: item.UpdatedAt,
-			Badges:  markedBadges(item.Visibility, item.Status, item.Verified),
+			Badges:  rowBadges(item),
 			CanEdit: authz.CanOn(who, authz.EditEntry, item.OwnerID),
 		})
 	}

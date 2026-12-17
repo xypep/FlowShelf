@@ -30,6 +30,7 @@ func commentView(r *http.Request, c comments.Comment) templates.CommentView {
 		BodyHTML:  markdown.RenderLight(c.Body),
 		CanEdit:   authz.CanOn(who, authz.EditComment, c.AuthorID),
 		CanDelete: authz.CanOn(who, authz.DeleteComment, c.AuthorID),
+		CanReport: authz.Can(who, authz.ReportContent) && who.UserID != c.AuthorID,
 	}
 }
 

@@ -7,6 +7,9 @@ import "strconv"
 templ EntryPage(p Page, v EntryView) {
 	@Layout(p) {
 		@Breadcrumb(v.Crumbs, v.Title)
+		if v.Hidden {
+			@Notice("warning", "Hidden by a moderator", v.HiddenNote())
+		}
 		<article class={ "entry", templ.KV("entry-plain", !v.Gallery.Any()) }>
 			if v.Gallery.Any() {
 				@entryGallery(v)
@@ -293,7 +296,7 @@ templ downloadBox(p Page, v EntryView) {
 				<span>{ v.Sync.Line() }</span>
 			</p>
 		}
-		if v.CanEdit || v.Verify != nil || v.Pin != nil {
+		if v.CanEdit || v.Verify != nil || v.Pin != nil || v.Hide != nil {
 			<div class="download-manage">
 				if v.CanEdit {
 					<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
@@ -305,7 +308,18 @@ templ downloadBox(p Page, v EntryView) {
 				if v.Pin != nil {
 					@switchForm(p, *v.Pin)
 				}
+				if v.Hide != nil {
+					@switchForm(p, *v.Hide)
+				}
 			</div>
+		}
+		if v.CanReport {
+			<p class="download-report">
+				<a class="btn btn-link btn-sm" href={ templ.SafeURL(EntryReportURL(v.ID)) }>
+					@IconFlag()
+					Report entry
+				</a>
+			</p>
 		}
 	</section>
 }

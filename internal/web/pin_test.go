@@ -59,9 +59,9 @@ func TestOnlyAdminsPinEntries(t *testing.T) {
 	if form["method"] != "post" || form["class"] != "switch-form" || form["hx-sync"] != "this:drop" || button["type"] != "submit" {
 		t.Errorf("pin switch: form %v, button %v", form, button)
 	}
-	// The verified switch stands beside it, each with its own address.
-	if switchOf(page, entryURL(s.open, "verify")) == nil || strings.Count(page, `class="switch-form"`) != 2 {
-		t.Error("an admin should have both switches on a public entry")
+	// The other switches of staff stand beside it, each with its own address.
+	if switchOf(page, entryURL(s.open, "verify")) == nil || switchOf(page, entryURL(s.open, "hide")) == nil || strings.Count(page, `class="switch-form"`) != 3 {
+		t.Error("an admin should have all three switches on a public entry")
 	}
 
 	// What the home page cannot show has no switch, and the address

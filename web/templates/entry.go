@@ -155,10 +155,17 @@ type EntryView struct {
 	// Keep is nil for someone who cannot keep entries (no account).
 	Keep *EntryKeep
 	// Verify is nil for someone who may not verify this entry, Pin for
-	// someone who may not pin it.
-	Verify  *EntrySwitch
-	Pin     *EntrySwitch
-	CanEdit bool
+	// someone who may not pin it, Hide for someone who does not moderate.
+	Verify *EntrySwitch
+	Pin    *EntrySwitch
+	Hide   *EntrySwitch
+	// Hidden says that a moderator has taken the entry out of sight;
+	// OwnHidden that the reader is its owner.
+	Hidden    bool
+	OwnHidden bool
+	// CanReport offers the link to the report form.
+	CanReport bool
+	CanEdit   bool
 	// CanDownload is false for visitors without an account on entries
 	// whose owner did not allow downloads without one.
 	CanDownload bool
@@ -176,6 +183,14 @@ type EntrySwitch struct {
 	// Set and Remove name what the button does in either state.
 	Set, Remove string
 	Icon        templ.Component
+}
+
+// HiddenNote says who still sees a hidden entry.
+func (v EntryView) HiddenNote() string {
+	if v.OwnHidden {
+		return "Only you and the moderators can see this entry. You can still change or delete it; a moderator decides when it is shown again."
+	}
+	return "Only its owner and the moderators can see this entry."
 }
 
 // Label names what the button does.

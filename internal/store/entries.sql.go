@@ -24,12 +24,22 @@ func (q *Queries) AddEntryVideo(ctx context.Context, arg AddEntryVideoParams) er
 	return err
 }
 
+const clearEntryMarks = `-- name: ClearEntryMarks :exec
+UPDATE entries SET pinned_at = NULL, verified_at = NULL, verified_by = NULL WHERE id = ?
+`
+
+// An entry that goes out of sight loses its pin and its verified mark.
+func (q *Queries) ClearEntryMarks(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, clearEntryMarks, id)
+	return err
+}
+
 const createEntry = `-- name: CreateEntry :one
 INSERT INTO entries (category_id, owner_id, title, description, visibility, status,
                      original_author, source_url, license, anonymous_download, keep_versions,
                      created_at, updated_at, published_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?12, ?12, ?13)
-RETURNING id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at, verified_by
+RETURNING id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at, verified_by, hidden_at
 `
 
 type CreateEntryParams struct {
@@ -86,6 +96,7 @@ func (q *Queries) CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry
 		&i.VerifiedAt,
 		&i.PinnedAt,
 		&i.VerifiedBy,
+		&i.HiddenAt,
 	)
 	return i, err
 }
@@ -112,7 +123,7 @@ func (q *Queries) DeleteEntryVideos(ctx context.Context, entryID int64) error {
 }
 
 const getEntry = `-- name: GetEntry :one
-SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at, verified_by FROM entries WHERE id = ?
+SELECT id, category_id, owner_id, title, description, visibility, status, original_author, source_url, license, anonymous_download, created_at, updated_at, published_at, downloads, keep_versions, views, verified_at, pinned_at, verified_by, hidden_at FROM entries WHERE id = ?
 `
 
 func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
@@ -139,6 +150,7 @@ func (q *Queries) GetEntry(ctx context.Context, id int64) (Entry, error) {
 		&i.VerifiedAt,
 		&i.PinnedAt,
 		&i.VerifiedBy,
+		&i.HiddenAt,
 	)
 	return i, err
 }
@@ -223,6 +235,21 @@ func (q *Queries) ListVideoIDs(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setEntryHidden = `-- name: SetEntryHidden :exec
+UPDATE entries SET hidden_at = ?1 WHERE id = ?2
+`
+
+type SetEntryHiddenParams struct {
+	HiddenAt *int64
+	ID       int64
+}
+
+// Takes the entry out of sight, or restores it (NULL).
+func (q *Queries) SetEntryHidden(ctx context.Context, arg SetEntryHiddenParams) error {
+	_, err := q.db.ExecContext(ctx, setEntryHidden, arg.HiddenAt, arg.ID)
+	return err
 }
 
 const setEntryPinned = `-- name: SetEntryPinned :exec

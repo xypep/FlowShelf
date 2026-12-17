@@ -39,6 +39,14 @@ INSERT INTO entry_videos (entry_id, position, video_id) VALUES (?, ?, ?);
 -- name: ListVideoIDs :many
 SELECT DISTINCT video_id FROM entry_videos ORDER BY video_id;
 
+-- name: SetEntryHidden :exec
+-- Takes the entry out of sight, or restores it (NULL).
+UPDATE entries SET hidden_at = sqlc.narg(hidden_at) WHERE id = sqlc.arg(id);
+
+-- name: ClearEntryMarks :exec
+-- An entry that goes out of sight loses its pin and its verified mark.
+UPDATE entries SET pinned_at = NULL, verified_at = NULL, verified_by = NULL WHERE id = ?;
+
 -- name: SetEntryPinned :exec
 -- Pins the entry on the home page, or takes the pin away (NULL).
 UPDATE entries SET pinned_at = sqlc.narg(pinned_at) WHERE id = sqlc.arg(id);

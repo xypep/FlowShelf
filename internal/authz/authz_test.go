@@ -338,13 +338,15 @@ func TestPersonalScope(t *testing.T) {
 		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryUnlisted}, "unlisted"},
 		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryPrivate}, "private"},
 		{EntryFacts{OwnerID: 8, Published: false, Visibility: store.EntryPublic}, "draft"},
+		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryPublic, Hidden: true}, "hidden public"},
+		{EntryFacts{OwnerID: 8, Published: true, Visibility: store.EntryUnlisted, Hidden: true}, "hidden unlisted"},
 	} {
-		listed := c.facts.Published && c.facts.Visibility != store.EntryPrivate
+		listed := c.facts.Published && c.facts.Visibility != store.EntryPrivate && !c.facts.Hidden
 		if CanViewEntry(viewer, c.facts, Audience{}) != listed {
 			t.Errorf("%s entry of someone else: viewing rule and personal list disagree", c.words)
 		}
 	}
-	if !strings.Contains(sql, "e.status = 'published' AND e.visibility <> 'private'") {
+	if !strings.Contains(sql, "e.status = 'published' AND e.visibility <> 'private' AND e.hidden_at IS NULL") {
 		t.Errorf("personal list SQL = %s", sql)
 	}
 }
@@ -359,12 +361,12 @@ func TestListedSQL(t *testing.T) {
 	}{
 		{"no category", EntryScope{All: true}, nil, "0 = 1", nil},
 		{"anonymous", EntryScope{}, []int64{3, 5},
-			"e.category_id IN (?, ?) AND e.status = 'published' AND e.visibility = 'public'", []any{int64(3), int64(5)}},
+			"e.category_id IN (?, ?) AND e.status = 'published' AND e.visibility = 'public' AND e.hidden_at IS NULL", []any{int64(3), int64(5)}},
 		{"member", EntryScope{OwnerID: 9}, []int64{3},
-			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility = 'public') OR e.owner_id = ?)", []any{int64(3), int64(9)}},
+			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility = 'public' AND e.hidden_at IS NULL) OR e.owner_id = ?)", []any{int64(3), int64(9)}},
 		{"staff", EntryScope{All: true, OwnerID: 9}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
 		{"personal list", EntryScope{OwnerID: 9, Unlisted: true}, []int64{3},
-			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility <> 'private') OR e.owner_id = ?)", []any{int64(3), int64(9)}},
+			"e.category_id IN (?) AND ((e.status = 'published' AND e.visibility <> 'private' AND e.hidden_at IS NULL) OR e.owner_id = ?)", []any{int64(3), int64(9)}},
 		{"personal list of staff", EntryScope{All: true, OwnerID: 9, Unlisted: true}, []int64{3}, "e.category_id IN (?)", []any{int64(3)}},
 	}
 	for _, c := range cases {
@@ -403,6 +405,14 @@ func TestCanViewEntry(t *testing.T) {
 			[]*Subject{&owner, &moderator, &admin}},
 		{"unlisted draft", EntryFacts{OwnerID: 2, Visibility: store.EntryUnlisted}, open,
 			[]*Subject{&owner, &moderator, &admin}},
+		// What a moderator has hidden is for its owner and staff, however
+		// public it was.
+		{"hidden public", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true, Hidden: true}, open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"hidden unlisted", EntryFacts{OwnerID: 2, Visibility: store.EntryUnlisted, Published: true, Hidden: true}, open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"hidden in a category for another role", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true, Hidden: true}, family,
+			[]*Subject{&admin}},
 		{"public in a members category", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true}, members,
 			[]*Subject{&viewer, &owner, &moderator, &admin}},
 		{"unlisted in a members category", EntryFacts{OwnerID: 2, Visibility: store.EntryUnlisted, Published: true}, members,
@@ -465,6 +475,8 @@ func TestCanDownloadFrom(t *testing.T) {
 		{"private, switch on", entry(store.EntryPrivate, true, true), open,
 			[]*Subject{&owner, &moderator, &admin}},
 		{"draft, switch on", entry(store.EntryPublic, false, true), open,
+			[]*Subject{&owner, &moderator, &admin}},
+		{"hidden by a moderator, switch on", EntryFacts{OwnerID: 2, Visibility: store.EntryPublic, Published: true, AnonymousDownload: true, Hidden: true}, open,
 			[]*Subject{&owner, &moderator, &admin}},
 		{"members category, switch on", entry(store.EntryPublic, true, true), members,
 			[]*Subject{&viewer, &owner, &moderator, &admin}},

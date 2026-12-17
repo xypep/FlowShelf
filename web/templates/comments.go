@@ -83,6 +83,9 @@ type CommentView struct {
 	// CanEdit and CanDelete say what the reader may do with it.
 	CanEdit   bool
 	CanDelete bool
+	// CanReport offers the link to the report form: to members, for
+	// comments of others.
+	CanReport bool
 	// Editing shows Form in place of the text.
 	Editing bool
 	Form    CommentForm

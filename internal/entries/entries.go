@@ -75,6 +75,9 @@ type Entry struct {
 	Verifier *Verifier
 }
 
+// Hidden reports whether a moderator has taken the entry out of sight.
+func (e Entry) Hidden() bool { return e.HiddenAt != nil }
+
 // Pinned reports whether an admin put the entry on top of the home page.
 func (e Entry) Pinned() bool { return e.PinnedAt != nil }
 
@@ -88,7 +91,7 @@ func (e Entry) Published() bool { return e.Status == store.EntryPublished }
 func facts(e store.Entry) authz.EntryFacts {
 	return authz.EntryFacts{
 		OwnerID: e.OwnerID, Visibility: e.Visibility, Published: e.Status == store.EntryPublished,
-		AnonymousDownload: e.AnonymousDownload,
+		Hidden: e.HiddenAt != nil, AnonymousDownload: e.AnonymousDownload,
 	}
 }
 

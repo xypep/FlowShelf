@@ -91,7 +91,7 @@ templ CommentItem(p Page, c CommentView) {
 				<div class="prose comment-body">
 					@templ.Raw(c.BodyHTML)
 				</div>
-				if c.CanEdit || c.CanDelete {
+				if c.CanEdit || c.CanDelete || c.CanReport {
 					<div class="comment-actions">
 						if c.CanEdit {
 							<a
@@ -103,6 +103,9 @@ templ CommentItem(p Page, c CommentView) {
 								hx-push-url="false"
 								autofocus?={ c.Focus }
 							>Edit<span class="visually-hidden">{ " comment" }</span></a>
+						}
+						if c.CanReport {
+							<a class="btn btn-link btn-sm" href={ templ.SafeURL(CommentReportURL(c.EntryID, c.ID)) }>Report<span class="visually-hidden">{ " comment" }</span></a>
 						}
 						if c.CanDelete {
 							<details class="comment-delete">

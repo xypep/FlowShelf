@@ -1,6 +1,9 @@
 package templates
 
-import "github.com/xypep/flowshelf/web/static"
+import (
+	"github.com/xypep/flowshelf/web/static"
+	"strconv"
+)
 
 // Layout is the shared page frame: head, navbar and main content area.
 templ Layout(p Page) {
@@ -118,6 +121,17 @@ templ accountMenu(p Page) {
 			<a class="menu-item" href={ templ.SafeURL(ProfileURL(p.User.Username)) }>Profile</a>
 			if p.User.CanCreateEntry {
 				<a class="menu-item" href={ LibraryPath }>My uploads</a>
+			}
+			if p.User.CanModerate {
+				<a class="menu-item" href={ ModerationPath }>
+					Moderation queue
+					if p.User.OpenReports > 0 {
+						<span class="menu-count num">
+							{ strconv.Itoa(p.User.OpenReports) }
+							<span class="visually-hidden">{ " open" }</span>
+						</span>
+					}
+				</a>
 			}
 			if p.User.CanManageSettings {
 				<a class="menu-item" href={ SettingsPath }>Settings</a>

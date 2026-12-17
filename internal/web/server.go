@@ -29,6 +29,7 @@ import (
 	"github.com/xypep/flowshelf/internal/fields"
 	"github.com/xypep/flowshelf/internal/images"
 	"github.com/xypep/flowshelf/internal/registration"
+	"github.com/xypep/flowshelf/internal/reports"
 	"github.com/xypep/flowshelf/internal/stats"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
@@ -54,6 +55,7 @@ type Server struct {
 	entries      *entries.Service
 	stats        *stats.Service
 	comments     *comments.Service
+	reports      *reports.Service
 	favorites    *favorites.Service
 	collections  *collections.Service
 	files        *storage.Store
@@ -89,6 +91,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	// Previews are a cache below the data directory: losing it costs time.
 	imageService := images.New(filepath.Join(cfg.DataDir, "cache", "images"))
 	uploadService.AcceptPictures(imageService)
+	commentService := comments.NewService(conn, entryService)
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -101,7 +104,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		tags:         tags.NewService(conn),
 		entries:      entryService,
 		stats:        stats.NewService(conn),
-		comments:     comments.NewService(conn, entryService),
+		comments:     commentService,
+		reports:      reports.NewService(conn, entryService, commentService),
 		favorites:    favorites.NewService(conn, entryService),
 		collections:  collections.NewService(conn, entryService),
 		files:        files,
@@ -230,6 +234,19 @@ func (s *Server) Handler() http.Handler {
 			r.Delete(templates.UploadsPath+"/{id}", s.handleUploadCancel)
 		})
 
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ReportContent))
+			r.Get("/e/{id}/report", s.handleReportForm)
+			r.Post("/e/{id}/report", s.handleReportCreate)
+			r.Get("/e/{id}/comments/{comment}/report", s.handleReportForm)
+			r.Post("/e/{id}/comments/{comment}/report", s.handleReportCreate)
+		})
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ModerateContent))
+			r.Get(templates.ModerationPath, s.handleModeration)
+			r.Post(templates.ModerationResolvePath, s.handleModerationResolve)
+			r.Post("/e/{id}/hide", s.handleEntryHide)
+		})
 		r.With(s.requirePermission(authz.VerifyEntry)).Post("/e/{id}/verify", s.handleEntryVerify)
 		r.With(s.requirePermission(authz.PinEntry)).Post("/e/{id}/pin", s.handleEntryPin)
 		r.With(s.requirePermission(authz.ViewInstanceStat)).Get(templates.StatsPath, s.handleStats)
@@ -288,6 +305,10 @@ func (s *Server) page(r *http.Request, title string) templates.Page {
 			CanManageSettings: authz.Can(subject(r), authz.ManageSettings),
 			CanViewStats:      authz.Can(subject(r), authz.ViewInstanceStat),
 			CanCreateEntry:    authz.Can(subject(r), authz.CreateEntry),
+			CanModerate:       authz.Can(subject(r), authz.ModerateContent),
+		}
+		if p.User.CanModerate {
+			p.User.OpenReports = s.openReports(r, subject(r))
 		}
 	}
 	return p

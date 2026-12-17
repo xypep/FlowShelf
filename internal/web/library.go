@@ -51,7 +51,7 @@ func libraryRows(listing entries.Listing) []templates.LibraryRow {
 	for _, item := range listing.Items {
 		row := templates.LibraryRow{
 			ID: item.ID, Title: item.Title, Category: categoryPath(item.Category),
-			Badges: markedBadges(item.Visibility, item.Status, item.Verified),
+			Badges: rowBadges(item),
 			Views:  item.Views, Downloads: item.Downloads, UpdatedAt: item.UpdatedAt,
 		}
 		if item.Cover != nil {

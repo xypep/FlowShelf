@@ -350,17 +350,20 @@ type EntryBadges struct {
 	// marks itself. Cards show them from their own fields.
 	Verified bool
 	Pinned   bool
+	// Hidden marks an entry a moderator has taken out of sight. Only its
+	// owner and moderators ever get to see the badge.
+	Hidden bool
 }
 
 // Any reports whether there is anything to show.
 func (b EntryBadges) Any() bool {
-	return b.Pinned || b.Verified || b.Draft || b.Visibility != "public"
+	return b.Hidden || b.Pinned || b.Verified || b.Draft || b.Visibility != "public"
 }
 
 // Marked reports whether a card has a state to show. Unlike Any, the zero
 // value counts as nothing: cards of public listings do not set badges.
 func (b EntryBadges) Marked() bool {
-	return b.Draft || b.Visibility == "private" || b.Visibility == "unlisted"
+	return b.Hidden || b.Draft || b.Visibility == "private" || b.Visibility == "unlisted"
 }
 
 // EntryRow is one entry in a list.

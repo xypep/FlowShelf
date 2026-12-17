@@ -66,6 +66,11 @@ var pageMatrix = []pageRow{
 	{"/e/{id}/versions/new", "/e/1/versions/new", [6]int{login, denied, denied, ok, ok, ok}, login, "New version"},
 	// A comment is rewritten by its author alone; the one of the fixture is the admin's.
 	{"/e/{id}/comments/{comment}/edit", "/e/1/comments/1/edit", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit comment"},
+	// Reporting: every member, except about their own content.
+	{"/e/{id}/report", "/e/1/report", [6]int{login, ok, ok, denied, ok, ok}, login, "Report entry"},
+	{"/e/{id}/comments/{comment}/report", "/e/1/comments/1/report", [6]int{login, ok, ok, ok, ok, denied}, login, "Report comment"},
+	// Moderation.
+	{"/moderation", "/moderation", [6]int{login, denied, denied, denied, ok, ok}, login, "Moderation queue"},
 	// Administration.
 	{"/stats", "/stats", [6]int{login, denied, denied, denied, denied, ok}, login, "Stats"},
 	{"/settings", "/settings", [6]int{login, denied, denied, denied, denied, ok}, login, "Settings"},
