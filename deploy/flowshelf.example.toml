@@ -45,6 +45,9 @@ trust_proxy = false
 session_ttl = "30d"
 
 # Time between automatic backups ("0" disables them) and how many to keep.
+# Backups go to data_dir/backups; a backup missed while the server was off is
+# made right after the next start. Restore with the server stopped:
+# "flowshelf restore-backup <name>" (see docs/backup.md).
 backup_interval = "24h"
 backup_keep = 7
 

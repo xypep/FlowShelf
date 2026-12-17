@@ -20,6 +20,20 @@ func (q *Queries) BlobExists(ctx context.Context, hash string) (int64, error) {
 	return column_1, err
 }
 
+const blobKept = `-- name: BlobKept :one
+SELECT CAST(EXISTS (SELECT 1 FROM blobs b WHERE b.hash = ?1)
+    OR EXISTS (SELECT 1 FROM backup_files f WHERE f.hash = ?1) AS INTEGER)
+`
+
+// A file of the store stays when a row describes it or a kept backup
+// needs it.
+func (q *Queries) BlobKept(ctx context.Context, hash string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, blobKept, hash)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const blobTotals = `-- name: BlobTotals :one
 SELECT COUNT(*) AS blobs, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS bytes FROM blobs
 `
@@ -37,7 +51,8 @@ func (q *Queries) BlobTotals(ctx context.Context) (BlobTotalsRow, error) {
 }
 
 const deleteExpiredBlob = `-- name: DeleteExpiredBlob :execrows
-DELETE FROM blobs WHERE hash = ?1 AND refs = 0 AND unreferenced_since <= ?2
+DELETE FROM blobs WHERE blobs.hash = ?1 AND refs = 0 AND unreferenced_since <= ?2
+  AND NOT EXISTS (SELECT 1 FROM backup_files f WHERE f.hash = blobs.hash)
 `
 
 type DeleteExpiredBlobParams struct {
@@ -75,6 +90,8 @@ func (q *Queries) GetBlob(ctx context.Context, hash string) (Blob, error) {
 const listExpiredBlobs = `-- name: ListExpiredBlobs :many
 SELECT hash, size FROM blobs
 WHERE refs = 0 AND unreferenced_since <= ?1
+  -- A kept backup may still need it.
+  AND hash NOT IN (SELECT f.hash FROM backup_files f)
 ORDER BY unreferenced_since
 LIMIT ?2
 `

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/datadir"
 	"github.com/xypep/flowshelf/internal/db"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/transfer"
@@ -240,5 +242,90 @@ func TestRestoreCommand(t *testing.T) {
 	}
 	if code := run(ctx, []string{"restore"}, &out, &errOut); code != 2 {
 		t.Errorf("restore without a file: exit %d", code)
+	}
+}
+
+// backup, backups and restore-backup work on the data directory; a restore
+// waits for the server to be stopped.
+func TestBackupCommands(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	t.Setenv("FLOWSHELF_DATA_DIR", dir)
+	var out, errOut bytes.Buffer
+	if code := run(ctx, []string{"backups"}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "no backups in") {
+		t.Fatalf("backups of a new directory: exit %d, %q %q", code, out.String(), errOut.String())
+	}
+
+	conn, err := db.Open(filepath.Join(dir, db.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := db.Migrate(ctx, conn, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string) {
+		t.Helper()
+		if _, err := conn.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO users (username, password_hash, status, role, created_at, updated_at) VALUES ('root', 'x', 'active', 'admin', 1, 1)`)
+	exec(`INSERT INTO categories (slug, name, path, created_at, updated_at) VALUES ('games', 'Games', 'games', 1, 1)`)
+
+	out.Reset()
+	if code := run(ctx, []string{"backup"}, &out, &errOut); code != 0 {
+		t.Fatalf("backup: exit %d, %s", code, errOut.String())
+	}
+	made := regexp.MustCompile(`^backup (\d{8}-\d{6}) made: made .*, 1 accounts, 1 categories, 0 entries, 0 files \(0 B\), database `).FindStringSubmatch(out.String())
+	if made == nil {
+		t.Fatalf("backup output = %q", out.String())
+	}
+	name := made[1]
+	out.Reset()
+	if code := run(ctx, []string{"backups"}, &out, &errOut); code != 0 || !regexp.MustCompile(`^`+name+`\s+manual\s+made `).MatchString(out.String()) {
+		t.Errorf("backups: exit %d, %q", code, out.String())
+	}
+
+	// Later changes are undone by the restore.
+	exec(`DELETE FROM categories`)
+	// Not while the data directory is in use.
+	lock, err := datadir.Acquire(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	errOut.Reset()
+	if code := run(ctx, []string{"restore-backup", name}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "stop the server first") {
+		t.Errorf("restore while in use: exit %d, %q", code, errOut.String())
+	}
+	// Nor can a second server start.
+	t.Setenv("FLOWSHELF_LISTEN_ADDR", freeAddr(t))
+	errOut.Reset()
+	var logs syncBuffer
+	if code := run(ctx, nil, io.Discard, &logs); code != 1 || !strings.Contains(logs.String(), "in use by another FlowShelf process") {
+		t.Errorf("second server: exit %d, %q", code, logs.String())
+	}
+	lock.Release()
+
+	out.Reset()
+	errOut.Reset()
+	if code := run(ctx, []string{"restore-backup", name}, &out, &errOut); code != 0 {
+		t.Fatalf("restore-backup: exit %d, %s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "the state before the restore is backup ") || !strings.Contains(out.String(), "restored backup "+name+": ") ||
+		!strings.Contains(out.String(), "Everyone has to sign in again.") {
+		t.Errorf("restore output = %q", out.String())
+	}
+	var categories int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM categories`).Scan(&categories); err != nil || categories != 1 {
+		t.Errorf("categories after the restore: %d, %v", categories, err)
+	}
+
+	errOut.Reset()
+	if code := run(ctx, []string{"restore-backup", "20000101-000000"}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "no such backup") {
+		t.Errorf("unknown backup: exit %d, %q", code, errOut.String())
+	}
+	if code := run(ctx, []string{"restore-backup"}, &out, &errOut); code != 2 {
+		t.Errorf("restore-backup without a name: exit %d", code)
 	}
 }

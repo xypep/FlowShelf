@@ -173,6 +173,7 @@ func TestSettingsSections(t *testing.T) {
 		"/settings/categories": "Categories &amp; fields",
 		"/settings/storage":    "Storage",
 		"/settings/sync":       "Sync sources",
+		"/settings/backups":    "Backups",
 		"/settings/export":     "Export",
 	} {
 		var all, marked []string
@@ -182,7 +183,7 @@ func TestSettingsSections(t *testing.T) {
 				marked = append(marked, m[3])
 			}
 		}
-		if got := strings.Join(all, " "); got != "/settings /settings/users /settings/categories /settings/storage /settings/sync /settings/export" {
+		if got := strings.Join(all, " "); got != "/settings /settings/users /settings/categories /settings/storage /settings/sync /settings/backups /settings/export" {
 			t.Errorf("%s: sections = %q", path, got)
 		}
 		if len(marked) != 1 || marked[0] != label {

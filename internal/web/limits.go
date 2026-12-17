@@ -22,6 +22,7 @@ type limits struct {
 	comments     *ratelimit.Limiter // comments and replies to suggestions per member
 	uploads      *ratelimit.Limiter // started uploads per member
 	sync         *ratelimit.Limiter // questions to repository hosts a member causes
+	backups      *ratelimit.Limiter // backups made by hand
 }
 
 func newLimits() *limits {
@@ -32,11 +33,12 @@ func newLimits() *limits {
 		comments:     ratelimit.New(10, time.Minute),
 		uploads:      ratelimit.New(60, time.Minute),
 		sync:         ratelimit.New(10, time.Minute),
+		backups:      ratelimit.New(6, time.Hour),
 	}
 }
 
 func (l *limits) all() []*ratelimit.Limiter {
-	return []*ratelimit.Limiter{l.loginIP, l.loginAccount, l.register, l.comments, l.uploads, l.sync}
+	return []*ratelimit.Limiter{l.loginIP, l.loginAccount, l.register, l.comments, l.uploads, l.sync, l.backups}
 }
 
 // sweep frees the memory of keys that are no longer throttled.

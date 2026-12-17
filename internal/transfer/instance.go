@@ -64,8 +64,32 @@ type blobRow struct {
 	size int64
 }
 
+// StoredFile is a file of the content store a copy refers to.
+type StoredFile struct {
+	Hash string `json:"sha256"`
+	Size int64  `json:"size"`
+}
+
+// DatabasePath is where the copy of the database is; a backup moves it
+// away, which Close then does not mind.
+func (s *Snapshot) DatabasePath() string { return s.dbPath }
+
+// Files lists the stored files the copy refers to.
+func (s *Snapshot) Files() []StoredFile {
+	out := make([]StoredFile, len(s.blobs))
+	for i, b := range s.blobs {
+		out[i] = StoredFile{Hash: b.hash, Size: b.size}
+	}
+	return out
+}
+
 // Close removes the database copy.
-func (s *Snapshot) Close() error { return os.Remove(s.dbPath) }
+func (s *Snapshot) Close() error {
+	if err := os.Remove(s.dbPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
 
 // Prepare copies the database for an export. Sessions and unfinished
 // uploads are left out; so is content nothing refers to any more. Only
@@ -74,6 +98,18 @@ func (i *Instance) Prepare(ctx context.Context, subject authz.Subject) (*Snapsho
 	if subject.Level != authz.Admin {
 		return nil, ErrNotAdmin
 	}
+	snap, err := i.Copy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snap.Name = "flowshelf-" + snap.Manifest.CreatedAt.Format("2006-01-02") + "-instance-CONFIDENTIAL.zip"
+	return snap, nil
+}
+
+// Copy makes the consistent copy of the database an export or a backup
+// is made of, without sessions, unfinished uploads and content nothing
+// refers to. It checks no rights: the automatic backup runs as nobody.
+func (i *Instance) Copy(ctx context.Context) (*Snapshot, error) {
 	dir, err := i.files.TempDir()
 	if err != nil {
 		return nil, err
@@ -94,7 +130,6 @@ func (i *Instance) Prepare(ctx context.Context, subject authz.Subject) (*Snapsho
 		snap.Close()
 		return nil, err
 	}
-	snap.Name = "flowshelf-" + now.Format("2006-01-02") + "-instance-CONFIDENTIAL.zip"
 	return snap, nil
 }
 
@@ -110,6 +145,8 @@ func (s *Snapshot) trim(ctx context.Context) error {
 		// Unfinished and unattached uploads live in files outside the store.
 		`DELETE FROM uploads`,
 		`DELETE FROM blobs WHERE refs = 0`,
+		// Which content the backups of this instance need is no part of a copy.
+		`DELETE FROM backup_files`,
 	} {
 		if _, err := conn.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("prepare database copy: %w", err)
@@ -346,6 +383,55 @@ func (i *Instance) storeBlob(ctx context.Context, a *Archive, b blobRow) error {
 	return nil
 }
 
+// RestoreDatabase replaces the content of every table with that of a
+// database copy (a backup) whose stored files are already in the store:
+// have checks each of them before anything changes. The copy itself is
+// left as it is. Sessions end: an account ID may mean another person in
+// the restored data.
+func (i *Instance) RestoreDatabase(ctx context.Context, path string, have func(StoredFile) error) error {
+	dir, err := i.files.TempDir()
+	if err != nil {
+		return err
+	}
+	copyPath, err := copyFile(path, dir)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(copyPath)
+	blobs, err := i.prepareCopy(ctx, copyPath)
+	if err != nil {
+		return err
+	}
+	for _, b := range blobs {
+		if err := have(StoredFile{Hash: b.hash, Size: b.size}); err != nil {
+			return err
+		}
+	}
+	return i.replaceTables(ctx, copyPath)
+}
+
+// copyFile copies a file into dir and returns the path of the copy.
+func copyFile(path, dir string) (string, error) {
+	in, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("open %s: %w", path, err)
+	}
+	defer in.Close()
+	out, err := os.CreateTemp(dir, "restore-*.sqlite")
+	if err != nil {
+		return "", fmt.Errorf("create database copy: %w", err)
+	}
+	_, err = io.Copy(out, in)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(out.Name())
+		return "", fmt.Errorf("copy database: %w", err)
+	}
+	return out.Name(), nil
+}
+
 // replaceTables swaps the content of every table for that of the copy,
 // in one transaction. Foreign keys are checked once at the end: the copy
 // is complete, the order of the tables does not matter then. Tables go in
@@ -376,6 +462,10 @@ func (i *Instance) replaceTables(ctx context.Context, copyPath string) error {
 		return fmt.Errorf("begin restore: %w", err)
 	}
 	defer tx.Rollback()
+	// Nobody stays signed in: the accounts may be others now.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM main.sessions`); err != nil {
+		return fmt.Errorf("end sessions: %w", err)
+	}
 	for _, t := range tables {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM main."`+t.name+`"`); err != nil {
 			return fmt.Errorf("clear %s: %w", t.name, err)

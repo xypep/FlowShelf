@@ -480,7 +480,7 @@ func (s *Store) removeStray(ctx context.Context, path string, entry fs.DirEntry,
 	defer s.mu.Unlock()
 	name := entry.Name()
 	if ValidHash(name) && strings.HasPrefix(name, filepath.Base(filepath.Dir(path))) {
-		known, err := s.q.BlobExists(ctx, name)
+		known, err := s.q.BlobKept(ctx, name)
 		if err != nil {
 			return false, fmt.Errorf("look up content %s: %w", name, err)
 		}

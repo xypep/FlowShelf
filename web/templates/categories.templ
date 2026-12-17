@@ -10,6 +10,7 @@ templ SettingsNav(active string) {
 		@settingsTab("/settings/categories", "Categories & fields", active == "categories")
 		@settingsTab(StorageAdminPath, "Storage", active == "storage")
 		@settingsTab(SyncAdminPath, "Sync sources", active == "sync")
+		@settingsTab(BackupsAdminPath, "Backups", active == "backups")
 		@settingsTab(InstanceExportPath, "Export", active == "export")
 	</nav>
 }

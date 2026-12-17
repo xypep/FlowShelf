@@ -695,3 +695,53 @@ func TestPutStreamsLargeContent(t *testing.T) {
 		t.Errorf("stored file: %v, %v", info, err)
 	}
 }
+
+// Content a kept backup needs stays, without a reference and without a
+// row: restoring the backup brings back the rows that point to it.
+func TestCleanupKeepsWhatABackupNeeds(t *testing.T) {
+	f := newFixture(t)
+	needed := f.put("needed by a backup")
+	f.ref(needed.Hash)
+	other := f.put("not needed")
+	f.ref(other.Hash)
+	if _, err := f.db.Exec(`INSERT INTO backup_files (hash) VALUES (?)`, needed.Hash); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(time.Hour)
+	f.unref(needed.Hash)
+	f.unref(other.Hash)
+
+	// A file the backup needs but no row describes (as after a restore of
+	// an older backup) is no stray either.
+	strayHash := hashOf("only in a backup")
+	stray := f.store.path(strayHash)
+	if err := os.MkdirAll(filepath.Dir(stray), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stray, []byte("only in a backup"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`INSERT INTO backup_files (hash) VALUES (?)`, strayHash); err != nil {
+		t.Fatal(err)
+	}
+	f.age(stray, Grace+time.Hour)
+
+	f.clock = f.clock.Add(Grace + time.Hour)
+	report := f.cleanup()
+	if report.Blobs != 1 || report.Bytes != other.Size || report.Strays != 0 {
+		t.Errorf("cleanup = %+v, want only the content no backup needs", report)
+	}
+	if onDisk, inDB := f.stored(needed.Hash); !onDisk || !inDB {
+		t.Errorf("content a backup needs: on disk %v, in database %v", onDisk, inDB)
+	}
+	if _, err := os.Stat(stray); err != nil {
+		t.Error("a file a backup needs was removed as a stray")
+	}
+	// Once no backup needs it any more, it goes.
+	if _, err := f.db.Exec(`DELETE FROM backup_files`); err != nil {
+		t.Fatal(err)
+	}
+	if report := f.cleanup(); report.Blobs != 1 || report.Strays != 1 {
+		t.Errorf("cleanup after the backups went = %+v, want the content and the stray", report)
+	}
+}

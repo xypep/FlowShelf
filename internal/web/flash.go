@@ -25,6 +25,7 @@ var flashMessages = map[string]templates.Flash{
 	"nothing-to-roll":               {Kind: "warning", Text: "There are no entries to pick from here yet."},
 	"file-types-saved":              {Kind: "success", Text: "File types saved."},
 	"quotas-saved":                  {Kind: "success", Text: "Quotas saved."},
+	"backup-made":                   {Kind: "success", Text: "Backup made."},
 	"sync-paused":                   {Kind: "success", Text: "Sync paused. No repository is contacted."},
 	"sync-resumed":                  {Kind: "success", Text: "Sync resumed. Due checks start now."},
 	"sync-draft-created":            {Kind: "success", Text: "Draft created. Its files are being fetched from the repository."},

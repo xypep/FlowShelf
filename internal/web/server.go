@@ -20,6 +20,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/auth"
 	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/backup"
 	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/collections"
 	"github.com/xypep/flowshelf/internal/comments"
@@ -69,6 +70,7 @@ type Server struct {
 	sync         *reposync.Service
 	transfer     *transfer.Service
 	instance     *transfer.Instance
+	backups      *backup.Service
 	pages        *urlimport.Fetcher
 	files        *storage.Store
 	uploads      *uploads.Service
@@ -109,6 +111,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	uploadService.AcceptPictures(imageService)
 	commentService := comments.NewService(conn, entryService)
 	fieldService := fields.NewService(conn)
+	instance := transfer.NewInstance(conn, files, migrations.FS)
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -130,7 +133,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 			UserAgent: "FlowShelf/" + version.Version, Secret: []byte(cfg.SecretKey), Enabled: cfg.SyncEnabled,
 		}),
 		transfer:  transfer.NewService(conn, entryService, categoryService, fieldService, uploadService, files),
-		instance:  transfer.NewInstance(conn, files, migrations.FS),
+		instance:  instance,
+		backups:   backup.New(cfg.DataDir, conn, files, instance, cfg.BackupKeep, cfg.BackupInterval),
 		pages:     urlimport.New(urlimport.Options{UserAgent: "FlowShelf/" + version.Version + " (link import)"}),
 		syncNudge: make(chan struct{}, 1),
 		files:     files,
@@ -342,6 +346,11 @@ func (s *Server) Handler() http.Handler {
 			r.Post(templates.SyncSourcesPath+"/{id}/delete", s.handleSyncSourceRemove)
 		})
 		r.With(s.requirePermission(authz.ManageRoles)).Post("/settings/roles/{key}", s.handleRoleUpdate)
+		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.ManageBackups))
+			r.Get(templates.BackupsAdminPath, s.handleBackupsAdmin)
+			r.With(s.rateLimit(s.limits.backups, s.keyByVisitor)).Post(templates.BackupsAdminPath, s.handleBackupNow)
+		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ManageCategories))
 			r.Get("/settings/categories", s.handleCategoriesAdmin)

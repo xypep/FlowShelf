@@ -20,6 +20,16 @@ func (s *Server) RunBackground(ctx context.Context) {
 		defer checks.Done()
 		s.sync.Schedule(ctx, s.log, reposync.Tick, s.syncNudge)
 	}()
+	// Backups run on their own clock too; the list of files they need is
+	// rebuilt first, before the cleanup could remove one of them.
+	if err := s.backups.Protect(ctx); err != nil {
+		s.log.Error("note the files backups need", "error", err)
+	}
+	checks.Add(1)
+	go func() {
+		defer checks.Done()
+		s.backups.Run(ctx, s.log, time.Minute)
+	}()
 	defer checks.Wait()
 	s.housekeeping(ctx)
 	ticker := time.NewTicker(time.Hour)

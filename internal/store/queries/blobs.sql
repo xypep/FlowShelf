@@ -4,6 +4,12 @@ SELECT * FROM blobs WHERE hash = ?;
 -- name: BlobExists :one
 SELECT EXISTS (SELECT 1 FROM blobs WHERE hash = ?);
 
+-- name: BlobKept :one
+-- A file of the store stays when a row describes it or a kept backup
+-- needs it.
+SELECT CAST(EXISTS (SELECT 1 FROM blobs b WHERE b.hash = sqlc.arg(hash))
+    OR EXISTS (SELECT 1 FROM backup_files f WHERE f.hash = sqlc.arg(hash)) AS INTEGER);
+
 -- name: PutBlob :exec
 -- Records stored content. Content that is already known but unreferenced
 -- gets a fresh grace period: someone just delivered it again and is about
@@ -25,13 +31,16 @@ WHERE hash = sqlc.arg(hash) AND refs > 0;
 -- name: ListExpiredBlobs :many
 SELECT hash, size FROM blobs
 WHERE refs = 0 AND unreferenced_since <= sqlc.arg(cutoff)
+  -- A kept backup may still need it.
+  AND hash NOT IN (SELECT f.hash FROM backup_files f)
 ORDER BY unreferenced_since
 LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteExpiredBlob :execrows
 -- Checks the condition again: the content may have been referenced or
 -- delivered anew since it was listed.
-DELETE FROM blobs WHERE hash = sqlc.arg(hash) AND refs = 0 AND unreferenced_since <= sqlc.arg(cutoff);
+DELETE FROM blobs WHERE blobs.hash = sqlc.arg(hash) AND refs = 0 AND unreferenced_since <= sqlc.arg(cutoff)
+  AND NOT EXISTS (SELECT 1 FROM backup_files f WHERE f.hash = blobs.hash);
 
 -- name: BlobTotals :one
 SELECT COUNT(*) AS blobs, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS bytes FROM blobs;

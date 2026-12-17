@@ -4,6 +4,10 @@
 
 package store
 
+type BackupFile struct {
+	Hash string
+}
+
 type Blob struct {
 	Hash              string
 	Size              int64
