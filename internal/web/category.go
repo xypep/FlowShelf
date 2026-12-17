@@ -192,14 +192,11 @@ func (s *Server) handleCategoryPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, templates.CategoryPage(s.pageWithFlash(w, r, node.Name), view))
 }
 
-// categoryChips are the subcategories the visitor may see, led by "All".
-// A category without subcategories shows its siblings instead, so moving
-// sideways does not need the way up first.
+// categoryChips are the subcategories the visitor may see, led by "All"
+// (this category itself). A category without subcategories has no chips:
+// the breadcrumb leads up, and "All" would only point somewhere else.
 func categoryChips(node *categories.Node, counts entries.Counts, who authz.Subject) []templates.CategoryChip {
 	base, children := node, categories.Visible(node.Children, who)
-	if len(children) == 0 && node.Parent != nil {
-		base, children = node.Parent, categories.Visible(node.Parent.Children, who)
-	}
 	if len(children) == 0 {
 		return nil
 	}

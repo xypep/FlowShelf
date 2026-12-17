@@ -158,13 +158,14 @@ func TestCategoryPageHeadAndChips(t *testing.T) {
 	if got, want := chipsOf(staff), "All=6*,Farms=2,Redstone=1,Restricted: Staff picks=0"; got != want {
 		t.Errorf("moderator's chips = %q, want %q", got, want)
 	}
-	// A category without subcategories offers its siblings, itself marked.
+	// A category without subcategories has no chips (an "All" there would
+	// lead somewhere else); the breadcrumb leads up.
 	leaf := vera.get("/c/games/minecraft/farms").Body.String()
-	if got, want := chipsOf(leaf), "All=5,Farms=2*,Redstone=0"; got != want {
-		t.Errorf("chips of a leaf = %q, want %q", got, want)
+	if strings.Contains(leaf, "chip-nav") {
+		t.Errorf("a leaf shows chips: %q", chipsOf(leaf))
 	}
-	if !strings.Contains(leaf, `<a class="chip-link" href="/c/games/minecraft">`) {
-		t.Error("the leaf's first chip does not lead to its parent")
+	if !strings.Contains(leaf, `<li><a href="/c/games/minecraft">Minecraft</a></li>`) {
+		t.Error("the breadcrumb of the leaf does not lead to its parent")
 	}
 	// A top-level category without subcategories has nothing to offer.
 	addEntry(t, srv, "ulli", software, "Tool", store.EntryPublic, true)
