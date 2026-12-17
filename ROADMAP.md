@@ -142,7 +142,7 @@ Jede Seite folgt `docs/design-guide.md` und dem passenden Mockup. Responsiv, bar
 - [x] **7.0d „All“-Chip (F-O2):** Hat eine Kategorie keine Unterkategorien, entfällt die Chip-Reihe; der Breadcrumb führt nach oben.
 - [x] **7.0e Admin-Sicht in Listen (F-Y4):** **Annahme (Variante b):** Kategorie-Listen, Home, Suche und Zähler zeigen Admins/Moderatoren **dasselbe wie Mitgliedern**; fremde Entwürfe/private/unlisted Einträge erscheinen nur in Moderation, Library des Besitzers und per Direktlink. D-13 und Code-Kommentar angleichen, neue Entscheidung in `decisions.md`.
 - [x] **7.0f Speicher (F-O4):** `GOMEMLIMIT` (Ausgangswert 80 MiB, als Config/Env überschreibbar) im Dockerfile/Compose bzw. per `debug.SetMemoryLimit` beim Start; Messung vorher/nachher (frisch, nach 20 Logins, nach Uploads) in `PROGRESS.md`.
-- [ ] **7.0g Phasen-Review 7.0:** Durchlauf im echten Prozess in vier Größen (HANDOVER 8.3) für alle geänderten Seiten.
+- [x] **7.0g Phasen-Review 7.0:** Durchlauf im echten Prozess in vier Größen (HANDOVER 8.3) für alle geänderten Seiten.
 
 - [ ] **7.1 Natives ZIP-Format** (versioniertes Manifest + Dateien) für **Eintrag**, **Kategorie** und **gesamte Instanz**. Export und Import sind symmetrisch. Text-Inhalte (7.0b) gehören ins Manifest.
   - **Annahme Instanz-Export:** enthält Passwort-Hashes und Sync-Tokens (versiegelt, nur mit demselben `SECRET_KEY` lesbar), damit eine Wiederherstellung vollständig ist. Die Datei wird in UI und Dateiname klar als vertraulich gekennzeichnet (z. B. `…-instance-CONFIDENTIAL.zip`), Export nur für Admins mit erneuter Passwort-Eingabe. Eintrags-/Kategorie-Export enthalten **keine** Konten-Daten.
