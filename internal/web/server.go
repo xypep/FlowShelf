@@ -174,6 +174,8 @@ func (s *Server) Handler() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(newCompressor().Handler)
 		r.Handle(static.Prefix+"*", static.Handler())
+		// Text contents are small: compressed like pages.
+		r.Get(templates.EntryTextRoute, s.handleText)
 
 		r.Get("/setup", s.handleSetupForm)
 		r.Post("/setup", s.handleSetupSubmit)

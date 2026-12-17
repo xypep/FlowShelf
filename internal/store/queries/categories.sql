@@ -10,13 +10,13 @@ SELECT * FROM categories WHERE id = ?;
 SELECT * FROM categories WHERE path = ?;
 
 -- name: CreateCategory :one
-INSERT INTO categories (parent_id, slug, name, description, path, depth, sort, visibility, upload_max_bytes, upload_types, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, sqlc.arg(now), sqlc.arg(now))
+INSERT INTO categories (parent_id, slug, name, description, path, depth, sort, visibility, upload_max_bytes, upload_types, text_contents, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: UpdateCategory :exec
 UPDATE categories
-SET slug = ?, name = ?, description = ?, visibility = ?, upload_max_bytes = ?, upload_types = ?, updated_at = ?
+SET slug = ?, name = ?, description = ?, visibility = ?, upload_max_bytes = ?, upload_types = ?, text_contents = ?, updated_at = ?
 WHERE id = ?;
 
 -- name: SetCategoryParent :exec

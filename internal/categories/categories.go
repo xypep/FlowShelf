@@ -72,10 +72,20 @@ type Params struct {
 	// UploadTypes are the allowed file endings as typed ("zip, png");
 	// empty uses the parent's list, at the top level the instance's.
 	UploadTypes string
+	// TextContents says whether entries may have text contents: "on",
+	// "off", or "inherit" (also for empty) from the category above.
+	TextContents string
 
 	// uploadMaxBytes is UploadLimit after validation (nil = no own limit).
 	uploadMaxBytes *int64
 }
+
+// Settings of Params.TextContents.
+const (
+	TextsInherit = "inherit"
+	TextsOn      = "on"
+	TextsOff     = "off"
+)
 
 // Tree loads a snapshot of all categories.
 func (s *Service) Tree(ctx context.Context) (*Tree, error) {
@@ -131,7 +141,8 @@ func (s *Service) CreateIn(ctx context.Context, tx *sql.Tx, p Params) (store.Cat
 		ParentID: clean.ParentID, Slug: clean.Slug, Name: clean.Name, Description: clean.Description,
 		Path: joinPath(parent, clean.Slug), Depth: depthBelow(parent), Sort: position,
 		Visibility: clean.Visibility, UploadMaxBytes: clean.uploadMaxBytes, UploadTypes: clean.UploadTypes,
-		Now: s.now().Unix(),
+		TextContents: clean.TextContents,
+		Now:          s.now().Unix(),
 	})
 	if err != nil {
 		return store.Category{}, fmt.Errorf("insert category: %w", err)
@@ -184,7 +195,8 @@ func (s *Service) Update(ctx context.Context, id int64, p Params) error {
 		if err := q.UpdateCategory(ctx, store.UpdateCategoryParams{
 			Slug: clean.Slug, Name: clean.Name, Description: clean.Description,
 			Visibility: clean.Visibility, UploadMaxBytes: clean.uploadMaxBytes, UploadTypes: clean.UploadTypes,
-			UpdatedAt: now, ID: id,
+			TextContents: clean.TextContents,
+			UpdatedAt:    now, ID: id,
 		}); err != nil {
 			return fmt.Errorf("update category: %w", err)
 		}
@@ -370,6 +382,13 @@ func checkUploadRules(p Params, errs validation.Errors) Params {
 		errs.Add("upload_types", fmt.Sprintf("Enter up to %d file endings of letters and digits, separated by commas, for example zip, png.", limits.TypesMax))
 	} else {
 		p.UploadTypes = types.String()
+	}
+	switch p.TextContents {
+	case "":
+		p.TextContents = TextsInherit
+	case TextsInherit, TextsOn, TextsOff:
+	default:
+		errs.Add("text_contents", "Choose whether entries here can have text contents.")
 	}
 	return p
 }

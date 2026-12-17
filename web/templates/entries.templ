@@ -59,6 +59,9 @@ templ entryForm(p Page, f EntryForm) {
 		hx-disabled-elt=".entry-actions .btn"
 	>
 		@CSRFField(p)
+		if f.ID != 0 {
+			<input type="hidden" name="entry_id" value={ strconv.FormatInt(f.ID, 10) }/>
+		}
 		<div class={ "field", templ.KV("has-error", f.Errors["category"] != "") }>
 			<label for="f-category">Category</label>
 			<div class="row">
@@ -115,6 +118,7 @@ templ entryForm(p Page, f EntryForm) {
 		@EntryFieldset(f.FieldsLegend, f.Fields)
 		@TagsField(f.Tags)
 		@entryFiles(f)
+		@EntryTextsPart(f.Texts, false)
 		@entryVersion(f)
 		@entryImages(f)
 		<div class={ "field", templ.KV("has-error", f.Errors["videos"] != "") }>
@@ -394,9 +398,10 @@ templ UploadHint(h UploadHintData, swap bool) {
 
 // EntryCategoryParts is everything on the entry form that depends on the
 // chosen category: the field inputs (the swap target) and the upload rules.
-templ EntryCategoryParts(legend string, inputs []EntryFieldInput, hint UploadHintData) {
+templ EntryCategoryParts(legend string, inputs []EntryFieldInput, hint UploadHintData, texts EntryTextsForm) {
 	@EntryFieldset(legend, inputs)
 	@UploadHint(hint, true)
+	@EntryTextsPart(texts, true)
 }
 
 // EntryFieldset holds the inputs of the chosen category's fields. It is

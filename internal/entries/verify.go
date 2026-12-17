@@ -68,6 +68,14 @@ func contentsOf(ctx context.Context, q *store.Queries, entryID int64) (contents,
 	for _, hash := range hashes {
 		set[hash] = true
 	}
+	// A text (a blueprint) is content the mark vouches for as well.
+	texts, err := q.ListEntryTextHashes(ctx, entryID)
+	if err != nil {
+		return nil, fmt.Errorf("list entry texts: %w", err)
+	}
+	for _, hash := range texts {
+		set["text:"+hash] = true
+	}
 	return set, nil
 }
 

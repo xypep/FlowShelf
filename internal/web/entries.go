@@ -61,6 +61,14 @@ func (s *Server) entryInput(r *http.Request) entries.Input {
 			in.RemoveFiles = append(in.RemoveFiles, id)
 		}
 	}
+	if body := r.PostFormValue("text_body"); body != "" || r.PostFormValue("text_title") != "" {
+		in.Texts = []entries.TextInput{{Title: r.PostFormValue("text_title"), Format: r.PostFormValue("text_format"), Body: body}}
+	}
+	for _, raw := range r.PostForm["remove_text"] {
+		if id := positiveID(raw); id != 0 {
+			in.RemoveTexts = append(in.RemoveTexts, id)
+		}
+	}
 	for _, raw := range r.PostForm["remove_image"] {
 		if id := positiveID(raw); id != 0 {
 			in.RemoveImages = append(in.RemoveImages, id)
@@ -174,13 +182,38 @@ type formTarget struct {
 	published bool
 	files     []store.EntryFile
 	images    []store.EntryImage
+	// texts are the text contents of the current version.
+	texts []entries.Text
 	// versions are its versions, newest first; files are those of the
 	// first one.
 	versions []templates.EntryVersion
 }
 
 func targetOf(e entries.Entry) formTarget {
-	return formTarget{id: e.ID, published: e.Published(), files: e.Files, images: e.Images, versions: versionViews(e)}
+	return formTarget{id: e.ID, published: e.Published(), files: e.Files, images: e.Images, texts: e.Texts, versions: versionViews(e)}
+}
+
+// textsForm builds the text contents part of the entry form: the texts the
+// entry has (with the removals a returned form asked for) and the one
+// being added, if the category takes texts.
+func textsForm(target formTarget, node *categories.Node, in entries.Input, errs validation.Errors) templates.EntryTextsForm {
+	form := templates.EntryTextsForm{
+		EntryID: target.id, Allowed: node != nil && node.TextsAllowed(), Errors: errs,
+		Format: entries.FormatBlueprint,
+	}
+	if len(in.Texts) > 0 {
+		form.Title, form.Format, form.Body = in.Texts[0].Title, in.Texts[0].Format, in.Texts[0].Body
+	}
+	removing := map[int64]bool{}
+	for _, id := range in.RemoveTexts {
+		removing[id] = true
+	}
+	for _, text := range target.texts {
+		form.Texts = append(form.Texts, templates.EntryFormText{
+			ID: text.ID, Name: text.Name(), Kind: entries.FormatName(text.Format), Size: text.Size, Remove: removing[text.ID],
+		})
+	}
+	return form
 }
 
 // stagedUploads lists the finished uploads of one kind that a form names,
@@ -271,9 +304,11 @@ func (s *Server) renderEntryForm(w http.ResponseWriter, r *http.Request, status 
 	for _, file := range target.files {
 		form.Files = append(form.Files, templates.EntryFormFile{ID: file.ID, Name: file.Name, Size: file.Size, Remove: removing[file.ID]})
 	}
+	var chosen *categories.Node
 	if node := tree.ByID(in.CategoryID); node != nil && authz.CanSee(who, node.Audience) {
-		form.CategoryID = node.ID
+		form.CategoryID, chosen = node.ID, node
 	}
+	form.Texts = textsForm(target, chosen, in, errs)
 	if form.Upload, err = s.uploadHint(r.Context(), tree, who, form.CategoryID); err != nil {
 		s.serverError(w, r, "load upload rules", err)
 		return
@@ -384,7 +419,19 @@ func (s *Server) handleEntryFields(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, "load upload rules", err)
 		return
 	}
-	s.render(w, r, http.StatusOK, templates.EntryCategoryParts(legend, inputs, hint))
+	// The texts the entry has stay on the form whatever the category.
+	var target formTarget
+	if id := positiveID(r.PostFormValue("entry_id")); id != 0 {
+		if entry, err := s.entries.Get(r.Context(), who, id); err == nil && authz.CanOn(who, authz.EditEntry, entry.OwnerID) {
+			target = targetOf(entry)
+		}
+	}
+	node := tree.ByID(categoryID)
+	if node != nil && !authz.CanSee(who, node.Audience) {
+		node = nil
+	}
+	texts := textsForm(target, node, s.entryInput(r), nil)
+	s.render(w, r, http.StatusOK, templates.EntryCategoryParts(legend, inputs, hint, texts))
 }
 
 // uploadHint returns the rules for files in a category as the entry form
@@ -632,6 +679,7 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		DescriptionHTML: markdown.Render(entry.Description),
 		Details:         entryDetails(entry, who),
 		Tags:            entryTags(entry),
+		Texts:           textViews(entry),
 		Versions:        versionViews(entry),
 		Similar:         similar,
 		Comments:        commentsView(r, entry.ID, entry.Published(), thread, comment),

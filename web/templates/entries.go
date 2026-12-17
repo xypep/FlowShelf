@@ -136,6 +136,8 @@ type EntryForm struct {
 	// Storage says how much of their quota the member uses; empty when
 	// their role has no quota.
 	Storage string
+	// Texts is the text contents part.
+	Texts EntryTextsForm
 
 	// Published says how the entry is stored right now.
 	Published bool
@@ -204,6 +206,8 @@ type EntryVersion struct {
 	// ChangelogHTML is sanitised, see package markdown.
 	ChangelogHTML string
 	Files         []EntryFile
+	// Texts are the text contents of the version.
+	Texts []EntryTextLink
 	// Size is what the files weigh together.
 	Size int64
 	// Current marks the newest version, the one people download.
@@ -212,17 +216,36 @@ type EntryVersion struct {
 
 // Summary describes the version in one line: "Dec 12, 2026 · 2 files · 4.2 KB".
 func (v EntryVersion) Summary() string {
-	if len(v.Files) == 0 {
-		return FormatDate(v.CreatedAt) + " · No files"
+	line := FormatDate(v.CreatedAt)
+	switch {
+	case len(v.Files) > 0:
+		line += " · " + plural(len(v.Files), "file", "files") + " · " + FormatBytes(v.Size)
+	case len(v.Texts) == 0:
+		line += " · No files"
 	}
-	return FormatDate(v.CreatedAt) + " · " + plural(len(v.Files), "file", "files") + " · " + FormatBytes(v.Size)
+	if len(v.Texts) > 0 {
+		line += " · " + plural(len(v.Texts), "text", "texts")
+	}
+	return line
+}
+
+// EntryTextLink is a text of a version in the version list.
+type EntryTextLink struct {
+	Name string
+	Size int64
+	URL  string
 }
 
 // DeleteNote says what deleting the version removes.
 func (v EntryVersion) DeleteNote() string {
 	what := v.Label
-	if len(v.Files) > 0 {
+	switch {
+	case len(v.Files) > 0 && len(v.Texts) > 0:
+		what += " with its " + plural(len(v.Files), "file", "files") + " and " + plural(len(v.Texts), "text", "texts")
+	case len(v.Files) > 0:
 		what += " and its " + plural(len(v.Files), "file", "files")
+	case len(v.Texts) > 0:
+		what += " and its " + plural(len(v.Texts), "text", "texts")
 	}
 	if v.Current {
 		return "Deletes " + what + " for good. The version before it becomes the current one."
@@ -270,6 +293,9 @@ type VersionForm struct {
 	Files   []VersionFormFile
 	Uploads []EntryFormUpload
 	Upload  UploadHintData
+	// Texts are the text contents part: the texts of the current version
+	// (Remove means "not kept" here) and the one being added.
+	Texts EntryTextsForm
 	// Storage says how much of their quota the member uses; empty when
 	// their role has no quota.
 	Storage string

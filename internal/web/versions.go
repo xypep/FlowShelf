@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/markdown"
 	"github.com/xypep/flowshelf/internal/uploads"
@@ -29,6 +30,11 @@ func versionViews(e entries.Entry) []templates.EntryVersion {
 				URL: templates.EntryFileURL(e.ID, file.ID, file.Name),
 			})
 		}
+		for _, text := range version.Texts {
+			view.Texts = append(view.Texts, templates.EntryTextLink{
+				Name: text.Name(), Size: text.Size, URL: templates.EntryTextURL(e.ID, text.ID),
+			})
+		}
 		views = append(views, view)
 	}
 	return views
@@ -46,7 +52,35 @@ func versionInput(r *http.Request) entries.VersionInput {
 			in.Keep = append(in.Keep, id)
 		}
 	}
+	for _, raw := range r.PostForm["keep_text"] {
+		if id := positiveID(raw); id != 0 {
+			in.KeepTexts = append(in.KeepTexts, id)
+		}
+	}
+	if body := r.PostFormValue("text_body"); body != "" || r.PostFormValue("text_title") != "" {
+		in.Texts = []entries.TextInput{{Title: r.PostFormValue("text_title"), Format: r.PostFormValue("text_format"), Body: body}}
+	}
 	return in
+}
+
+// versionTextsForm builds the text contents part of the version form.
+func versionTextsForm(entry entries.Entry, node *categories.Node, in entries.VersionInput, errs validation.Errors) templates.EntryTextsForm {
+	keeping := map[int64]bool{}
+	for _, id := range in.KeepTexts {
+		keeping[id] = true
+	}
+	form := templates.EntryTextsForm{
+		EntryID: entry.ID, Allowed: node != nil && node.TextsAllowed(), Errors: errs, Format: entries.FormatBlueprint,
+	}
+	if len(in.Texts) > 0 {
+		form.Title, form.Format, form.Body = in.Texts[0].Title, in.Texts[0].Format, in.Texts[0].Body
+	}
+	for _, text := range entry.Texts {
+		form.Texts = append(form.Texts, templates.EntryFormText{
+			ID: text.ID, Name: text.Name(), Kind: entries.FormatName(text.Format), Size: text.Size, Remove: !keeping[text.ID],
+		})
+	}
+	return form
 }
 
 // renderVersionForm shows the form for a new version of the entry.
@@ -74,6 +108,7 @@ func (s *Server) renderVersionForm(w http.ResponseWriter, r *http.Request, statu
 		s.serverError(w, r, "load categories", err)
 		return
 	}
+	form.Texts = versionTextsForm(entry, tree.ByID(entry.CategoryID), in, errs)
 	if form.Upload, err = s.uploadHint(r.Context(), tree, who, entry.CategoryID); err != nil {
 		s.serverError(w, r, "load upload rules", err)
 		return
@@ -95,6 +130,9 @@ func (s *Server) handleVersionNew(w http.ResponseWriter, r *http.Request) {
 	var in entries.VersionInput
 	for _, file := range entry.Files {
 		in.Keep = append(in.Keep, file.ID)
+	}
+	for _, text := range entry.Texts {
+		in.KeepTexts = append(in.KeepTexts, text.ID)
 	}
 	s.renderVersionForm(w, r, http.StatusOK, entry, in, nil)
 }

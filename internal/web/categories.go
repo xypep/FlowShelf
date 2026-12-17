@@ -102,6 +102,12 @@ func uploadLabel(n *categories.Node) string {
 	if n.UploadTypes != "" {
 		parts = append(parts, n.UploadTypes)
 	}
+	switch n.TextContents {
+	case categories.TextsOn:
+		parts = append(parts, "Text contents")
+	case categories.TextsOff:
+		parts = append(parts, "No text contents")
+	}
 	return strings.Join(parts, " · ")
 }
 
@@ -144,20 +150,22 @@ func (s *Server) roleOptions(r *http.Request) ([]templates.RoleOption, map[strin
 // categoryFormFrom reads the submitted form.
 func categoryFormFrom(r *http.Request, id int64) (templates.CategoryForm, categories.Params) {
 	form := templates.CategoryForm{
-		ID:          id,
-		Name:        r.PostFormValue("name"),
-		Slug:        r.PostFormValue("slug"),
-		Description: r.PostFormValue("description"),
-		Visibility:  r.PostFormValue("visibility"),
-		Roles:       map[string]bool{},
-		UploadLimit: r.PostFormValue("upload_limit"),
-		UploadTypes: r.PostFormValue("upload_types"),
+		ID:           id,
+		Name:         r.PostFormValue("name"),
+		Slug:         r.PostFormValue("slug"),
+		Description:  r.PostFormValue("description"),
+		Visibility:   r.PostFormValue("visibility"),
+		Roles:        map[string]bool{},
+		UploadLimit:  r.PostFormValue("upload_limit"),
+		UploadTypes:  r.PostFormValue("upload_types"),
+		TextContents: r.PostFormValue("text_contents"),
 	}
 	params := categories.Params{
 		Name: form.Name, Slug: form.Slug, Description: form.Description,
 		Visibility:  store.CategoryVisibility(form.Visibility),
 		Roles:       r.PostForm["roles"],
 		UploadLimit: form.UploadLimit, UploadTypes: form.UploadTypes,
+		TextContents: form.TextContents,
 	}
 	for _, key := range params.Roles {
 		form.Roles[key] = true
@@ -249,6 +257,7 @@ func (s *Server) renderCategoryEdit(w http.ResponseWriter, r *http.Request, stat
 			ID: node.ID, Name: node.Name, Slug: node.Slug, Description: node.Description,
 			Visibility: string(node.Visibility), Roles: map[string]bool{},
 			UploadLimit: stored.UploadLimit, UploadTypes: stored.UploadTypes,
+			TextContents: stored.TextContents,
 		}
 		if node.ParentID != nil {
 			form.ParentID = *node.ParentID

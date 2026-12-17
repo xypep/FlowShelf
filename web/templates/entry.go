@@ -152,6 +152,8 @@ type EntryView struct {
 	DescriptionHTML string
 	Details         []EntryDetail
 	Tags            []EntryTag
+	// Texts are the text contents of the current version.
+	Texts []EntryText
 	// Versions are the versions of the entry, newest first. The first one
 	// is the one people download.
 	Versions []EntryVersion

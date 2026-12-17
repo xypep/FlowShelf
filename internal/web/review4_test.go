@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/xypep/flowshelf/internal/categories"
 	"github.com/xypep/flowshelf/internal/collections"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
@@ -104,6 +105,7 @@ var notPages = map[string]string{
 	"/static/*":                     "style sheets and scripts",
 	"/healthz":                      "health check",
 	"/e/{id}/files/{file}/{name}":   "download",
+	"/e/{id}/texts/{text}":          "text content as .txt (download, read by the copy button)",
 	"/e/{id}/images/{image}/{file}": "picture of an entry",
 	"/media/youtube/{file}":         "cached YouTube picture",
 	"/tags/suggest":                 "tag suggestions (fragment)",
@@ -125,7 +127,9 @@ func reviewInstance(t *testing.T, public bool) (*Server, map[string]*client, str
 	cast(t, srv)
 	games := addCategory(t, srv, 0, "Games", store.CategoryInherit)
 	addField(t, srv, games, "Platform", store.FieldText)
+	switchTexts(t, srv, games, categories.TextsOn)
 	_, err := srv.entries.Create(context.Background(), subjectOf(t, srv, "ulli"), entries.Input{
+		Texts:      []entries.TextInput{{Format: entries.FormatBlueprint, Body: blueprintString(t, "book.txt")}},
 		CategoryID: games, Title: "Iron Farm", Visibility: store.EntryPublic, Publish: true, Form: url.Values{},
 		Description:    "Fast.\n\n![plan](https://pictures.example/plan.png)\n\n[Guide](https://guide.example/iron)\n\n<img src=\"https://pictures.example/raw.png\">",
 		SourceURL:      "https://source.example/iron-farm",

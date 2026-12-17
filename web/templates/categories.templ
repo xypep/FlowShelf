@@ -72,7 +72,9 @@ type CategoryForm struct {
 	// typed; empty = same as the parent.
 	UploadLimit string
 	UploadTypes string
-	Errors      map[string]string
+	// TextContents is "inherit", "on" or "off" (empty: inherit).
+	TextContents string
+	Errors       map[string]string
 }
 
 // CategoriesAdmin is the data of the categories admin page.
@@ -263,6 +265,36 @@ templ categoryFields(f CategoryForm, parents []CategoryOption, roles []RoleOptio
 			@Field(FieldProps{Label: "Allowed file types", Name: "upload_types", Value: f.UploadTypes, Error: f.Errors["upload_types"], Optional: true, MaxLength: 1000,
 				Hint: "File endings separated by commas, for example zip, png. Empty: same as the parent category, at the top level the instance list."})
 		</div>
+	</fieldset>
+	<fieldset class={ "fieldset", templ.KV("has-error", f.Errors["text_contents"] != "") }>
+		<legend>Text contents</legend>
+		<p class="hint">Texts that members copy with one click, such as Factorio blueprint strings, next to the files of an entry.</p>
+		<div class="choices">
+			<label class="choice">
+				<input type="radio" name="text_contents" value="inherit" checked?={ f.TextContents == "inherit" || f.TextContents == "" }/>
+				<span class="choice-text">
+					<span class="choice-title">Same as parent</span>
+					<span class="choice-desc">At the top level: not allowed.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="text_contents" value="on" checked?={ f.TextContents == "on" }/>
+				<span class="choice-text">
+					<span class="choice-title">Allowed</span>
+					<span class="choice-desc">Entries here and in subcategories can have text contents.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="text_contents" value="off" checked?={ f.TextContents == "off" }/>
+				<span class="choice-text">
+					<span class="choice-title">Not allowed</span>
+					<span class="choice-desc">Texts already added stay, but no new ones can be added.</span>
+				</span>
+			</label>
+		</div>
+		if f.Errors["text_contents"] != "" {
+			<span class="field-error">{ f.Errors["text_contents"] }</span>
+		}
 	</fieldset>
 }
 

@@ -639,6 +639,8 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .checks-flat { padding-left: 0; }
 .textarea-lg { min-height: 200px; }
 .textarea-sm { min-height: 72px; }
+/* Text contents: pasted strings keep their shape and break anywhere. */
+.textarea-mono { min-height: 96px; font-family: var(--font-mono); font-size: var(--fs-sm); word-break: break-all; }
 /* Width × height × depth on one line */
 .axes { display: flex; align-items: center; gap: var(--space-2); }
 .axes .input { min-width: 0; padding-left: 10px; padding-right: 10px; }
@@ -2036,3 +2038,34 @@ mark {
   .category-suggest .btn-link:hover { color: var(--text); text-decoration: underline; }
 }
 .notice-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+
+/* ---- Text contents (blueprint strings and other texts to copy) ---------- */
+.text-list { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.text-box {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-item);
+  background: var(--surface-sunk);
+}
+.text-name { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.text-facts { margin: var(--space-1) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.text-preview {
+  position: relative;
+  margin: 0;
+  max-height: 7.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.text-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.text-actions .btn { flex: 1 1 12rem; }
+.text-note { margin: 0; font-size: var(--fs-sm); color: var(--text-subtle); }

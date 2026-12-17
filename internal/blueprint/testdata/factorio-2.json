@@ -1,0 +1,98 @@
+{
+  "blueprint": {
+    "description": "A ring of belts",
+    "snap-to-grid": {
+      "x": 3,
+      "y": 3
+    },
+    "icons": [
+      {
+        "signal": {
+          "type": "item",
+          "name": "fast-transport-belt"
+        },
+        "index": 1
+      }
+    ],
+    "entities": [
+      {
+        "entity_number": 1,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 0.5,
+          "y": 1.5
+        }
+      },
+      {
+        "entity_number": 2,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "direction": 2,
+        "quality": "normal"
+      },
+      {
+        "entity_number": 3,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 2.5,
+          "y": 1.5
+        },
+        "direction": 4
+      },
+      {
+        "entity_number": 4,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 2.5,
+          "y": 0.5
+        },
+        "direction": 4,
+        "quality": "normal"
+      },
+      {
+        "entity_number": 5,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 1.5,
+          "y": 0.5
+        },
+        "direction": 2
+      },
+      {
+        "entity_number": 6,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 0.5,
+          "y": 2.5
+        },
+        "quality": "normal"
+      },
+      {
+        "entity_number": 7,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 1.5,
+          "y": 2.5
+        },
+        "direction": 6
+      },
+      {
+        "entity_number": 8,
+        "name": "fast-transport-belt",
+        "position": {
+          "x": 2.5,
+          "y": 2.5
+        },
+        "direction": 6,
+        "quality": "normal"
+      }
+    ],
+    "item": "blueprint",
+    "label": "Belt loop 2.0",
+    "version": 562949955256320,
+    "wires": []
+  }
+}

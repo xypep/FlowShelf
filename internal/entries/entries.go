@@ -65,6 +65,9 @@ type Entry struct {
 	// were added.
 	Versions []Version
 	Files    []store.EntryFile
+	// Texts are the text contents of the current version, each with the
+	// start of its body (Preview).
+	Texts []Text
 	// Images are the pictures of the entry; the first one is its cover.
 	Images []store.EntryImage
 	// CanDownload says whether the subject the entry was loaded for may
@@ -132,6 +135,10 @@ type Input struct {
 	Images       []string
 	RemoveImages []int64
 	Cover        int64
+	// Texts are text contents to add to the current version (empty bodies
+	// are skipped), RemoveTexts IDs of texts of the current version to drop.
+	Texts       []TextInput
+	RemoveTexts []int64
 	// Form carries the inputs of the category's fields (see fields.Parse).
 	Form url.Values
 	// Publish saves the entry as published; otherwise it is a draft, which
@@ -331,6 +338,10 @@ func (s *Service) Get(ctx context.Context, subject authz.Subject, id int64) (Ent
 	}
 	if len(entry.Versions) > 0 {
 		entry.Files = entry.Versions[0].Files
+		entry.Texts = entry.Versions[0].Texts
+		if err := addPreviews(ctx, s.q, entry.Versions[0].ID, entry.Texts); err != nil {
+			return Entry{}, err
+		}
 	}
 	if entry.Images, err = s.q.ListEntryImages(ctx, id); err != nil {
 		return Entry{}, fmt.Errorf("list entry pictures: %w", err)
@@ -393,6 +404,7 @@ type checked struct {
 	version                 versionChange
 	files                   fileChanges
 	images                  imageChanges
+	texts                   textChanges
 }
 
 // validate cleans the input and reports every problem at once, keyed by
@@ -458,6 +470,10 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, subject authz.
 	if err := checkOwnerQuota(ctx, q, subject, place, out.files, out.images, errs); err != nil {
 		return out, err
 	}
+	// Without a category that is the problem to report, not the texts.
+	if out.texts, err = checkTexts(ctx, q, node, out.version.id, in, node == nil, errs); err != nil {
+		return out, err
+	}
 
 	if node == nil {
 		errs.Add("category", "Choose a category.")
@@ -519,7 +535,7 @@ func saveParts(ctx context.Context, q *store.Queries, id int64, c checked, now i
 	if err := fields.Save(ctx, q, id, c.fields, c.values); err != nil {
 		return err
 	}
-	if err := saveVersion(ctx, q, id, c.version, c.files, now); err != nil {
+	if err := saveVersion(ctx, q, id, c.version, c.files, c.texts, now); err != nil {
 		return err
 	}
 	if err := saveImages(ctx, q, id, c.images, now); err != nil {

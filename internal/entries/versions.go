@@ -28,10 +28,12 @@ const (
 	changelogField = "changelog"
 )
 
-// Version is one version of an entry with its files.
+// Version is one version of an entry with its files and texts.
 type Version struct {
 	store.EntryVersion
 	Files []store.EntryFile
+	// Texts are listed without their bodies.
+	Texts []Text
 }
 
 // Size is what the files of the version weigh together.
@@ -55,6 +57,10 @@ type VersionInput struct {
 	// carries over unchanged. An upload of the same name takes the place
 	// of a file of the current version, kept or not.
 	Keep []int64
+	// KeepTexts are IDs of texts of the current version that the new
+	// version carries over; Texts are texts it adds.
+	KeepTexts []int64
+	Texts     []TextInput
 }
 
 // versionChange is what the entry form does to the current version.
@@ -88,9 +94,13 @@ func loadVersions(ctx context.Context, q *store.Queries, entryID int64) ([]Versi
 	for _, file := range files {
 		byVersion[file.VersionID] = append(byVersion[file.VersionID], file)
 	}
+	texts, err := loadTexts(ctx, q, entryID)
+	if err != nil {
+		return nil, err
+	}
 	versions := make([]Version, len(rows))
 	for i, row := range rows {
-		versions[i] = Version{EntryVersion: row, Files: byVersion[row.ID]}
+		versions[i] = Version{EntryVersion: row, Files: byVersion[row.ID], Texts: texts[row.ID]}
 	}
 	return versions, nil
 }
@@ -171,9 +181,9 @@ func checkVersion(current *store.Entry, versions []store.EntryVersion, in Input,
 
 // saveVersion applies the entry form to the current version: the older
 // versions go if they are not kept, then its name and changelog, then the
-// file changes (removals first). An entry gets its first version with its
-// first file, or when the form names one.
-func saveVersion(ctx context.Context, q *store.Queries, entryID int64, v versionChange, files fileChanges, now int64) error {
+// file and text changes (removals first). An entry gets its first version
+// with its first file or text, or when the form names one.
+func saveVersion(ctx context.Context, q *store.Queries, entryID int64, v versionChange, files fileChanges, texts textChanges, now int64) error {
 	if !v.keepOlder {
 		// First, so that their names are free for the current version.
 		if _, err := q.DeleteOtherVersions(ctx, store.DeleteOtherVersionsParams{EntryID: entryID, KeepID: v.id}); err != nil {
@@ -182,7 +192,7 @@ func saveVersion(ctx context.Context, q *store.Queries, entryID int64, v version
 		v.others = nil
 	}
 	switch {
-	case v.id == 0 && len(files.attach) == 0 && v.label == "" && v.changelog == "":
+	case v.id == 0 && len(files.attach) == 0 && len(texts.add) == 0 && v.label == "" && v.changelog == "":
 		return nil // nothing that would make a version
 	case v.id == 0:
 		label := v.label
@@ -208,6 +218,9 @@ func saveVersion(ctx context.Context, q *store.Queries, entryID int64, v version
 		if _, err := q.DeleteEntryFile(ctx, store.DeleteEntryFileParams{ID: id, VersionID: v.id}); err != nil {
 			return fmt.Errorf("remove entry file: %w", err)
 		}
+	}
+	if err := saveTexts(ctx, q, entryID, v.id, texts, now); err != nil {
+		return err
 	}
 	if len(files.attach) == 0 {
 		return nil
@@ -247,6 +260,10 @@ type newVersion struct {
 	files []versionFile
 	// uploads is what the new version adds, for the quota of the owner.
 	uploads fileChanges
+	// keepTexts are texts of the current version carried over, in their
+	// order; texts are those the new version adds.
+	keepTexts []int64
+	texts     []newText
 }
 
 // planFiles puts the files of a new version in order: those of the current
@@ -321,7 +338,18 @@ func (s *Service) checkNewVersion(ctx context.Context, q *store.Queries, subject
 		out.from, current = versions[0].ID, versions[0].Files
 	}
 	out.files = planFiles(current, in.Keep, out.uploads.attach)
+	allowed := node != nil && node.TextsAllowed()
+	out.texts = checkTextInputs(in.Texts, allowed, errs)
+	if len(versions) > 0 {
+		out.keepTexts = keptTexts(versions[0].Texts, in.KeepTexts)
+	}
+	if len(out.keepTexts)+len(out.texts) > MaxTexts {
+		errs.Add(textsField, fmt.Sprintf("A version can hold at most %d texts.", MaxTexts))
+	}
 	switch total := len(out.files); {
+	case total == 0 && len(out.keepTexts)+len(out.texts) > 0: // texts alone make a version
+	case total == 0 && allowed:
+		errs.Add(filesField, "Add at least one file or text to the new version.")
 	case total == 0: // an earlier problem with the files keeps its message
 		errs.Add(filesField, "Add at least one file to the new version.")
 	case total > MaxFiles:
@@ -379,6 +407,15 @@ func (s *Service) AddVersion(ctx context.Context, subject authz.Subject, entryID
 			}
 			taken[strings.ToLower(file.keep.Name)] = true
 		}
+		for _, id := range checked.keepTexts {
+			_, err := q.CopyTextToVersion(ctx, store.CopyTextToVersionParams{ID: id, FromVersion: checked.from, ToVersion: version.ID, Now: now})
+			if err != nil {
+				return fmt.Errorf("carry text over: %w", err)
+			}
+		}
+		if err := saveTexts(ctx, q, entryID, version.ID, textChanges{add: checked.texts}, now); err != nil {
+			return err
+		}
 		if !entry.KeepVersions {
 			if _, err := q.DeleteOtherVersions(ctx, store.DeleteOtherVersionsParams{EntryID: entryID, KeepID: version.ID}); err != nil {
 				return fmt.Errorf("remove older versions: %w", err)
@@ -412,6 +449,22 @@ func (s *Service) DeleteVersion(ctx context.Context, subject authz.Subject, entr
 		}
 		return touch(ctx, q, entryID, s.now().Unix())
 	})
+}
+
+// keptTexts returns the texts of the current version that keep names, in
+// the order of the version.
+func keptTexts(current []Text, keep []int64) []int64 {
+	wanted := map[int64]bool{}
+	for _, id := range keep {
+		wanted[id] = true
+	}
+	var out []int64
+	for _, text := range current {
+		if wanted[text.ID] {
+			out = append(out, text.ID)
+		}
+	}
+	return out
 }
 
 // touch marks the entry as changed now.

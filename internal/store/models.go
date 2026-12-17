@@ -26,6 +26,7 @@ type Category struct {
 	UpdatedAt      int64
 	UploadMaxBytes *int64
 	UploadTypes    string
+	TextContents   string
 }
 
 type CategoryField struct {
@@ -201,6 +202,19 @@ type EntryTag struct {
 	EntryID  int64
 	TagID    int64
 	Position int64
+}
+
+type EntryText struct {
+	ID        int64
+	EntryID   int64
+	VersionID int64
+	Title     string
+	Format    string
+	Body      string
+	Hash      string
+	Meta      string
+	Position  int64
+	CreatedAt int64
 }
 
 type EntryVersion struct {

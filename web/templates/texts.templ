@@ -1,0 +1,155 @@
+package templates
+
+import (
+	"strconv"
+	"strings"
+)
+
+// entryTexts shows the text contents of an entry: each in a box with the
+// start of the text, "Copy blueprint" and "Download as .txt". Copying needs
+// JavaScript; without it the download is the way.
+templ entryTexts(v EntryView) {
+	<section class="panel text-contents" aria-labelledby="texts-h">
+		<h2 class="panel-title" id="texts-h">
+			if len(v.Texts) == 1 && v.Texts[0].Blueprint {
+				Blueprint
+			} else if allBlueprints(v.Texts) {
+				Blueprints <span class="count">{ strconv.Itoa(len(v.Texts)) }</span>
+			} else {
+				Texts <span class="count">{ strconv.Itoa(len(v.Texts)) }</span>
+			}
+		</h2>
+		<ul class="text-list">
+			for _, text := range v.Texts {
+				<li class="text-box" id={ text.BoxID() }>
+					<div class="text-head">
+						<h3 class="text-name">{ text.Name }</h3>
+						if len(text.Facts) > 0 {
+							<p class="text-facts num">{ strings.Join(text.Facts, " · ") }</p>
+						}
+					</div>
+					if v.CanDownload {
+						<pre class="text-preview"><code>{ text.PreviewText() }</code></pre>
+						<div class="text-actions">
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-copy-url={ text.URL }
+								aria-describedby={ text.BoxID() + "-note" }
+								hidden
+							>
+								@IconCopy()
+								<span class="copy-label">{ text.CopyLabel() }</span>
+							</button>
+							<a class="btn btn-secondary" href={ templ.SafeURL(text.URL) } hx-boost="false" rel="nofollow" download>
+								@IconDownload()
+								Download as .txt
+							</a>
+						</div>
+						<p class="text-note num" id={ text.BoxID() + "-note" }>
+							if text.Truncated {
+								{ "Start of the text · " + FormatBytes(text.Size) + " in all" }
+							} else {
+								{ FormatBytes(text.Size) }
+							}
+						</p>
+					} else {
+						<div class="text-actions">
+							<a class="btn btn-primary" href={ templ.SafeURL(LoginURL(EntryURL(v.ID))) }>Sign in to copy</a>
+						</div>
+						<p class="text-note">Copying this text needs an account.</p>
+					}
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+// EntryTextsPart is the text contents part of the entry form. It is
+// replaced as a whole when another category is picked (with swap).
+templ EntryTextsPart(f EntryTextsForm, swap bool) {
+	if !f.Shown() {
+		<div
+			id="entry-texts"
+			hidden
+			if swap {
+				hx-swap-oob="true"
+			}
+		></div>
+	} else {
+		<fieldset
+			class={ "fieldset", templ.KV("has-error", f.Errors["texts"] != "") }
+			id="entry-texts"
+			if swap {
+				hx-swap-oob="true"
+			}
+		>
+			<legend>Text contents</legend>
+			if len(f.Texts) > 0 {
+				<ul class="file-list">
+					for _, text := range f.Texts {
+						<li class="file-row file-row-done">
+							<div class="file-row-main">
+								<span class="file-name">{ text.Name }</span>
+								<span class="file-note num">{ text.Kind } · { FormatBytes(text.Size) }</span>
+							</div>
+							<label class="check">
+								<input type="checkbox" name="remove_text" value={ strconv.FormatInt(text.ID, 10) } checked?={ text.Remove }/>
+								<span>Remove<span class="visually-hidden">{ " " + text.Name }</span></span>
+							</label>
+						</li>
+					}
+				</ul>
+			}
+			if f.Allowed {
+				<div class="fieldset-grid">
+					@Field(FieldProps{Label: "Text title", Name: "text_title", Value: f.Title, Error: f.Errors["text_title"], Optional: true, MaxLength: 80,
+						Hint: "Shown above the text. Blueprints use their label when this is empty."})
+					<div class={ "field", templ.KV("has-error", f.Errors["text_format"] != "") }>
+						<label for="f-text_format">Format</label>
+						<select class="select" id="f-text_format" name="text_format">
+							for _, format := range TextFormats {
+								<option value={ format.Value } selected?={ f.Format == format.Value }>{ format.Label }</option>
+							}
+						</select>
+						if f.Errors["text_format"] != "" {
+							<span class="field-error">{ f.Errors["text_format"] }</span>
+						}
+					</div>
+				</div>
+				<div class={ "field", templ.KV("has-error", f.Errors["text_body"] != "") }>
+					<label for="f-text_body">
+						if len(f.Texts) > 0 {
+							Add a text <span class="optional">(optional)</span>
+						} else {
+							Text <span class="optional">(optional)</span>
+						}
+					</label>
+					<textarea
+						class="textarea textarea-mono"
+						id="f-text_body"
+						name="text_body"
+						rows="4"
+						spellcheck="false"
+						autocomplete="off"
+						{ invalid(f.Errors["text_body"] != "")... }
+						if f.Errors["text_body"] != "" {
+							aria-describedby="f-text_body-hint f-text_body-error"
+						} else {
+							aria-describedby="f-text_body-hint"
+						}
+					>{ f.Body }</textarea>
+					<span class="hint" id="f-text_body-hint">Paste a blueprint string from the game, or its JSON. It is checked when you save. Up to 2 MB.</span>
+					if f.Errors["text_body"] != "" {
+						<span class="field-error" id="f-text_body-error">{ f.Errors["text_body"] }</span>
+					}
+				</div>
+			} else {
+				<p class="hint">This category does not take new text contents. The texts above stay until you remove them.</p>
+			}
+			if f.Errors["texts"] != "" {
+				<span class="field-error">{ f.Errors["texts"] }</span>
+			}
+		</fieldset>
+	}
+}

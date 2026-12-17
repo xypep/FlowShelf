@@ -41,6 +41,7 @@ func (n *Node) Params() Params {
 	p := Params{
 		ParentID: n.ParentID, Name: n.Name, Slug: n.Slug, Description: n.Description,
 		Visibility: n.Visibility, Roles: n.Roles, UploadTypes: n.UploadTypes,
+		TextContents: n.TextContents,
 	}
 	if n.UploadMaxBytes != nil {
 		p.UploadLimit = limits.InputBytes(*n.UploadMaxBytes)
@@ -68,6 +69,21 @@ func (n *Node) UploadRules(instance limits.Rules) limits.Rules {
 		}
 	}
 	return rules
+}
+
+// TextsAllowed reports whether entries in this category may have text
+// contents: its own setting, otherwise that of the nearest category above
+// that has one. Off where nobody switched it on.
+func (n *Node) TextsAllowed() bool {
+	for cur := n; cur != nil; cur = cur.Parent {
+		switch cur.TextContents {
+		case TextsOn:
+			return true
+		case TextsOff:
+			return false
+		}
+	}
+	return false
 }
 
 // IsWithin reports whether n is other or lies somewhere below it.

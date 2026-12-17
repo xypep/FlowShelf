@@ -16,6 +16,9 @@ templ EntryPage(p Page, v EntryView) {
 			}
 			@downloadBox(p, v)
 			<div class="entry-content">
+				if len(v.Texts) > 0 {
+					@entryTexts(v)
+				}
 				<section class="panel" aria-labelledby="desc-h">
 					<h2 class="panel-title" id="desc-h">Description</h2>
 					if v.DescriptionHTML != "" {
@@ -278,7 +281,7 @@ templ downloadBox(p Page, v EntryView) {
 											@templ.Raw(version.ChangelogHTML)
 										</div>
 									}
-									if len(version.Files) > 0 {
+									if len(version.Files) > 0 || len(version.Texts) > 0 {
 										@versionFileRows(version, v.CanDownload)
 									} else {
 										<p class="muted">This version has no files.</p>
