@@ -53,3 +53,7 @@ jobs:
 
       - name: Build
         run: make build
+
+      # The built binary, two fresh instances, driven with curl.
+      - name: Smoke test
+        run: scripts/smoke.sh

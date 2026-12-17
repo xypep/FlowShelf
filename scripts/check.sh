@@ -3,7 +3,7 @@
 # roadmap task is ticked or anything is committed (see CLAUDE.md).
 # Prints only failures and a one-line summary; exit code 0 means green.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 go tool templ generate >/dev/null 2>&1 || { echo "templ generate failed"; go tool templ generate 2>&1 | tail -20; exit 1; }
 if command -v sqlc >/dev/null 2>&1; then
