@@ -1,4 +1,4 @@
-# Übergabe – Stand nach Phase 6 (2026-12-17)
+# Übergabe – Stand nach Phase 7 (2026-12-17)
 
 Dieses Dokument ist für die Person oder das Modell, das die Arbeit an FlowShelf fortsetzt. Es ergänzt die Quellen der Wahrheit (`CLAUDE.md`, `ROADMAP.md`, `docs/zwischenstand.md`, `docs/design-guide.md`, `docs/PROGRESS.md`, `docs/decisions.md`) – es ersetzt sie nicht. Wo es ihnen widerspricht, gelten sie.
 
@@ -9,16 +9,16 @@ Dieses Dokument ist für die Person oder das Modell, das die Arbeit an FlowShelf
 | | |
 |---|---|
 | **Branch** | `dev` (alles ist dort committet und gepusht; `main` ist unberührt) |
-| **Letzter Code-Commit** | `7ca76e3` – `fix(sync): phase 6 review …` |
-| **Erledigt** | Phasen 0–6 vollständig (alle Checkboxen bis einschließlich 6.6) |
-| **Offen** | 17 Checkboxen: 7.0a–7.0g (neu nach Review, siehe ROADMAP), 7.1–7.4, 8.1–8.6 |
-| **Nächste Aufgabe** | **7.0a Screenshot aus der Zwischenablage** (danach 7.0b–7.0g, dann 7.1; 7.0c darf mit 7.1 zusammen fertig werden) |
-| **Zustand des Baums** | `go vet ./...`, `go test ./...` (33 Pakete), `go test -race ./...`, `make lint` grün; CI (GitHub Actions) auf `dev` grün |
+| **Letzter Code-Commit** | `6e62154` – `fix(import): phase 7 review` (danach nur diese Übergabe) |
+| **Erledigt** | Phasen 0–7 vollständig (alle Checkboxen bis einschließlich 7.4) |
+| **Offen** | 6 Checkboxen: 8.1–8.6 |
+| **Nächste Aufgabe** | **8.1 Automatische Backups** (Hinweise in Abschnitt 10) |
+| **Zustand des Baums** | `go vet ./...`, `go test ./...` (38 Pakete), `go test -race ./...`, `make lint` grün |
 | **Blockiert** | nichts |
-| **Entscheidungen** | D-1 bis D-44 in `docs/decisions.md`; die nächste freie Nummer ist **D-45** |
-| **Migrationen** | `0001`–`0022`; die nächste ist **`0023_…`** (bestehende nie ändern) |
+| **Entscheidungen** | D-1 bis D-54 in `docs/decisions.md`; die nächste freie Nummer ist **D-55** |
+| **Migrationen** | `0001`–`0023`; die nächste ist **`0024_…`** (bestehende nie ändern) |
 
-Der Nutzer hat ausdrücklich verlangt, **vor 7.1 anzuhalten** und den Stand aufzuschreiben. Es wurde nichts aus Phase 7 oder 8 begonnen.
+Der Nutzer hat für diese Sitzung verlangt, **nur Phase 7** abzuarbeiten und danach anzuhalten. Phase 8 ist nicht begonnen.
 
 ---
 
@@ -28,7 +28,9 @@ Der Nutzer hat ausdrücklich verlangt, **vor 7.1 anzuhalten** und den Stand aufz
 
 > Arbeite ROADMAP.md nach den Regeln in CLAUDE.md ab, Aufgabe für Aufgabe in Reihenfolge, ohne auf mich zu warten. Das Ziel ist erst erfüllt, wenn du im Verlauf zeigst: (1) `grep -c -- '- \[ \]' ROADMAP.md` gibt 0 aus, (2) `go vet ./...` und `go test ./...` laufen fehlerfrei, (3) `scripts/smoke.sh` endet mit Exit-Code 0, (4) `git status` ist sauber und alles ist gepusht. Keine Checkbox darf abgehakt werden, bevor ihre Definition of Done erfüllt und nachgewiesen ist. Tests dürfen nicht gelöscht, abgeschwächt oder übersprungen werden. Aufgaben aus docs/backlog.md werden nicht angefangen.
 
-Aktueller Stand zu den vier Bedingungen: (1) **10** statt 0, (2) erfüllt, (3) `scripts/smoke.sh` **existiert noch nicht** (Aufgabe 8.4), (4) erfüllt.
+Aktueller Stand zu den vier Bedingungen: (1) **6** statt 0 (Phase 8), (2) erfüllt, (3) `scripts/smoke.sh` **existiert noch nicht** (Aufgabe 8.4), (4) erfüllt.
+
+Die Sitzung, die Phase 7 gebaut hat, lief unter einem engeren Ziel des Nutzers: „Arbeite in ROADMAP.md nur Phase 7 ab (7.0a bis 7.4, in Reihenfolge; 7.0c darf zusammen mit 7.1 abgeschlossen werden), nach den Regeln in CLAUDE.md, auf dem Branch dev, ohne auf mich zu warten. Kein Pull Request, nicht auf main pushen. … Danach stoppen, Phase 8 nicht beginnen.“ Für Phase 8 auf eine neue Anweisung des Nutzers warten bzw. das ursprüngliche Ziel oben verfolgen, wenn er es so sagt.
 
 ### 2.2 Zusätzliche Anweisungen des Nutzers aus der Sitzung (stehen nicht in `CLAUDE.md`)
 
@@ -60,7 +62,7 @@ Aktueller Stand zu den vier Bedingungen: (1) **10** statt 0, (2) erfüllt, (3) `
 | 4 | Oberfläche: Navbar, Home, Kategorie, Detailseite, Formular, Library/Profil, Settings, Zustände | ✅ |
 | 5 | Community: Kommentare, Favoriten/Collections, Verified, Pins/Trending, Moderation, Vorschläge, Similar, Stats | ✅ |
 | 6 | Repo-Sync: Hosts, Sync-Logik, Einstellungen/Token, Scheduler, UI, Review | ✅ |
-| 7 | Export & Import (7.1 ZIP-Format, 7.2 Smart Import, 7.3 URL-Import, 7.4 Review) | ⬜ offen |
+| 7 | Nachbesserungen aus dem Review (7.0a–7.0g), Export & Import (7.1 ZIP-Format, 7.2 Smart Import, 7.3 URL-Import, 7.4 Review) | ✅ |
 | 8 | Betrieb & Abschluss (8.1 Backups, 8.2 Sicherheits-Review, 8.3 Performance, 8.4 Smoke-Test, 8.5 Doku, 8.6 Abschluss) | ⬜ offen |
 
 Jede erledigte Aufgabe hat einen Eintrag in `docs/PROGRESS.md` (was gemacht, wie geprüft, Auffälligkeiten). Der einzige „⚠ teilweise“-Eintrag (4.6, auf Wunsch des Nutzers angehalten) ist im Eintrag direkt darüber abgeschlossen.
@@ -163,7 +165,12 @@ Bei sicherheitsrelevanten Tests wurde regelmäßig geprüft, dass der Test wirkl
 | `entries` | Einträge, Versionen (`AddVersion`, `VersionInput` mit `Keep`), Bilder, Listen, Home, Verified/Pin/Hide, Downloads |
 | `comments`, `favorites`, `collections`, `reports`, `suggestions` | Community-Funktionen (Phase 5) |
 | `stats`, `visits` | Statistik; „ein Mensch zählt einmal“ (Bots, Duplikate) |
-| `repohost` | **Phase 6:** `Host`-Schnittstelle für GitHub, Forgejo/Gitea, GitLab; SSRF-Schutz; sortierte Fehler |
+| `repohost` | **Phase 6:** `Host`-Schnittstelle für GitHub, Forgejo/Gitea, GitLab; sortierte Fehler; SSRF-Schutz über `netguard` |
+| `netguard` | **Phase 7:** SSRF-Schutz für alles, was nach außen geht: Dial-Guard (nur öffentliche Adressen + vertraute Hosts, Proxy nur mit seinem Port), `CheckURL` für Adresse und jede Weiterleitung |
+| `blueprint` | **7.0b:** Factorio-Blueprint-Strings prüfen, Metadaten lesen (Grenzen gegen Zip-Bomben) |
+| `transfer` | **7.1:** natives ZIP-Format: `Service` (Eintrag/Kategorie exportieren und importieren, über die Dienste), `Instance` (Instanz-Export per `VACUUM INTO`, `Restore` auf neuer Instanz), `WritePlain` (Versions-ZIP der Download-Box) |
+| `smartimport` | **7.2:** Parser für eingefügten Text (EN/DE), ohne HTTP; liefert Werte je Ziel, Restbeschreibung, Markierungen |
+| `urlimport` | **7.3:** Seite abrufen (geschützt, 20 s, 2 MB, nur HTML) und JSON-LD/OpenGraph/Meta/Haupttext lesen; `SourceText` für den Smart Import |
 | `reposync` | **Phase 6:** Sync je Eintrag, Check (`Run`), Quellen, Schalter, Scheduler |
 | `secretbox` | **Phase 6:** AES-256-GCM mit aus `SECRET_KEY` abgeleitetem Schlüssel (HKDF, Zweck + Kontext) |
 | `web` | HTTP-Schicht (Router, Middleware, Handler) |
@@ -185,7 +192,8 @@ Bei sicherheitsrelevanten Tests wurde regelmäßig geprüft, dass der Test wirkl
 - **Meldungen nach Redirect:** `s.redirectWithFlash(w, r, ziel, "schlüssel")`; die Texte stehen zentral in `internal/web/flash.go`.
 - **HTMX:** `hx-boost` auf Formularen/Links als Zusatz – alles funktioniert ohne JavaScript (Test `TestPagesWorkWithoutJavaScript`). `hx-disabled-elt` gegen Doppel-Absenden. Bei HTMX-Requests antwortet der Server statt mit 303 mit **204 + `HX-Redirect`** (`redirect` in `server.go`).
 - **CSP** `default-src 'none'` mit engen Ausnahmen, **keine Inline-Styles/-Skripte**. Neue Stile gehören in `web/static/css/components.css` (Tokens in `base.css`).
-- **JavaScript:** `web/static/js/app.js` (Copy-Link, Galerie, Theme, Toasts …), `upload.js` (Dropzone/tus), `htmx.min.js` (2.0.x, lokal). Für **7.2 Smart Import** ist ein kleines zusätzliches Vanilla-Skript erlaubt (Design-Guide: ca. 30–50 Zeilen).
+- **JavaScript:** `web/static/js/app.js` (Copy-Link/Copy-Text, Galerie, Theme, Toasts …), `upload.js` (Dropzone/tus, Einfügen von Screenshots), `smart.js` (nur im Reiter „Smart import“: Auswahl → Feld), `htmx.min.js` (2.0.x, lokal). Die Liste erlaubter Skripte steht im Test `TestPagesWorkWithoutJavaScript`.
+- **Gestreamte Formulare:** Die ZIP-Importe (`/entries/new/zip`, `/settings/categories/import`, `/setup/restore`) lesen das CSRF-Token als **erstes** Multipart-Feld und schreiben die Datei direkt in den Temp-Ordner (`streamedPaths` in `internal/web/transfer.go`, Grenze `upload_max_bytes`).
 - **Rate-Limits:** `internal/web/limits.go` (`s.limits.*`), Middleware `s.rateLimit(limiter, key)`; 429 mit `Retry-After`; geboostete Formulare zeigen einen Toast.
 - **Hintergrundarbeit:** `Server.RunBackground` (stündliches Aufräumen, Sync-Scheduler). `cmd/flowshelf/main.go` wartet beim Beenden darauf. **Automatische Backups (8.1) gehören hierher.**
 
@@ -213,11 +221,13 @@ Bei sicherheitsrelevanten Tests wurde regelmäßig geprüft, dass der Test wirkl
 | `TestPagesLoadNothingFromOtherSites`, `TestPagesWorkWithoutJavaScript` | `review4_test.go` | keine externen Adressen im HTML; Formulare ohne JS bedienbar |
 | `TestCommunityWritesByRole`, `TestCommunityWritesCoverTheirRoutes` | `review5_test.go` | Matrix der Community-Schreibrouten (Muster im Test) |
 | Navigation der Settings | `settings_test.go`, `categories_test.go`, `admin_design_test.go` | Liste der Abschnitte `/settings`, `/settings/users`, `/settings/categories`, `/settings/storage`, `/settings/sync` – ein **neuer Settings-Abschnitt (z. B. Backups, Export/Import)** muss dort ergänzt werden |
-| `TestLibraryTable` | `library_test.go` | verbietet noch **„Export as ZIP“** („offered once it exists“) – mit 7.1 wird daraus die Prüfung, *dass* es da ist (so wie in D-43 für Sync) |
+| Navigation der Settings (Fortsetzung) | `settings_test.go` | seit 7.1 auch `/settings/export` („Export“) |
+| `TestLibraryTable` | `library_test.go` | verbietet weiterhin **„Export as ZIP“** in der Library: der Library-Export ist keine der drei Ebenen aus 7.1 (D-50) und wurde nicht gebaut |
 
 ### 7.3 Grundsätze
 
-- Tests sprechen nie mit dem Netz. Für Phase 6 nachgewiesen in einem Netzwerk-Namespace nur mit Loopback (D-44). Für 7.3 (URL-Import) gilt dasselbe: `httptest`-Server, kein echter Abruf.
+- Tests sprechen nie mit dem Netz. Für Phase 6 nachgewiesen in einem Netzwerk-Namespace nur mit Loopback (D-44). Der URL-Import (7.3) wird nur gegen `httptest` geprüft; der echte Fetcher wird in Tests nur benutzt, um zu zeigen, dass er Loopback/Metadaten-Adressen **ablehnt**.
+- **Proxy der Umgebung:** In der Cloud-Umgebung ist `HTTPS_PROXY` auf einen Proxy an `127.0.0.1` gesetzt. `netguard` vertraut ihm nur auf seinem Port (D-53) – Tests, die Loopback-Zugriffe erwarten, müssen den Host ausdrücklich vertrauen (`netguard.Client(host)`) oder einen Test-Client übergeben.
 - Tests prüfen HTML über markante Zeichenketten des gerenderten Templates; ändert man ein Template, schlägt der passende Test gezielt fehl.
 - Zeit wird in den Diensten über ein `now func() time.Time` gesteuert.
 
@@ -261,54 +271,24 @@ Solche Läufe haben mehrfach Fehler gefunden, die die Unit-Tests nicht zeigten (
 
 ---
 
-## 9. Phase 6 im Überblick (zuletzt gebaut)
+## 9. Phase 7 im Überblick (zuletzt gebaut)
 
-Details in D-39 bis D-44.
+Details in D-45 bis D-54; die Einträge in `PROGRESS.md` nennen Tests, Mutationsproben und Browser-Läufe.
 
-- **Hosts (`repohost`):** `Host`-Schnittstelle (`Info`, `LatestRelease`, `Files`, `Open`, `Budget`), GitHub/Gitea/GitLab; Verbindungen nur zu öffentlichen Adressen oder zum eingetragenen Host; Token nur im `Authorization`-Header an den Host selbst.
-- **Sync (`reposync`):** je Eintrag höchstens eine Quelle (`entry_sync`), Modus `releases` oder `files`; ein Check handelt als Besitzer des Eintrags (Upload-Regeln und Kontingent gelten), neue Version nur bei echter Änderung, unveränderte Dateien werden übernommen (`VersionInput.Keep`); Backoff 15 min → 24 h.
-- **Einstellungen:** Schalter (`settings`-Schlüssel `sync.enabled`, Config als Startwert), Quellen-Liste für Admins unter Settings → „Sync sources“, Intervalle 1 h/6 h/24 h/7 d, Token versiegelt mit `secretbox` (an den Eintrag gebunden).
-- **Scheduler:** im Prozess, Fälligkeit in `entry_sync.next_at`, ein Check nach dem anderen, holt Verpasstes nach dem Start nach, lässt einen Host bei Rate-Limit in Ruhe.
-- **UI:** `/entries/new/repository` (legt privaten Entwurf an), `/e/{id}/sync`, Zeile auf der Detailseite, Spalte „Sync“ in der Library; 10 Sync-Anfragen pro Minute und Mitglied.
-
----
+- **7.0a–7.0g (Review-Funde):** Screenshot per Strg+V in die Bilder-Dropzone (D-45); Text-Inhalte mit Copy-Button, erstes Format Factorio-Blueprint, pro Kategorie schaltbar, versioniert (Migration 0023, D-46); keine Chip-Reihe bei Blatt-Kategorien (D-47); Staff sieht in Listen dasselbe wie Mitglieder (D-48); weiches Speicherlimit `memory_limit` 80 MB (D-49).
+- **7.1 ZIP-Format (D-50):** `flowshelf.json` (Format, Version 1, Art) + Inhalte nach SHA-256 unter `files/`, Texte unter `texts/`. Eintrag: Icon „Export as ZIP“ in der Download-Box, Import im Reiter „From ZIP“. Kategorie: Export auf der Bearbeiten-Seite, Import auf der Kategorien-Seite. Instanz: **Settings › Export** (nur Admins, Passwort erneut, Datei `…-instance-CONFIDENTIAL.zip`), Wiederherstellen nur auf einer **neuen** Instanz über die Setup-Seite oder **`flowshelf restore <datei>`** (Server gestoppt).
+- **7.0c Download-Box (D-51):** ein Primary – die eine Datei oder die ganze Version als gestreamtes ZIP (`/e/{id}/versions/{version}/zip`); Favorit, Sammlung, Export als Icon-Buttons mit `aria-label`.
+- **7.2 Smart Import (D-52):** Reiter `/entries/new/smart`: Text links, vorhandenes Eintragsformular rechts (ein Formular per `form="entry-form"`); „Suggest fields“ füllt nur leere Felder; mit JS Auswahl → Feld-Button.
+- **7.3 URL-Import (D-53):** Feld „Web page“ im Smart-Import-Reiter; die Seite wird zu Text und läuft durch denselben Parser.
+- **7.4 Review (D-54):** Parser-Regexe vorkompiliert (vorher 1,7 s für 64 KB), Datenbank beim Restore gegen Zip-Bomben begrenzt.
 
 ## 10. Hinweise für die offenen Aufgaben
 
 Das sind Vorschläge aus der Kenntnis des Codes, keine Vorgaben. Maßgeblich bleiben `ROADMAP.md` und `docs/zwischenstand.md` (dort die Abschnitte zu Export/Import und Backups **vor** dem Start lesen).
 
-### 7.1 Natives ZIP-Format (Eintrag, Kategorie, Instanz) – DoD: Round-Trip-Tests auf allen 3 Ebenen
-
-- **Rechte sind definiert:** `ExportEntry`/`ImportEntry`, `ExportCategory`/`ImportCategory`, `ExportInstance`/`ImportInstance` in `authz`.
-- **Streamen, nicht puffern:** `archive/zip` direkt in die Antwort schreiben (Export) bzw. aus einer Upload-Datei lesen (Import). Dateiinhalte liegen in `storage` (`Open(hash)`); beim Import über `storage.Put`/`Import` hinein, dann wie ein Upload an Version/Eintrag hängen. Ein Import großer Archive darf nicht im RAM landen (Ziel < 100 MB).
-- **Manifest versionieren** (`format`, `version`), unbekannte Versionen ablehnen. Reihenfolge im ZIP: Manifest zuerst, dann Dateien – so kann der Import früh ablehnen.
-- **Was in ein Manifest gehört** (aus dem Datenmodell): Eintrag mit Sichtbarkeit/Status, Feldwerte (über Feld-Schlüssel, nicht IDs), Tags, Videos, Versionen mit Changelog und Dateien (Name, Größe, SHA-256), Bilder (Originale, nicht die gerechneten Varianten), Kategoriepfad; auf Kategorie-/Instanzebene zusätzlich Baum, Felddefinitionen, Upload-Regeln, Rollen/Benutzer (Instanz).
-- **Zu entscheiden und in D-45 ff. festzuhalten:** Besitzer beim Import (importierende Person? Zuordnung über Benutzernamen auf Instanzebene?), Zähler (Views/Downloads), Kommentare/Favoriten/Collections (Instanz ja, Eintrag eher nein), IDs werden neu vergeben, Konflikte bei Slugs, Passwort-Hashes im Instanz-Export (nötig für symmetrischen Round-Trip – dann ist das Archiv ein Geheimnis und muss so beschriftet werden), **Sync-Token** (nur versiegelt exportieren; lesbar nur mit demselben `SECRET_KEY`).
-- **Sicherheit beim Import:** Pfade im ZIP nie als Dateisystempfade verwenden (kein Path Traversal, „Zip Slip“), Größen und Anzahl begrenzen (ZIP-Bombe: deklarierte vs. tatsächliche Größe, Obergrenze über Upload-Regeln/Kontingent), Markdown bleibt Quelltext (wird beim Anzeigen sanitisiert), Dateitypen-Regeln der Zielkategorie anwenden, Rate-Limit.
-- **Oberfläche:** „Export as ZIP“ steht in den Mockups der Library (`docs/design/mockups/Library.dc.html`) und der Detailseite (`Entry.dc.html`); der Test, der es bisher verbietet, steht in Abschnitt 7.2. Für Kategorie/Instanz bietet sich ein Settings-Abschnitt an (Navigationstests ergänzen). Neue Seiten in die `pageMatrix`.
-- **8.4 braucht 7.1:** Der Smoke-Test exportiert ein ZIP und importiert es in eine **zweite Instanz**. Wenn Export/Import auch als Unterbefehl der Binary existieren (`flowshelf export …`/`import …`) oder per HTTP mit Session + CSRF erreichbar sind, wird das Skript einfach. Beim Entwurf mitdenken.
-
-### 7.2 Smart Import – DoD: Parser-Unit-Tests (Deutsch + Englisch)
-
-- Vanilla-JS ist hier ausdrücklich erlaubt (markieren → Feld-Knopf → Feld befüllt). Ohne JS muss der Weg trotzdem funktionieren: Text einfügen → Server-Parser schlägt Zuordnungen vor → bearbeitbares Formular. Nichts wird ungeprüft gespeichert.
-- Der Parser gehört in ein eigenes Paket (z. B. `internal/smartimport`) ohne HTTP, damit er sich mit Beispieltexten testen lässt. Nicht Erkanntes landet in der Beschreibung.
-- Recht: `authz.ImportEntry`. Das Ergebnis mündet am besten in das **vorhandene Eintragsformular** (`web/templates/entries.templ`, vorbefüllt), nicht in ein zweites.
-- Die Tabs „Upload | From repository“ (`EntryMethodTabs` in `syncform.templ`) sind der natürliche Ort für weitere Wege („Paste text“, „From URL“). Das Mockup der Upload-Seite prüfen.
-
-### 7.3 URL-Import (HTML + OpenGraph/schema.org, kein Headless-Browser)
-
-- **SSRF:** Der Abruf einer vom Mitglied genannten Adresse ist genau der Fall, für den `repohost` den Schutz hat (nur öffentliche Adressen, Weiterleitungen begrenzt, Größe begrenzt, Zeitlimit). Den Dial-Guard aus `internal/repohost/client.go` wiederverwenden bzw. in ein gemeinsames Paket ziehen – **nicht** `http.Get` verwenden. Hier gibt es keinen „eingetragenen Host“: ausschließlich öffentliche Adressen.
-- Antwortgröße begrenzen, nur `text/html` lesen, Zeitlimit für den Request des Mitglieds (wie `askTimeout` in `reposync`), Rate-Limit je Mitglied, eigener `User-Agent`.
-- Felder Quelle/Original-Autor befüllen; Bilder **nicht** automatisch nachladen, wenn das nicht verlangt ist (zwischenstand.md prüfen).
-- Tests nur gegen `httptest`-Server.
-
-### 7.4 Phasen-Review 7
-
-Wie die bisherigen Reviews: ganze Phase durchsehen (Rechte, CSRF, Limits, Streaming, Pfade), `go test -race`, Durchlauf im echten Prozess in vier Größen, Funde beheben, D-Eintrag.
-
 ### 8.1 Automatische Backups
 
-- `backup_interval`/`backup_keep` existieren in der Config; `authz.ManageBackups` existiert. SQLite-Online-Backup: mit `modernc.org/sqlite` ist `VACUUM INTO 'datei'` der einfache, konsistente Weg (läuft neben Schreibern). Dazu ein **Datei-Index** (Hash, Größe) der Blobs – die Blobs selbst sind inhaltsadressiert und unveränderlich.
+- `backup_interval`/`backup_keep` existieren in der Config; `authz.ManageBackups` existiert. SQLite-Online-Backup: mit `modernc.org/sqlite` ist `VACUUM INTO 'datei'` der einfache, konsistente Weg (läuft neben Schreibern) – **genau so arbeitet schon der Instanz-Export** (`transfer.Instance.Prepare`, Temp-Ordner des Speichers, danach Sitzungen/offene Uploads entfernt). Ein Backup kann dieselben Bausteine nutzen; das Instanz-Export-ZIP ist bereits ein vollständiges, mit `flowshelf restore` wiederherstellbares Abbild (Datenbank + referenzierte Inhalte). Dazu ein **Datei-Index** (Hash, Größe) der Blobs – die Blobs selbst sind inhaltsadressiert und unveränderlich.
 - Ablage im Datenordner (die Beispiel-Config sagt: „Where the database, uploaded files, thumbnails and backups live“; naheliegend `DATA_DIR/backups/`), Aufbewahrung nach `backup_keep`, Lauf in `RunBackground`, verpasste Läufe nach dem Start nachholen (Server läuft nicht 24/7 – gleiches Muster wie der Sync-Scheduler: Fälligkeit aus dem Zeitpunkt des letzten Backups ableiten).
 - **Wiederherstellung dokumentieren** – einschließlich: `secret.key` bzw. `SECRET_KEY` gehört zum Backup, sonst sind gespeicherte Sync-Token unlesbar und Sessions/Token ungültig.
 
@@ -324,7 +304,7 @@ Die routenweiten Tests (Abschnitt 7.2) sind die Grundlage. Zusätzlich durchgehe
 
 ### 8.4 `scripts/smoke.sh`
 
-Verlangt: Binary mit frischem `DATA_DIR` starten, Setup, Kategorie + Eintrag anlegen, Datei hochladen, herunterladen, Inhalt prüfen, ZIP exportieren, in eine **zweite Instanz** importieren, Exit 0. Mit `curl` machbar: Cookie-Jar, CSRF-Token aus dem HTML (`name="csrf_token"`-Feld; Feldname siehe `csrfField` in `internal/web`), Upload per tus (`POST` → `PATCH`, siehe `internal/web/uploads.go` und `web/static/js/upload.js`). Ohne externe Werkzeuge außer `curl` und Standard-Shell halten. Der Test muss auch in CI laufen können.
+Verlangt: Binary mit frischem `DATA_DIR` starten, Setup, Kategorie + Eintrag anlegen, Datei hochladen, herunterladen, Inhalt prüfen, ZIP exportieren, in eine **zweite Instanz** importieren, Exit 0. Vorhanden seit 7.1: Eintrags-Export `GET /e/{id}/export` (Session-Cookie), Import `POST /entries/new/zip` als `multipart/form-data` mit **`csrf_token` als erstem Feld**, dann `category`, dann `file` (`curl -F` hält die Reihenfolge der Argumente ein); Erfolg = 303 auf `/e/{id}` (oder 200 mit Ergebnisseite „Entry imported“, wenn es Hinweise gibt, etwa Feldwerte, für die die Zielkategorie kein Feld hat). Alternativ Instanz-Export (`POST /settings/export` mit Passwort) und `flowshelf restore` auf einem leeren Datenordner. Mit `curl` machbar: Cookie-Jar, CSRF-Token aus dem HTML (`name="csrf_token"`-Feld; Feldname siehe `csrfField` in `internal/web`), Upload per tus (`POST` → `PATCH`, siehe `internal/web/uploads.go` und `web/static/js/upload.js`). Ohne externe Werkzeuge außer `curl` und Standard-Shell halten. Der Test muss auch in CI laufen können.
 
 ### 8.5 Dokumentation
 
@@ -341,12 +321,16 @@ Alle vier Zielbedingungen aus Abschnitt 2.1 im Verlauf zeigen; Zusammenfassung i
 - **Gitea, GitLab, GitHub Enterprise** sind nur gegen nachgebaute Antworten geprüft (D-39), GitHub-Antwortformen ebenso – ein Lauf gegen die echten Dienste war in der Umgebung nicht möglich bzw. nicht gewollt (keine echten Netzaufrufe in Tests).
 - **Entwurf ohne Sync:** Schlägt nach dem Anlegen eines Entwurfs „From repository“ das Speichern des Syncs fehl (nur bei einem Datenbankfehler), bleibt der Entwurf ohne Sync zurück; der Sync lässt sich von seiner Seite aus einrichten.
 - **Pausen des Schedulers** (Rate-Limit eines Hosts) stehen nur im Arbeitsspeicher; nach einem Neustart fragt der erste Check erneut und bekommt die Auskunft wieder.
-- **`docs/architecture.md`** ist nicht aktuell (8.5).
+- **`docs/architecture.md`** ist nicht aktuell (8.5); die Pakete aus 6.1 (auch `netguard`, `transfer`, `smartimport`, `urlimport`, `blueprint`) fehlen dort.
 - **`README.md`** ist nicht aktuell (8.5).
 - **`backup_*`-Einstellungen** sind ohne Funktion (8.1).
 - Der **Browser-Passwortmanager** kann anbieten, ein eingegebenes Sync-Token als Passwort zu speichern (Feld ist `type="password"`); das Feld wird aber nicht mehr mit dem Anmeldepasswort vorbefüllt (D-44).
 - Das **Docker-Image** wurde zuletzt in Phase 0 gebaut und geprüft; seither nur die Binary. Vor 8.3/8.6 neu bauen.
 
+- **Library-Export** („Export as ZIP“ in der Library laut Mockup) ist nicht gebaut – keine der drei Ebenen aus 7.1 (D-50).
+- **Import großer Einträge:** mehr als 100 Dateien plus Bilder in einem Eintrag scheitern beim Import an `uploads.MaxOpen` (Meldung wird angezeigt).
+- **URL-Import:** liest nur UTF-8 (andere Zeichensätze bräuchten `x/text`); was eine Seite erst per JavaScript baut, sieht er nicht; Bilder werden nicht geladen (D-53).
+- **Smart Import:** Markierungen zeigen, was der Parser erkannt hat, auch wenn das Feld schon von Hand gefüllt war; „Suggest fields“ hat kein eigenes Rate-Limit (ein Aufruf kostet im schlimmsten Fall ≈ 80 ms, Benchmark `BenchmarkLongText`).
 ---
 
 ## 12. Wo steht was
@@ -358,7 +342,7 @@ Alle vier Zielbedingungen aus Abschnitt 2.1 im Verlauf zeigen; Zusammenfassung i
 | Anforderungen | `docs/zwischenstand.md` |
 | Design | `docs/design-guide.md`, `docs/design/mockups/`, `docs/skills/design-pass.md` |
 | Verlauf je Aufgabe | `docs/PROGRESS.md` (neueste oben) |
-| Entscheidungen D-1 … D-44 | `docs/decisions.md` |
+| Entscheidungen D-1 … D-54 | `docs/decisions.md` |
 | Nicht anfangen | `docs/backlog.md` |
 | Routen | `internal/web/server.go` |
 | Rechte | `internal/authz/authz.go` |
