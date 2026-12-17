@@ -109,6 +109,12 @@ func categoryAction(id int64, action string) templ.SafeURL {
 // CategoriesAdminPage lists the tree and offers the form for a new category.
 templ CategoriesAdminPage(p Page, d CategoriesAdmin) {
 	@SettingsLayout(p, "categories", "Categories") {
+		if p.User != nil && p.User.OpenSuggestions > 0 {
+			<div class="notice notice-action">
+				<p class="notice-title">{ suggestionsWaiting(p.User.OpenSuggestions) }</p>
+				<a class="btn btn-secondary" href={ SuggestionsPath }>Review suggestions</a>
+			</div>
+		}
 		<section class="panel" aria-labelledby="tree-h">
 			<div class="panel-head">
 				<h2 class="panel-title" id="tree-h">Category tree</h2>

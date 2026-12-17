@@ -52,6 +52,31 @@ type CategoryRole struct {
 	RoleKey    string
 }
 
+type CategorySuggestion struct {
+	ID           int64
+	ParentID     *int64
+	Name         string
+	Reason       string
+	AuthorID     *int64
+	AuthorName   string
+	Status       string
+	CategoryID   *int64
+	DecidedBy    *int64
+	DeciderName  string
+	DecidedAt    *int64
+	DecisionNote string
+	CreatedAt    int64
+}
+
+type CategorySuggestionMessage struct {
+	ID           int64
+	SuggestionID int64
+	AuthorID     *int64
+	AuthorName   string
+	Body         string
+	CreatedAt    int64
+}
+
 type Collection struct {
 	ID          int64
 	OwnerID     int64

@@ -33,6 +33,7 @@ import (
 	"github.com/xypep/flowshelf/internal/stats"
 	"github.com/xypep/flowshelf/internal/storage"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/suggestions"
 	"github.com/xypep/flowshelf/internal/tags"
 	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/users"
@@ -56,6 +57,7 @@ type Server struct {
 	stats        *stats.Service
 	comments     *comments.Service
 	reports      *reports.Service
+	suggestions  *suggestions.Service
 	favorites    *favorites.Service
 	collections  *collections.Service
 	files        *storage.Store
@@ -106,6 +108,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		stats:        stats.NewService(conn),
 		comments:     commentService,
 		reports:      reports.NewService(conn, entryService, commentService),
+		suggestions:  suggestions.NewService(conn, categoryService),
 		favorites:    favorites.NewService(conn, entryService),
 		collections:  collections.NewService(conn, entryService),
 		files:        files,
@@ -242,6 +245,21 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/e/{id}/comments/{comment}/report", s.handleReportCreate)
 		})
 		r.Group(func(r chi.Router) {
+			r.Use(s.requirePermission(authz.SuggestCategory))
+			r.Get(templates.SuggestionsPath, s.handleSuggestions)
+			r.Post(templates.SuggestionsPath, s.handleSuggestionCreate)
+			r.Get(templates.SuggestionNewPath, s.handleSuggestionNew)
+			r.Get("/suggestions/{id}", s.handleSuggestion)
+			r.Post("/suggestions/{id}/replies", s.handleSuggestionReply)
+			r.With(s.requirePermission(authz.ModerateContent)).Post("/suggestions/{id}/replies/{reply}/delete", s.handleSuggestionReplyDelete)
+			r.Group(func(r chi.Router) {
+				r.Use(s.requirePermission(authz.ManageCategories))
+				r.Post("/suggestions/{id}/accept", s.handleSuggestionAccept)
+				r.Post("/suggestions/{id}/decline", s.handleSuggestionDecline)
+				r.Post("/suggestions/{id}/delete", s.handleSuggestionDelete)
+			})
+		})
+		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.ModerateContent))
 			r.Get(templates.ModerationPath, s.handleModeration)
 			r.Post(templates.ModerationResolvePath, s.handleModerationResolve)
@@ -306,9 +324,13 @@ func (s *Server) page(r *http.Request, title string) templates.Page {
 			CanViewStats:      authz.Can(subject(r), authz.ViewInstanceStat),
 			CanCreateEntry:    authz.Can(subject(r), authz.CreateEntry),
 			CanModerate:       authz.Can(subject(r), authz.ModerateContent),
+			CanSuggest:        authz.Can(subject(r), authz.SuggestCategory),
 		}
 		if p.User.CanModerate {
 			p.User.OpenReports = s.openReports(r, subject(r))
+		}
+		if authz.Can(subject(r), authz.ManageCategories) {
+			p.User.OpenSuggestions = s.openSuggestions(r, subject(r))
 		}
 	}
 	return p

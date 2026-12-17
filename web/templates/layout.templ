@@ -133,6 +133,17 @@ templ accountMenu(p Page) {
 					}
 				</a>
 			}
+			if p.User.CanSuggest {
+				<a class="menu-item" href={ SuggestionsPath }>
+					Category suggestions
+					if p.User.OpenSuggestions > 0 {
+						<span class="menu-count num">
+							{ strconv.Itoa(p.User.OpenSuggestions) }
+							<span class="visually-hidden">{ " open" }</span>
+						</span>
+					}
+				</a>
+			}
 			if p.User.CanManageSettings {
 				<a class="menu-item" href={ SettingsPath }>Settings</a>
 			}

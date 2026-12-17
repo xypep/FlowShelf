@@ -104,31 +104,39 @@ func loadTree(ctx context.Context, q *store.Queries) (*Tree, error) {
 func (s *Service) Create(ctx context.Context, p Params) (store.Category, error) {
 	var created store.Category
 	err := db.InTx(ctx, s.db, func(tx *sql.Tx) error {
-		q := s.q.WithTx(tx)
-		tree, err := loadTree(ctx, q)
-		if err != nil {
-			return err
-		}
-		clean, parent, err := s.validate(ctx, q, tree, nil, p)
-		if err != nil {
-			return err
-		}
-		position, err := nextSort(ctx, q, clean.ParentID)
-		if err != nil {
-			return err
-		}
-		created, err = q.CreateCategory(ctx, store.CreateCategoryParams{
-			ParentID: clean.ParentID, Slug: clean.Slug, Name: clean.Name, Description: clean.Description,
-			Path: joinPath(parent, clean.Slug), Depth: depthBelow(parent), Sort: position,
-			Visibility: clean.Visibility, UploadMaxBytes: clean.uploadMaxBytes, UploadTypes: clean.UploadTypes,
-			Now: s.now().Unix(),
-		})
-		if err != nil {
-			return fmt.Errorf("insert category: %w", err)
-		}
-		return replaceRoles(ctx, q, created.ID, clean)
+		var err error
+		created, err = s.CreateIn(ctx, tx, p)
+		return err
 	})
 	return created, err
+}
+
+// CreateIn is Create as a step of the caller's transaction, for a write
+// that only counts together with the new category.
+func (s *Service) CreateIn(ctx context.Context, tx *sql.Tx, p Params) (store.Category, error) {
+	q := s.q.WithTx(tx)
+	tree, err := loadTree(ctx, q)
+	if err != nil {
+		return store.Category{}, err
+	}
+	clean, parent, err := s.validate(ctx, q, tree, nil, p)
+	if err != nil {
+		return store.Category{}, err
+	}
+	position, err := nextSort(ctx, q, clean.ParentID)
+	if err != nil {
+		return store.Category{}, err
+	}
+	created, err := q.CreateCategory(ctx, store.CreateCategoryParams{
+		ParentID: clean.ParentID, Slug: clean.Slug, Name: clean.Name, Description: clean.Description,
+		Path: joinPath(parent, clean.Slug), Depth: depthBelow(parent), Sort: position,
+		Visibility: clean.Visibility, UploadMaxBytes: clean.uploadMaxBytes, UploadTypes: clean.UploadTypes,
+		Now: s.now().Unix(),
+	})
+	if err != nil {
+		return store.Category{}, fmt.Errorf("insert category: %w", err)
+	}
+	return created, replaceRoles(ctx, q, created.ID, clean)
 }
 
 // Update changes a category. A different ParentID moves it (with its whole

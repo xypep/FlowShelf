@@ -1927,3 +1927,42 @@ mark {
 .record-line { margin: 2px 0 0; color: var(--text-subtle); font-size: var(--fs-sm); }
 .record-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .record-when { color: var(--text-subtle); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+/* ---------- Category suggestions ---------- */
+
+.suggestion { display: flex; flex-direction: column; gap: var(--space-5); max-width: 720px; }
+.suggestion > .panel > * + * { margin-top: var(--space-4); }
+.suggestion-kind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.suggestion-place { color: var(--text-subtle); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.suggestion > .panel > .suggestion-title { margin-top: var(--space-2); font-size: var(--fs-2xl); line-height: 1.2; overflow-wrap: anywhere; }
+.suggestion > .panel > .suggestion-by { margin-top: var(--space-1); color: var(--text-muted); font-size: var(--fs-sm); }
+.suggestion-by a { position: relative; color: inherit; text-underline-offset: 3px; }
+.suggestion-by a::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap-min)); height: max(100%, var(--tap-min)); transform: translate(-50%, -50%); }
+/* Plain text as it was typed: line breaks kept, nothing else. */
+.suggestion-text { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
+.suggestion .notice a { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--text); font-weight: var(--fw-medium); text-underline-offset: 3px; }
+.suggestion .notice p + p { margin-top: var(--space-1); }
+.suggestion .comment-new .actions { margin-top: var(--space-1); }
+.suggestion-closed { padding-top: var(--space-4); border-top: 1px solid var(--border); font-size: var(--fs-sm); }
+/* Declining and deleting stand apart from accepting, and ask first. */
+.suggestion-others { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.suggestion-other > summary { list-style: none; }
+.suggestion-other > summary::-webkit-details-marker { display: none; }
+.suggestion-other[open] { flex: 1 1 100%; order: 1; }
+.suggestion-other[open] > summary { background: var(--tonal-soft); }
+.suggestion-delete { margin-left: auto; }
+.suggestion-delete[open] { margin-left: 0; }
+.suggestion-confirm { padding-top: var(--space-4); }
+.suggestion-confirm .actions { justify-content: flex-start; }
+@media (max-width: 479px) {
+  .suggestion-other, .suggestion-delete { flex: 1 1 100%; margin-left: 0; }
+  .suggestion-other[open] { order: 0; }
+  .suggestion-other > summary { display: flex; width: 100%; }
+}
+/* On a category page and in the settings: the way to the suggestions. */
+.category-suggest { margin-top: var(--space-5); margin-left: calc(-1 * var(--space-2)); }
+.category-suggest .btn-link { color: var(--text-subtle); font-size: var(--fs-sm); font-weight: var(--fw-medium); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .category-suggest .btn-link:hover { color: var(--text); text-decoration: underline; }
+}
+.notice-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }

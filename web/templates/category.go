@@ -30,6 +30,8 @@ type CategoryView struct {
 	Results CategoryResults
 	// CanCreate lets the visitor file an entry in this category.
 	CanCreate bool
+	// CanSuggest offers to suggest a subcategory.
+	CanSuggest bool
 }
 
 // CategoryChip is a subcategory (or "All") above the listing.

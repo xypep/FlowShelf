@@ -13,6 +13,7 @@ import (
 	"github.com/xypep/flowshelf/internal/collections"
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/internal/suggestions"
 	"github.com/xypep/flowshelf/web/static"
 )
 
@@ -45,7 +46,8 @@ type pageRow struct {
 
 // pageMatrix lists every page of the server. Entry 1 is public and owned
 // by ulli and has comment 1 by the admin; category 1 is "Games" with
-// field 1; collection 1 is ulli's public "Farms" with the entry in it.
+// field 1; collection 1 is ulli's public "Farms" with the entry in it;
+// suggestion 1 is vera's "Factorio" below Games.
 var pageMatrix = []pageRow{
 	{"/", "/", [6]int{login, ok, ok, ok, ok, ok}, ok, "FlowShelf"},
 	{"/c/*", "/c/games", [6]int{login, ok, ok, ok, ok, ok}, ok, "Games"},
@@ -69,6 +71,10 @@ var pageMatrix = []pageRow{
 	// Reporting: every member, except about their own content.
 	{"/e/{id}/report", "/e/1/report", [6]int{login, ok, ok, denied, ok, ok}, login, "Report entry"},
 	{"/e/{id}/comments/{comment}/report", "/e/1/comments/1/report", [6]int{login, ok, ok, ok, ok, denied}, login, "Report comment"},
+	// Category suggestions: every member reads, writes and discusses; suggestion 1 is vera's.
+	{"/suggestions", "/suggestions", [6]int{login, ok, ok, ok, ok, ok}, login, "Category suggestions"},
+	{"/suggestions/new", "/suggestions/new", [6]int{login, ok, ok, ok, ok, ok}, login, "Suggest category"},
+	{"/suggestions/{id}", "/suggestions/1", [6]int{login, ok, ok, ok, ok, ok}, login, "Factorio"},
 	// Moderation.
 	{"/moderation", "/moderation", [6]int{login, denied, denied, denied, ok, ok}, login, "Moderation queue"},
 	// Administration.
@@ -127,6 +133,9 @@ func reviewInstance(t *testing.T, public bool) (*Server, map[string]*client, str
 	}
 	if _, err := srv.comments.Post(context.Background(), subjectOf(t, srv, adminName), 1, "Runs **fine**, see https://notes.example/run"); err != nil {
 		t.Fatalf("create comment: %v", err)
+	}
+	if _, err := srv.suggestions.Create(context.Background(), subjectOf(t, srv, "vera"), suggestions.Input{ParentID: games, Name: "Factorio", Reason: "For blueprints."}); err != nil {
+		t.Fatalf("create suggestion: %v", err)
 	}
 	farms, err := srv.collections.Create(context.Background(), subjectOf(t, srv, "ulli"), collections.Input{Name: "Farms", Description: "Everything that farms itself.", Public: true})
 	if err != nil {

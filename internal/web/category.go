@@ -153,6 +153,7 @@ func (s *Server) handleCategoryPage(w http.ResponseWriter, r *http.Request) {
 		Total:      counts.Within(node),
 		Chips:      categoryChips(node, counts, who),
 		CanCreate:  authz.CanFileIn(who, node.Audience),
+		CanSuggest: authz.Can(who, authz.SuggestCategory),
 	}
 	for _, ancestor := range node.Ancestors() {
 		view.Crumbs = append(view.Crumbs, templates.Crumb{Name: ancestor.Name, URL: ancestor.URL()})

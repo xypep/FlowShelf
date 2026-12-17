@@ -157,6 +157,10 @@ type Viewer struct {
 	// is how much waits there.
 	CanModerate bool
 	OpenReports int
+	// CanSuggest shows the link to the category suggestions;
+	// OpenSuggestions is how many wait, for those who decide.
+	CanSuggest      bool
+	OpenSuggestions int
 }
 
 // Initial is the letter shown in the avatar.

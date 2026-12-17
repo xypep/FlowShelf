@@ -67,6 +67,11 @@ templ CategoryPage(p Page, v CategoryView) {
 				@categoryResults(v)
 			</div>
 		}
+		if v.CanSuggest {
+			<p class="category-suggest">
+				<a class="btn btn-link" href={ templ.SafeURL(SuggestionNewURL(v.ID)) }>Suggest a subcategory</a>
+			</p>
+		}
 	}
 }
 
