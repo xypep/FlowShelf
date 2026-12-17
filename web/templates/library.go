@@ -47,6 +47,9 @@ type LibraryRow struct {
 	Views     int64
 	Downloads int64
 	UpdatedAt int64
+	// Sync is the state of the entry's repository sync, one of the Sync
+	// constants; SyncOff for an entry that follows no repository.
+	Sync string
 }
 
 // ViewsText and DownloadsText are the numbers of a row. A draft has never

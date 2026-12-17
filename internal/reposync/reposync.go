@@ -530,3 +530,31 @@ func (s *Service) load(ctx context.Context, entryID int64) (row, error) {
 	}
 	return r, nil
 }
+
+// StatusOf returns the sync status of those of the entries that are
+// synced. The caller may see the entries.
+func (s *Service) StatusOf(ctx context.Context, entryIDs []int64) (map[int64]Status, error) {
+	out := map[int64]Status{}
+	if len(entryIDs) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(entryIDs))
+	for i, id := range entryIDs {
+		args[i] = id
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT entry_id, status FROM entry_sync WHERE entry_id IN (?`+strings.Repeat(", ?", len(args)-1)+`)`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list sync status: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var status Status
+		if err := rows.Scan(&id, &status); err != nil {
+			return nil, fmt.Errorf("read sync status: %w", err)
+		}
+		out[id] = status
+	}
+	return out, rows.Err()
+}

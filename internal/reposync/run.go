@@ -252,6 +252,12 @@ func (j job) release(ctx context.Context) outcome {
 	case errors.Is(err, repohost.ErrNotModified):
 		return unchanged(j.row)
 	case errors.Is(err, repohost.ErrNoRelease):
+		// The hosts say "not found" for a repository without a release and
+		// for one that is gone or closed alike; asking for the repository
+		// itself tells the two apart.
+		if _, err := j.host.Info(ctx, j.row.Repo); err != nil {
+			return failed(explain(j.row.Source, Releases, j.row.HasToken, err))
+		}
 		return outcome{note: "The repository has not published a release yet."}
 	case err != nil:
 		return failed(explain(j.row.Source, Releases, j.row.HasToken, err))

@@ -157,11 +157,17 @@ func TestLibraryTable(t *testing.T) {
 	if strings.Count(page, "<h1") != 1 {
 		t.Error("the library needs exactly one <h1>")
 	}
-	// Sync and export are offered once they exist.
-	for _, bad := range []string{"Export as ZIP", ">Sync<"} {
-		if strings.Contains(page, bad) {
-			t.Errorf("library shows %q", bad)
-		}
+	// Export is offered once it exists.
+	if strings.Contains(page, "Export as ZIP") {
+		t.Error(`library shows "Export as ZIP"`)
+	}
+	// Sync exists (phase 6): every row says how it is doing; none of these
+	// entries follows a repository.
+	if !strings.Contains(page, `<th scope="col">Sync</th>`) {
+		t.Error("the table has no Sync column")
+	}
+	if n := strings.Count(page, `<td class="cell-fit" data-label="Sync"><span class="sync-off">Off</span></td>`); n != 4 {
+		t.Errorf("%d rows say that sync is off, want 4", n)
 	}
 }
 

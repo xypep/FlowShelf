@@ -141,6 +141,41 @@ func TestAFreshReleaseRestsBeforeItIsFetched(t *testing.T) {
 	}
 }
 
+// The hosts answer the question for the latest release of a repository
+// that is gone, renamed or closed like the one for a repository without
+// releases. The check then asks for the repository itself and says what is
+// the matter instead of waiting for a release for ever.
+func TestAVanishedRepositoryIsNotWaitingForARelease(t *testing.T) {
+	f := newFixture(t)
+	f.follow(releases())
+	f.publish("101", "v1", "", "bus.zip", "blueprint")
+	if result := f.run(); !result.Changed {
+		t.Fatalf("first check: %+v", result)
+	}
+	f.host.releaseErr = repohost.ErrNoRelease
+	f.host.infoErr = repohost.ErrNotFound
+	f.clock = f.clock.Add(24 * time.Hour)
+	if result := f.run(); result.Status != Failed || result.Changed {
+		t.Errorf("result: %+v", result)
+	}
+	state := f.state()
+	want := "The repository was not found on GitHub. It may be private, renamed or removed. A private repository needs an access token."
+	if state.Status != Failed || state.Message != want || state.Failures != 1 {
+		t.Errorf("state: %+v", state)
+	}
+	// A token the host no longer takes is named as such.
+	f.host.infoErr = repohost.ErrUnauthorized
+	f.clock = f.clock.Add(24 * time.Hour)
+	f.run()
+	if state := f.state(); state.Status != Failed || state.Message != "GitHub did not accept the access token." {
+		t.Errorf("state after a refused token: %+v", state)
+	}
+	// The versions it has stay.
+	if n := len(f.versions()); n != 1 {
+		t.Errorf("%d versions, want 1", n)
+	}
+}
+
 func TestARepositoryWithoutReleases(t *testing.T) {
 	f := newFixture(t)
 	f.follow(releases())

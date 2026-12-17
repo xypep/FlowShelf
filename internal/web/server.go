@@ -196,6 +196,11 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/e/{id}/versions/new", s.handleVersionNew)
 		r.Post("/e/{id}/versions", s.handleVersionCreate)
 		r.Post("/e/{id}/versions/{version}/delete", s.handleVersionDelete)
+		// Sync settings: the handlers check the right on the entry.
+		r.Get("/e/{id}/sync", s.handleEntrySync)
+		r.With(s.rateLimit(s.limits.sync, s.keyByVisitor)).Post("/e/{id}/sync", s.handleEntrySyncSave)
+		r.With(s.rateLimit(s.limits.sync, s.keyByVisitor)).Post("/e/{id}/sync/check", s.handleEntrySyncCheck)
+		r.Post("/e/{id}/sync/stop", s.handleEntrySyncStop)
 		r.Get("/e/{id}/comments/{comment}", s.handleCommentShow)
 		// Writing takes an account: a visitor is turned away before
 		// anything is looked up. What a member may do with which comment
@@ -232,6 +237,8 @@ func (s *Server) Handler() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requirePermission(authz.CreateEntry))
 			r.Get(templates.NewEntryPath, s.handleEntryNew)
+			r.Get(templates.SyncNewPath, s.handleSyncNew)
+			r.With(s.rateLimit(s.limits.sync, s.keyByVisitor)).Post(templates.SyncNewPath, s.handleSyncCreate)
 			r.Post(templates.EntriesPath, s.handleEntryCreate)
 			r.Post(templates.EntryFieldsPath, s.handleEntryFields)
 			r.Post(templates.EntryTagsPath, s.handleEntryTags)
@@ -341,6 +348,7 @@ func (s *Server) page(r *http.Request, title string) templates.Page {
 			CanManageSettings: authz.Can(subject(r), authz.ManageSettings),
 			CanViewStats:      authz.Can(subject(r), authz.ViewInstanceStat),
 			CanCreateEntry:    authz.Can(subject(r), authz.CreateEntry),
+			CanSync:           authz.Can(subject(r), authz.CreateEntry) && authz.CanOn(subject(r), authz.ConfigureSync, subject(r).UserID),
 			CanModerate:       authz.Can(subject(r), authz.ModerateContent),
 			CanSuggest:        authz.Can(subject(r), authz.SuggestCategory),
 		}

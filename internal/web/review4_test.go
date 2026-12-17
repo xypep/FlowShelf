@@ -66,6 +66,10 @@ var pageMatrix = []pageRow{
 	{"/entries/new", "/entries/new", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
 	{"/e/{id}/edit", "/e/1/edit", [6]int{login, denied, denied, ok, ok, ok}, login, "Edit entry"},
 	{"/e/{id}/versions/new", "/e/1/versions/new", [6]int{login, denied, denied, ok, ok, ok}, login, "New version"},
+	// Repository sync: making an entry from a repository like uploading; the
+	// sync of an entry is set up by its owner and by staff.
+	{"/entries/new/repository", "/entries/new/repository", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
+	{"/e/{id}/sync", "/e/1/sync", [6]int{login, denied, denied, ok, ok, ok}, login, "Sync settings"},
 	// A comment is rewritten by its author alone; the one of the fixture is the admin's.
 	{"/e/{id}/comments/{comment}/edit", "/e/1/comments/1/edit", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit comment"},
 	// Reporting: every member, except about their own content.

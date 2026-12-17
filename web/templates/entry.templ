@@ -295,12 +295,22 @@ templ downloadBox(p Page, v EntryView) {
 				@IconSync()
 				<span>{ v.Sync.Line() }</span>
 			</p>
+			if v.Sync.Problem != "" {
+				<p class="sync-problem" role="status"><span class="sync-problem-title">The last check did not work.</span> { v.Sync.Problem }</p>
+			}
 		}
-		if v.CanEdit || v.Verify != nil || v.Pin != nil || v.Hide != nil {
+		if v.CanEdit || v.SyncURL != "" || v.Verify != nil || v.Pin != nil || v.Hide != nil {
 			<div class="download-manage">
 				if v.CanEdit {
 					<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
 					<a class="btn btn-secondary" href={ templ.SafeURL(NewVersionURL(v.ID)) }>Add version</a>
+				}
+				if v.SyncURL != "" {
+					if v.Sync != nil {
+						<a class="btn btn-secondary" href={ templ.SafeURL(v.SyncURL) }>Sync settings</a>
+					} else {
+						<a class="btn btn-secondary" href={ templ.SafeURL(v.SyncURL) }>Sync from repository</a>
+					}
 				}
 				if v.Verify != nil {
 					@switchForm(p, *v.Verify)

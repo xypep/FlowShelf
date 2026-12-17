@@ -82,8 +82,13 @@ func (s *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, "list own entries", err)
 		return
 	}
+	rows := libraryRows(listing)
+	if err := s.addSyncStates(r, rows); err != nil {
+		s.serverError(w, r, "load sync of own entries", err)
+		return
+	}
 	view := templates.LibraryView{
-		Rows:      libraryRows(listing),
+		Rows:      rows,
 		Pager:     pagerOf(listing, templates.LibraryURL(string(state), query)),
 		CanCreate: authz.Can(who, authz.CreateEntry),
 		Owned:     counts.All,
@@ -93,4 +98,31 @@ func (s *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		First:     (listing.Page-1)*listing.PerPage + 1,
 	}
 	s.render(w, r, http.StatusOK, templates.LibraryPage(s.pageWithFlash(w, r, "Library"), view))
+}
+
+// addSyncStates fills in how the repository sync of each row is doing.
+func (s *Server) addSyncStates(r *http.Request, rows []templates.LibraryRow) error {
+	ids := make([]int64, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	states, err := s.sync.StatusOf(r.Context(), ids)
+	if err != nil {
+		return err
+	}
+	paused := false
+	if len(states) > 0 {
+		on, err := s.sync.Enabled(r.Context())
+		if err != nil {
+			return err
+		}
+		paused = !on
+	}
+	for i, row := range rows {
+		rows[i].Sync = templates.SyncOff
+		if status, ok := states[row.ID]; ok {
+			rows[i].Sync = syncStateName(status, paused)
+		}
+	}
+	return nil
 }

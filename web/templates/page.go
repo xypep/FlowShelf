@@ -153,6 +153,8 @@ type Viewer struct {
 	CanViewStats bool
 	// CanCreateEntry shows the library and the "New entry" button.
 	CanCreateEntry bool
+	// CanSync offers to make an entry from a repository.
+	CanSync bool
 	// CanModerate shows the link to the moderation queue; OpenReports
 	// is how much waits there.
 	CanModerate bool

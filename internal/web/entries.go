@@ -639,6 +639,13 @@ func (s *Server) renderEntryPage(w http.ResponseWriter, r *http.Request, status 
 		CanDownload:     entry.CanDownload,
 	}
 	view.Verify, view.Pin = entrySwitches(who, entry)
+	if view.Sync, err = s.entrySyncHint(r, entry); err != nil {
+		s.serverError(w, r, "load sync of entry", err)
+		return
+	}
+	if authz.CanOn(who, authz.ConfigureSync, entry.OwnerID) {
+		view.SyncURL = templates.EntrySyncPath(entry.ID)
+	}
 	view.Hidden, view.OwnHidden = entry.Hidden(), who.SignedIn() && who.UserID == entry.OwnerID
 	// A draft is out of sight anyway.
 	if authz.Can(who, authz.ModerateContent) && (entry.Published() || entry.Hidden()) {

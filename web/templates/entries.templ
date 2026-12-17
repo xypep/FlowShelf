@@ -14,6 +14,9 @@ templ EntryFormPage(p Page, f EntryForm) {
 			<div class="page-head">
 				if f.ID == 0 {
 					<h1>New entry</h1>
+					if p.User != nil && p.User.CanSync {
+						@EntryMethodTabs("upload")
+					}
 				} else {
 					<h1>Edit entry</h1>
 					<a class="btn btn-ghost" href={ templ.SafeURL(EntryURL(f.ID)) }>View entry</a>

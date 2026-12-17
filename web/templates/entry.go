@@ -93,13 +93,22 @@ type EntrySync struct {
 	Repository string
 	// CheckedAt is the time of the last check; 0 before the first one.
 	CheckedAt int64
+	// Paused says sync is switched off for the whole instance.
+	Paused bool
+	// SettingsURL leads to the sync settings; "" for viewers who may not
+	// change them. Problem is why the last check failed, for them alone.
+	SettingsURL string
+	Problem     string
 }
 
 // Line is the hint below the versions: "Synced from GitHub · owner/name ·
 // checked 2 hours ago".
 func (s EntrySync) Line() string {
 	line := "Synced from " + s.Provider + " · " + s.Repository
-	if s.CheckedAt == 0 {
+	switch {
+	case s.Paused:
+		return line + " · paused"
+	case s.CheckedAt == 0:
 		return line + " · not checked yet"
 	}
 	return line + " · checked " + RelativeTime(s.CheckedAt, time.Now())
@@ -148,7 +157,10 @@ type EntryView struct {
 	Versions []EntryVersion
 	// Sync is nil for an entry that is not kept up to date from a
 	// repository.
-	Sync    *EntrySync
+	Sync *EntrySync
+	// SyncURL leads to the sync settings of the entry; "" for viewers who
+	// may not change them.
+	SyncURL string
 	Similar []SimilarEntry
 	// Comments is the thread below the entry.
 	Comments CommentsView
