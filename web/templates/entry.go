@@ -2,6 +2,7 @@ package templates
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -245,21 +246,48 @@ func (v EntryView) Current() *EntryVersion {
 	return &v.Versions[0]
 }
 
-// Download is the file the large button fetches: the file of the current
-// version when it has exactly one. Several files are listed with a button
-// each instead, so the button never promises more than it delivers.
-func (v EntryView) Download() *EntryFile {
-	current := v.Current()
-	if current == nil || len(current.Files) != 1 {
-		return nil
-	}
-	return &current.Files[0]
+// DownloadButton is the large button of the download box.
+type DownloadButton struct {
+	URL   string
+	Label string
+	// Note says what the button fetches: "a.zip · 2 KB".
+	Note string
 }
 
-// HasFiles reports whether any version of the entry has a file.
+// Download is what the large button fetches: the file of the current
+// version when that is all it holds, otherwise everything in it as one ZIP
+// ("Download v2 (ZIP)"). The files stay listed one by one below. nil when
+// there is no version or the current one is empty.
+func (v EntryView) Download() *DownloadButton {
+	current := v.Current()
+	if current == nil || len(current.Files)+len(current.Texts) == 0 {
+		return nil
+	}
+	if len(current.Files) == 1 && len(current.Texts) == 0 {
+		f := current.Files[0]
+		return &DownloadButton{URL: f.URL, Label: "Download " + current.Label, Note: f.ButtonNote()}
+	}
+	size := current.Size
+	var parts []string
+	if len(current.Files) > 0 {
+		parts = append(parts, plural(len(current.Files), "file", "files"))
+	}
+	if len(current.Texts) > 0 {
+		parts = append(parts, plural(len(current.Texts), "text", "texts"))
+	}
+	for _, t := range current.Texts {
+		size += t.Size
+	}
+	parts = append(parts, FormatBytes(size))
+	return &DownloadButton{
+		URL: VersionZipURL(v.ID, current.ID), Label: "Download " + current.Label + " (ZIP)", Note: strings.Join(parts, " · "),
+	}
+}
+
+// HasFiles reports whether any version of the entry has a file or a text.
 func (v EntryView) HasFiles() bool {
 	for _, version := range v.Versions {
-		if len(version.Files) > 0 {
+		if len(version.Files) > 0 || len(version.Texts) > 0 {
 			return true
 		}
 	}

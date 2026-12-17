@@ -29,18 +29,29 @@ func TestEntryPictureURL(t *testing.T) {
 	}
 }
 
-// The large button stands for one file; several files never hide behind it.
+// The large button fetches the one file of the current version, or the
+// whole version as a ZIP when it holds more (7.0c).
 func TestEntryViewDownload(t *testing.T) {
 	one := EntryVersion{Label: "v2", Current: true, Files: []EntryFile{{Name: "a.zip", Size: 2048, URL: "/e/1/files/1/a.zip"}}}
-	two := EntryVersion{Label: "v1", Files: []EntryFile{{Name: "a.zip"}, {Name: "b.zip"}}}
+	two := EntryVersion{ID: 5, Label: "v1", Size: 3072, Files: []EntryFile{{Name: "a.zip"}, {Name: "b.zip"}}}
 	empty := EntryVersion{Label: "v0"}
 
-	if got := (EntryView{Versions: []EntryVersion{one, two}}).Download(); got == nil || got.ButtonNote() != "a.zip · 2 KB" {
+	want := DownloadButton{URL: "/e/1/files/1/a.zip", Label: "Download v2", Note: "a.zip · 2 KB"}
+	if got := (EntryView{ID: 1, Versions: []EntryVersion{one, two}}).Download(); got == nil || *got != want {
 		t.Errorf("one file: download = %+v", got)
 	}
 	two.Current = true
+	want = DownloadButton{URL: "/e/1/versions/5/zip", Label: "Download v1 (ZIP)", Note: "2 files · 3 KB"}
+	if got := (EntryView{ID: 1, Versions: []EntryVersion{two, one}}).Download(); got == nil || *got != want {
+		t.Errorf("several files: download = %+v", got)
+	}
+	texts := EntryVersion{ID: 6, Label: "v3", Current: true, Size: 1024, Files: one.Files, Texts: []EntryTextLink{{Name: "Base", Size: 1024}}}
+	want = DownloadButton{URL: "/e/1/versions/6/zip", Label: "Download v3 (ZIP)", Note: "1 file · 1 text · 2 KB"}
+	if got := (EntryView{ID: 1, Versions: []EntryVersion{texts}}).Download(); got == nil || *got != want {
+		t.Errorf("file and text: download = %+v", got)
+	}
 	for name, view := range map[string]EntryView{
-		"several files": {Versions: []EntryVersion{two, one}}, "no files": {Versions: []EntryVersion{empty}}, "no version": {},
+		"no files": {Versions: []EntryVersion{empty}}, "no version": {},
 	} {
 		if got := view.Download(); got != nil {
 			t.Errorf("%s: download = %+v, want none", name, got)

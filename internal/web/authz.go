@@ -87,11 +87,13 @@ func (s *Server) accessMode() authz.AccessMode {
 // openPaths can be reached without an account in every access mode: they
 // are what a visitor needs to get an account or to sign in.
 var openPaths = map[string]bool{
-	"/healthz":  true,
-	"/setup":    true,
-	"/login":    true,
-	"/logout":   true,
-	"/register": true,
+	"/healthz": true,
+	"/setup":   true,
+	// First run only, like /setup: the handler refuses once an admin exists.
+	"/setup/restore": true,
+	"/login":         true,
+	"/logout":        true,
+	"/register":      true,
 }
 
 func isOpenPath(path string) bool {

@@ -70,6 +70,7 @@ var pageMatrix = []pageRow{
 	// Repository sync: making an entry from a repository like uploading; the
 	// sync of an entry is set up by its owner and by staff.
 	{"/entries/new/repository", "/entries/new/repository", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
+	{"/entries/new/zip", "/entries/new/zip", [6]int{login, denied, ok, ok, ok, ok}, login, "New entry"},
 	{"/e/{id}/sync", "/e/1/sync", [6]int{login, denied, denied, ok, ok, ok}, login, "Sync settings"},
 	// A comment is rewritten by its author alone; the one of the fixture is the admin's.
 	{"/e/{id}/comments/{comment}/edit", "/e/1/comments/1/edit", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit comment"},
@@ -91,6 +92,7 @@ var pageMatrix = []pageRow{
 	{"/settings/fields/{fieldID}", "/settings/fields/1", [6]int{login, denied, denied, denied, denied, ok}, login, "Edit field Platform"},
 	{"/settings/storage", "/settings/storage", [6]int{login, denied, denied, denied, denied, ok}, login, "Storage"},
 	{"/settings/sync", "/settings/sync", [6]int{login, denied, denied, denied, denied, ok}, login, "Sync sources"},
+	{"/settings/export", "/settings/export", [6]int{login, denied, denied, denied, denied, ok}, login, "Export"},
 	// Getting an account: for visitors; who has one is sent home.
 	{"/login", "/login", [6]int{ok, home, home, home, home, home}, ok, "Sign in"},
 	{"/register", "/register", [6]int{denied, home, home, home, home, home}, denied, "Invite link needed"},
@@ -102,15 +104,18 @@ var pageMatrix = []pageRow{
 // Routes that answer GET without being a page: files, pictures, data for
 // scripts, redirects. Each has its own tests.
 var notPages = map[string]string{
-	"/static/*":                     "style sheets and scripts",
-	"/healthz":                      "health check",
-	"/e/{id}/files/{file}/{name}":   "download",
-	"/e/{id}/texts/{text}":          "text content as .txt (download, read by the copy button)",
-	"/e/{id}/images/{image}/{file}": "picture of an entry",
-	"/media/youtube/{file}":         "cached YouTube picture",
-	"/tags/suggest":                 "tag suggestions (fragment)",
-	"/random":                       "redirect to a random entry",
-	"/e/{id}/comments/{comment}":    "redirect to a comment on the page of its entry (the comment alone for HTMX)",
+	"/static/*":                        "style sheets and scripts",
+	"/healthz":                         "health check",
+	"/e/{id}/files/{file}/{name}":      "download",
+	"/e/{id}/texts/{text}":             "text content as .txt (download, read by the copy button)",
+	"/e/{id}/images/{image}/{file}":    "picture of an entry",
+	"/media/youtube/{file}":            "cached YouTube picture",
+	"/tags/suggest":                    "tag suggestions (fragment)",
+	"/random":                          "redirect to a random entry",
+	"/e/{id}/comments/{comment}":       "redirect to a comment on the page of its entry (the comment alone for HTMX)",
+	"/e/{id}/export":                   "entry export as ZIP (transfer_test.go)",
+	"/e/{id}/versions/{version}/zip":   "all files of a version as one ZIP (transfer_test.go)",
+	"/settings/categories/{id}/export": "category export as ZIP (transfer_test.go)",
 }
 
 // reviewInstance sets up what pageMatrix expects and signs everybody in.

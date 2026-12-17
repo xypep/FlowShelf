@@ -207,37 +207,37 @@ func TestFavoriteButton(t *testing.T) {
 	if s.favoritesOf("vera") != "" || s.favoritesOf("mona") != num(s.open) {
 		t.Errorf("stored: vera %q, mona %q", s.favoritesOf("vera"), s.favoritesOf("mona"))
 	}
-	// A button that carries its word keeps it.
-	body = s.as("vera").post(target, url.Values{"on": {"1"}, "labelled": {"1"}}, htmx...).Body.String()
-	if b := tagWith(body, `id="favorite-button"`); strings.Contains(b["class"], "btn-icon") || !strings.Contains(body, `<span>Favorite</span>`) || !strings.Contains(body, `name="labelled" value="1"`) {
-		t.Errorf("labelled button = %s", body)
+	// The button keeps its name in aria-label in every state (7.0c).
+	body = s.as("vera").post(target, url.Values{"on": {"1"}}, htmx...).Body.String()
+	if b := tagWith(body, `id="favorite-button"`); !strings.Contains(b["class"], "btn-icon") || b["aria-label"] != "Favorite" || b["aria-pressed"] != "true" {
+		t.Errorf("button after marking = %s", body)
 	}
 }
 
-// Without its single download the entry shows both buttons with words.
-func TestKeepButtonsCarryWordsWithoutADownload(t *testing.T) {
+// Favourite and collection are always icon buttons that carry their
+// names in aria-label (7.0c): beside the download and without one.
+func TestKeepButtonsAreNamedIcons(t *testing.T) {
 	s := newShelf(t)
-	page := entryArticle(s.page("vera", entryURL(s.open, ""))) // no files
-	if b := tagWith(page, `id="favorite-button"`); strings.Contains(b["class"], "btn-icon") {
-		t.Errorf("favourite button = %v, want words", b)
-	}
-	for _, want := range []string{`<span>Favorite</span>`, `<span>Add to collection</span>`, `<details class="collect collect-labelled">`} {
-		if !strings.Contains(page, want) {
-			t.Errorf("entry without files lacks %q", want)
-		}
-	}
-	// Beside the download they are icons that keep their names.
 	games := int64(1)
 	withFile := entryWithFile(t, s.as("ulli"), s.srv, games, "Castle", "public", "publish", true, "castle.txt", "walls")
-	page = entryArticle(s.page("vera", entryURL(withFile.entry, "")))
-	if b := tagWith(page, `id="favorite-button"`); !strings.Contains(b["class"], "btn-icon") {
-		t.Errorf("favourite button beside the download = %v", b)
-	}
-	for _, want := range []string{`<span class="visually-hidden">Favorite</span>`, `<span class="visually-hidden">Add to collection</span>`, `<details class="collect">`, `<div class="download-row">`} {
-		if !strings.Contains(page, want) {
-			t.Errorf("entry with a download lacks %q", want)
+	for name, entryID := range map[string]int64{"without files": s.open, "with a download": withFile.entry} {
+		page := entryArticle(s.page("vera", entryURL(entryID, "")))
+		if b := tagWith(page, `id="favorite-button"`); !strings.Contains(b["class"], "btn-icon") || b["aria-label"] != "Favorite" {
+			t.Errorf("%s: favourite button = %v", name, b)
+		}
+		if b := tagWith(page, `title="Add to collection"`); !strings.Contains(b["class"], "btn-icon") || b["aria-label"] != "Add to collection" {
+			t.Errorf("%s: collection button = %v", name, b)
+		}
+		for _, want := range []string{`<details class="collect">`, `<div class="download-row">`} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s: entry lacks %q", name, want)
+			}
+		}
+		if strings.Contains(page, "<span>Favorite</span>") || strings.Contains(page, "<span>Add to collection</span>") {
+			t.Errorf("%s: a button shows its word", name)
 		}
 	}
+	page := entryArticle(s.page("vera", entryURL(withFile.entry, "")))
 	if len(primaryButtons(page)) != 1 {
 		t.Errorf("primary buttons = %v, want the download alone", primaryButtons(page))
 	}
@@ -370,7 +370,7 @@ func TestCollectMenuStartsACollection(t *testing.T) {
 			t.Errorf("menu lacks %q", want)
 		}
 	}
-	if strings.Contains(page, `<details class="collect collect-labelled" open`) {
+	if strings.Contains(page, `<details class="collect" open`) {
 		t.Error("the menu starts unfolded")
 	}
 
@@ -415,7 +415,7 @@ func TestCollectMenuStartsACollection(t *testing.T) {
 	rec = s.as("vera").post("/collections", url.Values{"name": {""}, "entry": {num(s.gold)}, "from": {"entry"}})
 	body = rec.Body.String()
 	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(body, "<h1>Gold Farm</h1>") ||
-		!strings.Contains(body, `<details class="collect collect-labelled" open>`) || !strings.Contains(body, "Give the collection a name.") {
+		!strings.Contains(body, `<details class="collect" open>`) || !strings.Contains(body, "Give the collection a name.") {
 		t.Errorf("empty name without scripts = %d", rec.Code)
 	}
 	if s.names() != "vera/Watch later/0" {

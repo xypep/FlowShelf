@@ -5,6 +5,10 @@ type SetupForm struct {
 	Username string
 	Email    string
 	Errors   map[string]string
+	// RestoreError is why an instance export could not be restored;
+	// RestoreMaxBytes the largest file the restore form takes.
+	RestoreError    string
+	RestoreMaxBytes int64
 }
 
 // SetupPage is shown until the first admin account exists.
@@ -28,6 +32,7 @@ templ SetupPage(p Page, f SetupForm) {
 					Autocomplete: "new-password", Required: true})
 				<button class="btn btn-primary btn-block" type="submit">Create admin account</button>
 			</form>
+			@restorePanel(p, f.RestoreError, f.RestoreMaxBytes)
 		</div>
 	}
 }

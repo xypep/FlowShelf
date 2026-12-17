@@ -1,0 +1,180 @@
+package templates
+
+// EntryImportPage is the "From ZIP" tab of the new-entry page: it takes an
+// entry exported from FlowShelf and files it in a category.
+templ EntryImportPage(p Page, f EntryImportForm) {
+	@Layout(p) {
+		<div class="entry-edit stack">
+			<div class="page-head">
+				<h1>New entry</h1>
+				@EntryMethodTabs("zip")
+			</div>
+			if len(f.Categories) == 0 {
+				<section class="panel empty">
+					<h2>No categories yet</h2>
+					<p>Every entry is filed in a category. An admin has to set them up first.</p>
+					<p><a class="btn btn-secondary" href="/">Back to home</a></p>
+				</section>
+			} else {
+				<form class="panel form" method="post" action={ templ.SafeURL(EntryImportPath) } enctype="multipart/form-data" hx-boost="false">
+					@CSRFField(p)
+					<div class="panel-head">
+						<h2 class="panel-title">Import an entry</h2>
+						<p class="panel-desc">Takes the ZIP file from “Export as ZIP” on an entry, from this or another FlowShelf. The entry comes with its versions, files, texts, pictures and details, and belongs to you.</p>
+					</div>
+					<div class={ "field", templ.KV("has-error", f.Errors["category"] != "") }>
+						<label for="import-category">Category</label>
+						<select class="select" id="import-category" name="category" required { invalid(f.Errors["category"] != "")... }>
+							if f.CategoryID == 0 {
+								<option value="" selected>Choose a category</option>
+							}
+							for _, opt := range f.Categories {
+								<option value={ categoryValue(opt.ID) } selected?={ opt.ID == f.CategoryID }>{ opt.Label }</option>
+							}
+						</select>
+						if f.Errors["category"] != "" {
+							<span class="field-error">{ f.Errors["category"] }</span>
+						}
+					</div>
+					@zipInput("import-file", f.Errors["file"], ImportHint(f.MaxBytes))
+					<div class="actions">
+						<button class="btn btn-primary" type="submit">Import entry</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// zipInput is the file field of an import form. It comes last in its form:
+// the server reads the fields before it while the file streams in.
+templ zipInput(id string, problem string, hint string) {
+	<div class={ "field", templ.KV("has-error", problem != "") }>
+		<label for={ id }>ZIP file</label>
+		<input
+			class="input"
+			type="file"
+			id={ id }
+			name="file"
+			accept=".zip,application/zip"
+			required
+			if problem != "" {
+				aria-invalid="true"
+				aria-describedby={ id + "-error" }
+			} else {
+				aria-describedby={ id + "-hint" }
+			}
+		/>
+		if problem != "" {
+			<span class="field-error" id={ id + "-error" }>{ problem }</span>
+		} else {
+			<span class="hint" id={ id + "-hint" }>{ hint }</span>
+		}
+	</div>
+}
+
+// ImportResultPage tells what an import did when it is more than "done":
+// the notes about what did not come along, or why nothing was imported.
+templ ImportResultPage(p Page, r ImportResult) {
+	@Layout(p) {
+		<div class="narrow stack">
+			<div class="stack-sm">
+				<h1>{ r.Heading }</h1>
+				if r.Lead != "" {
+					<p class="muted">{ r.Lead }</p>
+				}
+			</div>
+			if r.Problem != "" {
+				@Notice("danger", "Nothing was imported", r.Problem)
+			}
+			if len(r.Notes) > 0 {
+				<section class="panel" aria-labelledby="notes-h">
+					<h2 class="panel-title" id="notes-h">Not everything came along</h2>
+					<ul class="import-notes">
+						for _, note := range r.Notes {
+							<li>{ note }</li>
+						}
+					</ul>
+				</section>
+			}
+			<div class="actions">
+				if r.Back != "" {
+					<a class="btn btn-secondary" href={ templ.SafeURL(r.BackURL) }>{ r.Back }</a>
+				}
+				if r.Primary != "" {
+					<a class="btn btn-primary" href={ templ.SafeURL(r.PrimaryURL) }>{ r.Primary }</a>
+				}
+			</div>
+		</div>
+	}
+}
+
+// categoryImportPanel takes a category export on the categories page.
+templ categoryImportPanel(p Page, parents []CategoryOption, maxBytes int64) {
+	<section class="panel" aria-labelledby="import-h">
+		<details class="disclosure">
+			<summary class="btn btn-secondary">Import category</summary>
+			<form class="form" method="post" action={ templ.SafeURL(CategoryImportPath) } enctype="multipart/form-data" hx-boost="false">
+				@CSRFField(p)
+				<h2 class="panel-title" id="import-h">Import a category</h2>
+				<p class="panel-desc">Takes the ZIP file from “Export as ZIP” of a category. It comes with its subcategories, fields and entries; the entries belong to you.</p>
+				<div class="field">
+					<label for="import-parent">Place it under</label>
+					<select class="select" id="import-parent" name="parent">
+						<option value="">Top level</option>
+						for _, opt := range parents {
+							<option value={ categoryValue(opt.ID) }>{ opt.Label }</option>
+						}
+					</select>
+				</div>
+				@zipInput("import-category-file", "", ImportHint(maxBytes))
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Import category</button>
+				</div>
+			</form>
+		</details>
+	</section>
+}
+
+// InstanceExportPage offers the confidential export of the whole instance.
+templ InstanceExportPage(p Page, problem string) {
+	@SettingsLayout(p, "export", "Export") {
+		@instanceExportPanel(p, problem)
+	}
+}
+
+templ instanceExportPanel(p Page, problem string) {
+	<section class="panel" aria-labelledby="export-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="export-h">Export instance</h2>
+			<p class="panel-desc">One ZIP file with everything: entries, files, categories, settings and every account with its password hash. Restore it on a new FlowShelf to move or rebuild this one.</p>
+		</div>
+		@Notice("warning", "The file is confidential", "Anyone who has it can try to guess passwords from it. Keep it like the server itself and delete copies you no longer need.")
+		<form class="form" method="post" action={ templ.SafeURL(InstanceExportPath) } hx-boost="false">
+			@CSRFField(p)
+			@Field(FieldProps{Label: "Your password", Name: "password", Type: "password", Error: problem,
+				Hint: "Asked again because the file holds every account.", Autocomplete: "current-password", Required: true})
+			<div class="actions">
+				<button class="btn btn-primary" type="submit">Download instance export</button>
+			</div>
+		</form>
+	</section>
+}
+
+// restorePanel restores an instance export on the setup page.
+templ restorePanel(p Page, problem string, maxBytes int64) {
+	<section class="panel" aria-labelledby="restore-h">
+		<details class="disclosure" open?={ problem != "" }>
+			<summary class="btn btn-secondary btn-block">Restore from an export</summary>
+			<form class="form" method="post" action={ templ.SafeURL(SetupRestorePath) } enctype="multipart/form-data" hx-boost="false">
+				@CSRFField(p)
+				<h2 class="panel-title" id="restore-h">Restore an instance</h2>
+				<p class="panel-desc">Takes the file from “Export instance” and brings back everything, accounts included. Sign in with an account of the old instance afterwards.</p>
+				@zipInput("restore-file", problem, "Up to "+FormatBytes(maxBytes)+". Larger exports: run “flowshelf restore <file>” on the server.")
+				<div class="actions">
+					<button class="btn btn-secondary" type="submit">Restore instance</button>
+				</div>
+			</form>
+		</details>
+	</section>
+}

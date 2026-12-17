@@ -78,6 +78,8 @@ func TestEveryWritingRouteNeedsTheCSRFToken(t *testing.T) {
 func TestWritingRoutesAreClosedToVisitors(t *testing.T) {
 	open := map[string]bool{
 		"POST /login": true, "POST /logout": true, "POST /register": true, "POST /setup": true,
+		// Like the setup form, first run only (404 once an admin exists).
+		"POST /setup/restore": true,
 	}
 	for _, mode := range []string{"private", "public"} {
 		srv := newTestServer(t)

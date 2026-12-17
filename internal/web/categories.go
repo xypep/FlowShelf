@@ -199,6 +199,8 @@ func (s *Server) renderCategoriesAdmin(w http.ResponseWriter, r *http.Request, s
 		Parents: parentOptions(tree, nil),
 		Roles:   roles,
 		Form:    form,
+
+		ImportMaxBytes: s.cfg.UploadMaxBytes,
 	}
 	s.render(w, r, status, templates.CategoriesAdminPage(s.pageWithFlash(w, r, "Categories"), data))
 }

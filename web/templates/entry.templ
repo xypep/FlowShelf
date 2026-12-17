@@ -239,17 +239,15 @@ templ downloadBox(p Page, v EntryView) {
 				<div class="download-row">
 					<a class="btn btn-primary btn-lg btn-block" href={ templ.SafeURL(v.Download().URL) } hx-boost="false" rel="nofollow" download>
 						@IconDownload()
-						Download { v.Current().Label }
+						{ v.Download().Label }
 					</a>
-					if v.Keep != nil {
-						@entryKeep(p, *v.Keep, false)
-					}
+					@downloadIcons(p, v)
 				</div>
-				<p class="download-note num">{ v.Download().ButtonNote() }</p>
+				<p class="download-note num">{ v.Download().Note }</p>
 			</div>
-		} else if v.Keep != nil {
+		} else if v.Keep != nil || v.CanDownload {
 			<div class="download-row">
-				@entryKeep(p, *v.Keep, true)
+				@downloadIcons(p, v)
 			</div>
 		}
 		if len(v.Versions) > 0 {
@@ -335,4 +333,31 @@ templ downloadBox(p Page, v EntryView) {
 			</p>
 		}
 	</section>
+}
+
+// downloadIcons sit beside the large button: favourite, collection and
+// the export of the entry in the native format (for whoever may download).
+templ downloadIcons(p Page, v EntryView) {
+	<div class="download-icons">
+		@downloadIconButtons(p, v)
+	</div>
+}
+
+templ downloadIconButtons(p Page, v EntryView) {
+	if v.Keep != nil {
+		@entryKeep(p, *v.Keep)
+	}
+	if v.CanDownload {
+		<a
+			class="btn btn-secondary btn-lg btn-icon"
+			href={ templ.SafeURL(EntryExportURL(v.ID)) }
+			hx-boost="false"
+			rel="nofollow"
+			download
+			title="Export as ZIP (to import into FlowShelf)"
+			aria-label="Export as ZIP"
+		>
+			@IconExport()
+		</a>
+	}
 }

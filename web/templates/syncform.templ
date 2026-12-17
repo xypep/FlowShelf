@@ -17,6 +17,13 @@ templ EntryMethodTabs(current string) {
 				aria-current="page"
 			}
 		>From repository</a>
+		<a
+			class="segment"
+			href={ templ.SafeURL(EntryImportPath) }
+			if current == "zip" {
+				aria-current="page"
+			}
+		>From ZIP</a>
 	</nav>
 }
 

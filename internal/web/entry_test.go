@@ -1,8 +1,11 @@
 package web
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/xypep/flowshelf/internal/entries"
 	"github.com/xypep/flowshelf/internal/store"
+	"github.com/xypep/flowshelf/web/templates"
 )
 
 // statsOf reads the figures of the download box: "Views=2,Downloads=0,Created=…".
@@ -84,8 +88,13 @@ func TestEntryPageDownloadBox(t *testing.T) {
 	if !strings.Contains(buttons[0], " download") || !strings.Contains(buttons[0], `hx-boost="false"`) || !strings.Contains(page, "Download v1") {
 		t.Errorf("download button = %s", buttons[0])
 	}
+	// Beside it: the export in the native format, as an icon with its name.
+	if export := tagWith(page, `href="`+templates.EntryExportURL(f.entry)+`"`); export["aria-label"] != "Export as ZIP" ||
+		!strings.Contains(export["class"], "btn-icon") || export["hx-boost"] != "false" {
+		t.Errorf("export button = %v", export)
+	}
 	// Nothing is offered that does not exist yet.
-	for _, bad := range []string{"Export as ZIP", "Synced from", "Similar entries", `id="gallery"`} {
+	for _, bad := range []string{"Synced from", "Similar entries", `id="gallery"`} {
 		if strings.Contains(entryArticle(page), bad) {
 			t.Errorf("entry page shows %q", bad)
 		}
@@ -126,8 +135,9 @@ func TestEntryPageDownloadBox(t *testing.T) {
 	}
 }
 
-// Several files cannot hide behind one button: they are listed, each with
-// its own download. A version with one file gets the large button back.
+// Several files are fetched together with the large button as one ZIP
+// (7.0c) and stay listed below, each with its own download. A version with
+// one file gets that file behind the button.
 func TestEntryPageVersions(t *testing.T) {
 	srv := newTestServer(t)
 	cast(t, srv)
@@ -147,8 +157,27 @@ func TestEntryPageVersions(t *testing.T) {
 
 	reader := signedIn(t, srv, "vera")
 	page := reader.get(entryURL(id, "")).Body.String()
-	if buttons := primaryButtons(page); len(buttons) != 0 {
-		t.Errorf("two files, but one large button: %v", buttons)
+	first := versionsOf(t, srv, id)[0]
+	zipURL := templates.VersionZipURL(id, first.ID)
+	if buttons := primaryButtons(page); len(buttons) != 1 || attrs(buttons[0])["href"] != zipURL ||
+		!strings.Contains(page, "Download v1.0 (ZIP)") || !strings.Contains(page, `<p class="download-note num">2 files · 12 B</p>`) {
+		t.Errorf("two files: large button = %v", buttons)
+	}
+	rec := reader.get(zipURL)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/zip" ||
+		rec.Header().Get("Content-Disposition") != `attachment; filename=castle-v1.0.zip` {
+		t.Fatalf("version zip = %d %v", rec.Code, rec.Header())
+	}
+	if got := zipContents(t, rec.Body.Bytes()); got != "castle.schem=walls readme.txt=read me" {
+		t.Errorf("version zip holds %q", got)
+	}
+	if stats := statsOf(reader.get(entryURL(id, "")).Body.String()); stats["Downloads"] != "1" {
+		t.Errorf("figures after the zip = %v, want one download", stats)
+	}
+	for _, file := range versionsOf(t, srv, id)[0].Files {
+		if file.Downloads != 1 {
+			t.Errorf("%s counted %d downloads, want 1", file.Name, file.Downloads)
+		}
 	}
 	if !strings.Contains(page, `<details class="disclosure version-fold version-current" open>`) {
 		t.Error("the current version with several files should start unfolded")
@@ -486,4 +515,24 @@ func TestEntryPageLoadsNothingForeign(t *testing.T) {
 			}
 		}
 	}
+}
+
+// zipContents lists the members of a ZIP as "name=content", in order.
+func zipContents(t *testing.T, data []byte) string {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("not a zip: %v", err)
+	}
+	var parts []string
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, _ := io.ReadAll(rc)
+		rc.Close()
+		parts = append(parts, f.Name+"="+string(content))
+	}
+	return strings.Join(parts, " ")
 }

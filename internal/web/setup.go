@@ -46,7 +46,7 @@ func (s *Server) setupGate(next http.Handler) http.Handler {
 			s.serverError(w, r, "check setup state", err)
 			return
 		}
-		if !done && r.URL.Path != "/setup" {
+		if !done && r.URL.Path != "/setup" && r.URL.Path != templates.SetupRestorePath {
 			http.Redirect(w, r, "/setup", http.StatusSeeOther)
 			return
 		}
@@ -62,7 +62,7 @@ func (s *Server) handleSetupForm(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound)
 		return
 	}
-	s.render(w, r, http.StatusOK, templates.SetupPage(s.page(r, "Set up"), templates.SetupForm{}))
+	s.render(w, r, http.StatusOK, templates.SetupPage(s.page(r, "Set up"), templates.SetupForm{RestoreMaxBytes: s.cfg.UploadMaxBytes}))
 }
 
 func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
@@ -74,8 +74,9 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := templates.SetupForm{
-		Username: r.PostFormValue("username"),
-		Email:    r.PostFormValue("email"),
+		Username:        r.PostFormValue("username"),
+		Email:           r.PostFormValue("email"),
+		RestoreMaxBytes: s.cfg.UploadMaxBytes,
 	}
 	password := r.PostFormValue("password")
 	if password != r.PostFormValue("password_confirm") {

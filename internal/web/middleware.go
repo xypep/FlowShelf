@@ -102,10 +102,14 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 const maxFormBytes = 1 << 20
 
 // limitBody rejects request bodies larger than limit bytes.
-func limitBody(limit int64) func(http.Handler) http.Handler {
+func limitBody(limit, streamed int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !isUploadData(r) {
+			switch {
+			case isUploadData(r):
+			case isStreamedForm(r):
+				r.Body = http.MaxBytesReader(w, r.Body, streamed)
+			default:
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
 			next.ServeHTTP(w, r)

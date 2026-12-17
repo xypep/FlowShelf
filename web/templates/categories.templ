@@ -10,6 +10,7 @@ templ SettingsNav(active string) {
 		@settingsTab("/settings/categories", "Categories & fields", active == "categories")
 		@settingsTab(StorageAdminPath, "Storage", active == "storage")
 		@settingsTab(SyncAdminPath, "Sync sources", active == "sync")
+		@settingsTab(InstanceExportPath, "Export", active == "export")
 	</nav>
 }
 
@@ -83,6 +84,8 @@ type CategoriesAdmin struct {
 	Parents []CategoryOption
 	Roles   []RoleOption
 	Form    CategoryForm
+	// ImportMaxBytes is the largest export the import form takes.
+	ImportMaxBytes int64
 }
 
 // CategoryEdit is the data of the edit page of one category.
@@ -144,6 +147,7 @@ templ CategoriesAdminPage(p Page, d CategoriesAdmin) {
 				</div>
 			</form>
 		</section>
+		@categoryImportPanel(p, d.Parents, d.ImportMaxBytes)
 	}
 }
 
@@ -304,7 +308,10 @@ templ CategoryEditPage(p Page, d CategoryEdit) {
 		<section class="panel" aria-labelledby="edit-h">
 			<div class="panel-split">
 				<h2 class="panel-title" id="edit-h">Details</h2>
-				<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(d.URL) }>View category</a>
+				<div class="panel-links">
+					<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(CategoryExportURL(d.Form.ID)) } hx-boost="false" download>Export as ZIP</a>
+					<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(d.URL) }>View category</a>
+				</div>
 			</div>
 			<form class="form" method="post" action={ categoryAction(d.Form.ID, "") }>
 				@CSRFField(p)

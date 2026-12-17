@@ -63,7 +63,9 @@ func (s *Server) csrfProtect(next http.Handler) http.Handler {
 		r = r.WithContext(context.WithValue(r.Context(), csrfTokenKey, auth.CSRFToken(s.cfg.SecretKey, secret)))
 
 		if isStateChanging(r.Method) {
-			if !hadCookie || !sameOrigin(r) || !auth.CheckCSRFToken(s.cfg.SecretKey, secret, submittedCSRFToken(r)) {
+			var token string
+			token, r = submittedCSRFToken(r)
+			if !hadCookie || !sameOrigin(r) || !auth.CheckCSRFToken(s.cfg.SecretKey, secret, token) {
 				s.renderError(w, r, http.StatusForbidden)
 				return
 			}
@@ -81,12 +83,16 @@ func isStateChanging(method string) bool {
 }
 
 // submittedCSRFToken reads the token from the header (HTMX, fetch) or the
-// form field (plain forms).
-func submittedCSRFToken(r *http.Request) string {
+// form field (plain forms). A form that streams a file has it as its first
+// part; the request that comes back carries the opened form along.
+func submittedCSRFToken(r *http.Request) (string, *http.Request) {
 	if token := r.Header.Get(csrfHeader); token != "" {
-		return token
+		return token, r
 	}
-	return r.PostFormValue(csrfField)
+	if isStreamedForm(r) {
+		return streamedToken(r)
+	}
+	return r.PostFormValue(csrfField), r
 }
 
 // sameOrigin is a second line of defence: browsers send Origin on

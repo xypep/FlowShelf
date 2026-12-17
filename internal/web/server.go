@@ -36,11 +36,13 @@ import (
 	"github.com/xypep/flowshelf/internal/store"
 	"github.com/xypep/flowshelf/internal/suggestions"
 	"github.com/xypep/flowshelf/internal/tags"
+	"github.com/xypep/flowshelf/internal/transfer"
 	"github.com/xypep/flowshelf/internal/uploads"
 	"github.com/xypep/flowshelf/internal/users"
 	"github.com/xypep/flowshelf/internal/version"
 	"github.com/xypep/flowshelf/internal/visits"
 	"github.com/xypep/flowshelf/internal/youtube"
+	"github.com/xypep/flowshelf/migrations"
 	"github.com/xypep/flowshelf/web/static"
 	"github.com/xypep/flowshelf/web/templates"
 )
@@ -64,6 +66,8 @@ type Server struct {
 	favorites    *favorites.Service
 	collections  *collections.Service
 	sync         *reposync.Service
+	transfer     *transfer.Service
+	instance     *transfer.Instance
 	files        *storage.Store
 	uploads      *uploads.Service
 	images       *images.Service
@@ -102,6 +106,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 	imageService := images.New(filepath.Join(cfg.DataDir, "cache", "images"))
 	uploadService.AcceptPictures(imageService)
 	commentService := comments.NewService(conn, entryService)
+	fieldService := fields.NewService(conn)
 	return &Server{
 		cfg:          cfg,
 		db:           conn,
@@ -110,7 +115,7 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		sessions:     auth.NewSessions(conn, cfg.SessionTTL),
 		registration: registration.NewService(conn, userService, cfg.Registration),
 		categories:   categoryService,
-		fields:       fields.NewService(conn),
+		fields:       fieldService,
 		tags:         tags.NewService(conn),
 		entries:      entryService,
 		stats:        stats.NewService(conn),
@@ -122,6 +127,8 @@ func New(cfg config.Config, conn *sql.DB, logger *slog.Logger) *Server {
 		sync: reposync.NewService(conn, entryService, uploadService, files, reposync.Options{
 			UserAgent: "FlowShelf/" + version.Version, Secret: []byte(cfg.SecretKey), Enabled: cfg.SyncEnabled,
 		}),
+		transfer:  transfer.NewService(conn, entryService, categoryService, fieldService, uploadService, files),
+		instance:  transfer.NewInstance(conn, files, migrations.FS),
 		syncNudge: make(chan struct{}, 1),
 		files:     files,
 		uploads:   uploadService,
@@ -154,7 +161,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(s.recoverer)
 	r.Use(s.requestLogger)
 	r.Use(s.securityHeaders)
-	r.Use(limitBody(maxFormBytes))
+	r.Use(limitBody(maxFormBytes, s.cfg.UploadMaxBytes+maxFormBytes))
 	r.Use(s.csrfProtect)
 	r.Use(s.loadSession)
 	r.Use(s.setupGate)
@@ -170,6 +177,13 @@ func (s *Server) Handler() http.Handler {
 	// are, so that requests for parts of them (Range) work.
 	r.Get(templates.EntryFileRoute, s.handleDownload)
 	r.Head(templates.EntryFileRoute, s.handleDownload)
+	// Archives are made while they are sent; like files they stay out of
+	// the compressed group.
+	r.Get("/e/{id}/export", s.handleEntryExport)
+	r.Get("/e/{id}/versions/{version}/zip", s.handleVersionZip)
+	r.With(s.requirePermission(authz.ManageCategories)).Get("/settings/categories/{id}/export", s.handleCategoryExport)
+	r.With(s.requirePermission(authz.ManageSettings), s.rateLimit(s.limits.loginAccount, s.keyByVisitor)).
+		Post(templates.InstanceExportPath, s.handleInstanceExport)
 
 	r.Group(func(r chi.Router) {
 		r.Use(newCompressor().Handler)
@@ -179,6 +193,7 @@ func (s *Server) Handler() http.Handler {
 
 		r.Get("/setup", s.handleSetupForm)
 		r.Post("/setup", s.handleSetupSubmit)
+		r.Post(templates.SetupRestorePath, s.handleSetupRestore)
 		r.Get("/login", s.handleLoginForm)
 		r.Post("/login", s.handleLoginSubmit)
 		r.Post(templates.LogoutPath, s.handleLogout)
@@ -240,6 +255,8 @@ func (s *Server) Handler() http.Handler {
 			r.Use(s.requirePermission(authz.CreateEntry))
 			r.Get(templates.NewEntryPath, s.handleEntryNew)
 			r.Get(templates.SyncNewPath, s.handleSyncNew)
+			r.Get(templates.EntryImportPath, s.handleEntryImportForm)
+			r.With(s.rateLimit(s.limits.uploads, s.keyByVisitor)).Post(templates.EntryImportPath, s.handleEntryImport)
 			r.With(s.rateLimit(s.limits.sync, s.keyByVisitor)).Post(templates.SyncNewPath, s.handleSyncCreate)
 			r.Post(templates.EntriesPath, s.handleEntryCreate)
 			r.Post(templates.EntryFieldsPath, s.handleEntryFields)
@@ -308,6 +325,7 @@ func (s *Server) Handler() http.Handler {
 			r.Post(templates.StorageTypesPath, s.handleStorageTypes)
 			r.With(s.requirePermission(authz.ManageRoles)).Post(templates.StorageQuotasPath, s.handleStorageQuotas)
 			r.Get(templates.SyncAdminPath, s.handleSyncAdmin)
+			r.Get(templates.InstanceExportPath, s.handleInstanceExportPage)
 			r.Post(templates.SyncSwitchPath, s.handleSyncSwitch)
 			r.Post(templates.SyncSourcesPath, s.handleSyncSourceAdd)
 			r.Post(templates.SyncSourcesPath+"/{id}/delete", s.handleSyncSourceRemove)
@@ -317,6 +335,7 @@ func (s *Server) Handler() http.Handler {
 			r.Use(s.requirePermission(authz.ManageCategories))
 			r.Get("/settings/categories", s.handleCategoriesAdmin)
 			r.Post("/settings/categories", s.handleCategoryCreate)
+			r.Post(templates.CategoryImportPath, s.handleCategoryImport)
 			r.Get("/settings/categories/{id}", s.handleCategoryEdit)
 			r.Post("/settings/categories/{id}", s.handleCategoryUpdate)
 			r.Post("/settings/categories/{id}/up", s.handleCategoryShift(-1))

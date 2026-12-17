@@ -80,8 +80,7 @@ func (s *Server) handleFavoriteSet(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, "count favourites", err)
 		return
 	}
-	labelled := r.PostFormValue("labelled") == "1"
-	s.render(w, r, http.StatusOK, templates.FavoriteChanged(s.page(r, ""), entryID, on, labelled, total))
+	s.render(w, r, http.StatusOK, templates.FavoriteChanged(s.page(r, ""), entryID, on, total))
 }
 
 // keptCards turns entries someone picked into cards. Under the title

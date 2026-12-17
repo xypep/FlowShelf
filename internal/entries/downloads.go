@@ -64,3 +64,23 @@ func (s *Service) CountDownload(ctx context.Context, entryID, fileID int64) erro
 		return nil
 	})
 }
+
+// CountVersionDownload notes that a version was fetched as one ZIP: once
+// on the entry and the day, and once on every file in it. The caller has
+// checked the right to download.
+func (s *Service) CountVersionDownload(ctx context.Context, entryID, versionID int64) error {
+	return db.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		q := s.q.WithTx(tx)
+		if _, err := q.CountVersionFileDownloads(ctx, store.CountVersionFileDownloadsParams{VersionID: versionID, EntryID: entryID}); err != nil {
+			return fmt.Errorf("count file downloads: %w", err)
+		}
+		if err := q.CountEntryDownload(ctx, entryID); err != nil {
+			return fmt.Errorf("count entry download: %w", err)
+		}
+		day := s.now().UTC().Format(dayLayout)
+		if err := q.CountDailyDownload(ctx, store.CountDailyDownloadParams{EntryID: entryID, Day: day}); err != nil {
+			return fmt.Errorf("count download of the day: %w", err)
+		}
+		return nil
+	})
+}

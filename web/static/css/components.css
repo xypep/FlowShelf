@@ -1551,14 +1551,13 @@ mark {
 
 /* ---------- Keeping entries: favourite and collection ---------- */
 
-/* The download with the two buttons beside it. Without a single download
-   they share the row and carry their words. */
+/* The download with the icon buttons beside it (favourite, collection,
+   export). Where the row is too narrow for the button's words, the icons
+   move together to a line of their own below it. */
 .download-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.download-row > .btn-block { flex: 1 1 0; width: auto; min-width: 0; }
+.download-row > .btn-block { flex: 1 1 10rem; width: auto; min-width: 0; }
+.download-icons { display: flex; flex: 0 0 auto; gap: var(--space-2); }
 .favorite { display: flex; }
-/* Side by side while both words fit, one below the other on a phone. */
-.favorite:has(.btn:not(.btn-icon)), .collect-labelled { flex: 1 1 170px; min-width: 0; }
-.favorite .btn:not(.btn-icon), .collect-labelled > summary { width: 100%; }
 .stat-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 [aria-pressed="true"] > .icon-heart { fill: currentColor; }
 /* The heart answers at once; the server confirms a moment later. */
@@ -2069,3 +2068,20 @@ mark {
 .text-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .text-actions .btn { flex: 1 1 12rem; }
 .text-note { margin: 0; font-size: var(--fs-sm); color: var(--text-subtle); }
+
+/* ---------- Export and import ---------- */
+.panel-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.input[type="file"] { padding: var(--space-2); border-style: dashed; background: var(--surface-sunk); }
+.input[type="file"]::file-selector-button {
+  min-height: 36px;
+  margin-right: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-item);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.import-notes { display: grid; gap: var(--space-2); padding-left: var(--space-5); }

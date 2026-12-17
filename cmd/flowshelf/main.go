@@ -4,6 +4,7 @@
 //
 //	flowshelf [-config file]        start the server
 //	flowshelf healthcheck           exit 0 when a running server answers /healthz
+//	flowshelf restore <file>        fill a new data directory from an instance export
 //	flowshelf -version              print the version
 package main
 
@@ -27,6 +28,8 @@ import (
 
 	"github.com/xypep/flowshelf/internal/config"
 	"github.com/xypep/flowshelf/internal/db"
+	"github.com/xypep/flowshelf/internal/storage"
+	"github.com/xypep/flowshelf/internal/transfer"
 	"github.com/xypep/flowshelf/internal/version"
 	"github.com/xypep/flowshelf/internal/web"
 	"github.com/xypep/flowshelf/migrations"
@@ -65,6 +68,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		return 0
+	case "restore":
+		if fs.NArg() != 2 {
+			fmt.Fprintln(stderr, "usage: flowshelf restore <instance export .zip>")
+			return 2
+		}
+		if err := restore(ctx, cfg, fs.Arg(1), stdout); err != nil {
+			fmt.Fprintln(stderr, "restore failed:", err)
+			return 1
+		}
+		return 0
 	case "healthcheck":
 		if err := healthcheck(ctx, cfg.ListenAddr); err != nil {
 			fmt.Fprintln(stderr, "unhealthy:", err)
@@ -73,9 +86,30 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "ok")
 		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown command %q (use serve or healthcheck)\n", fs.Arg(0))
+		fmt.Fprintf(stderr, "unknown command %q (use serve, restore or healthcheck)\n", fs.Arg(0))
 		return 2
 	}
+}
+
+// restore fills the data directory of a new instance from an instance
+// export. The server must not run meanwhile; the data directory must not
+// have accounts yet.
+func restore(ctx context.Context, cfg config.Config, path string, stdout io.Writer) error {
+	conn, err := db.Open(filepath.Join(cfg.DataDir, db.FileName))
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := db.Migrate(ctx, conn, migrations.FS); err != nil {
+		return err
+	}
+	m, err := transfer.NewInstance(conn, storage.New(cfg.DataDir, conn), migrations.FS).Restore(ctx, path)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "restored the export of %s: %d accounts, %d categories, %d entries, %d files\n",
+		m.CreatedAt.Format("2006-01-02 15:04 MST"), m.Counts["accounts"], m.Counts["categories"], m.Counts["entries"], m.Counts["files"])
+	return nil
 }
 
 // noMemoryLimit is the runtime's value for "no soft memory limit".

@@ -7,11 +7,18 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/xypep/flowshelf/internal/authz"
+	"github.com/xypep/flowshelf/internal/db"
+	"github.com/xypep/flowshelf/internal/storage"
+	"github.com/xypep/flowshelf/internal/transfer"
+	"github.com/xypep/flowshelf/migrations"
 )
 
 // syncBuffer is a bytes.Buffer safe for use from the server goroutine and the test.
@@ -180,5 +187,58 @@ func TestApplyMemoryLimit(t *testing.T) {
 	}
 	if got := debug.SetMemoryLimit(-1); got != 50<<20 {
 		t.Errorf("runtime limit = %d, the configured value replaced GOMEMLIMIT", got)
+	}
+}
+
+// restore fills a new data directory from an instance export and refuses a
+// directory that has accounts.
+func TestRestoreCommand(t *testing.T) {
+	ctx := context.Background()
+	// An instance with one account and one category, exported.
+	source := t.TempDir()
+	conn, err := db.Open(filepath.Join(source, db.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Migrate(ctx, conn, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO users (username, password_hash, status, role, created_at, updated_at) VALUES ('root', 'x', 'active', 'admin', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO categories (slug, name, path, created_at, updated_at) VALUES ('games', 'Games', 'games', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := transfer.NewInstance(conn, storage.New(source, conn), migrations.FS).Prepare(ctx, authz.Subject{UserID: 1, Level: authz.Admin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	export := filepath.Join(t.TempDir(), "export.zip")
+	f, err := os.Create(export)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := snap.WriteTo(ctx, f); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	snap.Close()
+	conn.Close()
+
+	t.Setenv("FLOWSHELF_DATA_DIR", t.TempDir())
+	var out, errOut bytes.Buffer
+	if code := run(ctx, []string{"restore", export}, &out, &errOut); code != 0 {
+		t.Fatalf("restore exit = %d: %s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "1 accounts, 1 categories, 0 entries, 0 files") {
+		t.Errorf("output = %q", out.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run(ctx, []string{"restore", export}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "already has accounts") {
+		t.Errorf("second restore: exit %d, %q", code, errOut.String())
+	}
+	if code := run(ctx, []string{"restore"}, &out, &errOut); code != 2 {
+		t.Errorf("restore without a file: exit %d", code)
 	}
 }

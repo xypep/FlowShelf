@@ -3,34 +3,22 @@ package templates
 import "strconv"
 
 // entryKeep are the buttons beside the download: favourite and
-// collection. Beside the large button they are icons; alone in the row
-// they carry their words.
-templ entryKeep(p Page, k EntryKeep, labelled bool) {
-	@FavoriteButton(p, k.EntryID, k.Favorite, labelled)
-	<details class={ "collect", templ.KV("collect-labelled", labelled) } open?={ k.Open }>
-		<summary class={ "btn", "btn-secondary", "btn-lg", templ.KV("btn-icon", !labelled) } title="Add to collection">
+// collection, always as icons that carry their names in aria-label.
+templ entryKeep(p Page, k EntryKeep) {
+	@FavoriteButton(p, k.EntryID, k.Favorite)
+	<details class="collect" open?={ k.Open }>
+		<summary class="btn btn-secondary btn-lg btn-icon" title="Add to collection" aria-label="Add to collection">
 			@IconCollect()
-			@keepWord("Add to collection", labelled)
 		</summary>
 		@CollectMenu(p, k)
 	</details>
-}
-
-// keepWord is the name of a button: written out, or for screen readers
-// alone when the button is an icon.
-templ keepWord(word string, shown bool) {
-	if shown {
-		<span>{ word }</span>
-	} else {
-		<span class="visually-hidden">{ word }</span>
-	}
 }
 
 // FavoriteButton marks the entry for the viewer or takes the mark away.
 // It is a form of its own, so it works without scripts; with HTMX the
 // answer replaces it. While the request runs the heart already shows the
 // new state (see .favorite.htmx-request in the stylesheet).
-templ FavoriteButton(p Page, entryID int64, on bool, labelled bool) {
+templ FavoriteButton(p Page, entryID int64, on bool) {
 	<form
 		class="favorite"
 		id={ FavoriteID }
@@ -43,26 +31,23 @@ templ FavoriteButton(p Page, entryID int64, on bool, labelled bool) {
 	>
 		@CSRFField(p)
 		<input type="hidden" name="on" value={ onValue(!on) }/>
-		if labelled {
-			<input type="hidden" name="labelled" value="1"/>
-		}
 		<button
-			class={ "btn", "btn-secondary", "btn-lg", templ.KV("btn-icon", !labelled) }
+			class="btn btn-secondary btn-lg btn-icon"
 			id="favorite-button"
 			type="submit"
+			aria-label="Favorite"
 			aria-pressed={ strconv.FormatBool(on) }
 			title={ favoriteHint(on) }
 		>
 			@IconHeart()
-			@keepWord("Favorite", labelled)
 		</button>
 	</form>
 }
 
 // FavoriteChanged answers an HTMX request of the favourite button: the
 // button in its new state and the number in the bar above it.
-templ FavoriteChanged(p Page, entryID int64, on bool, labelled bool, total int64) {
-	@FavoriteButton(p, entryID, on, labelled)
+templ FavoriteChanged(p Page, entryID int64, on bool, total int64) {
+	@FavoriteButton(p, entryID, on)
 	<dd
 		class="num"
 		id={ FavoriteCountID }
