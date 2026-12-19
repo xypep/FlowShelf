@@ -1,0 +1,15 @@
+# Keep the build context small and free of local state.
+.git
+.github
+bin
+dist
+data
+config
+docs
+deploy
+scripts
+*.md
+*.db
+*.db-shm
+*.db-wal
+.env

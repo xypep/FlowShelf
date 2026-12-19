@@ -1,0 +1,67 @@
+# FlowShelf – example configuration
+#
+# Copy to /config/flowshelf.toml (mounted into the container) and adjust.
+# Every setting can also be given as an environment variable with the prefix
+# FLOWSHELF_ in upper case, e.g. FLOWSHELF_ACCESS_MODE=public.
+# Environment variables win over this file. All values shown are the defaults.
+
+# Who may see content.
+#   "private" – everything requires a login
+#   "public"  – public entries are visible without a login
+access_mode = "private"
+
+# How new accounts are created.
+#   "invite"          – only with an invite link, active immediately
+#   "approval"        – anyone may sign up, an admin has to approve
+#   "invite+approval" – invite link needed and an admin has to approve
+#   "closed"          – no sign-up; admins create accounts
+registration = "invite+approval"
+
+# Where the database, uploaded files, thumbnails and backups live.
+data_dir = "/data"
+
+# Address the server listens on.
+listen_addr = ":8080"
+
+# Public address of this instance (used for links and cookie security).
+# Use https:// here when a reverse proxy terminates TLS.
+base_url = "http://localhost:8080"
+
+# Largest allowed upload per file. Plain bytes or with a unit: "500MB", "5GB".
+# Categories and roles can set lower or higher limits in the settings.
+upload_max_bytes = "5GB"
+
+# Secret used to sign tokens and encrypt stored repository tokens.
+# Leave empty to have one generated and stored in data_dir/secret.key.
+# If you set it: at least 32 characters, keep it private, never change it
+# afterwards (stored repository tokens would become unreadable).
+secret_key = ""
+
+# Set to true only behind a reverse proxy you control. The server then trusts
+# X-Forwarded-For / X-Forwarded-Proto for client IPs and rate limiting.
+trust_proxy = false
+
+# How long a login stays valid without activity. Examples: "12h", "30d".
+session_ttl = "30d"
+
+# Time between automatic backups ("0" disables them) and how many to keep.
+# Backups go to data_dir/backups; a backup missed while the server was off is
+# made right after the next start. Restore with the server stopped:
+# "flowshelf restore-backup <name>" (see docs/backup.md).
+backup_interval = "24h"
+backup_keep = 7
+
+# Instance-wide switch for repository sync. Can also be toggled in the settings.
+sync_enabled = true
+
+# Entries can link YouTube videos. With this on, the server fetches each
+# video's preview picture once from i.ytimg.com and keeps a copy, so pages
+# never make the visitor's browser contact YouTube. Off: no outgoing request,
+# videos are shown without a picture.
+youtube_thumbnails = true
+
+# Soft memory limit for the server process. Above it the Go garbage collector
+# works harder so the process stays small; it never stops the server. Raise it
+# for very busy instances, "off" (or "0") removes it. A GOMEMLIMIT environment
+# variable, if set, wins over this setting.
+memory_limit = "80MB"

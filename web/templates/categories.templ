@@ -1,0 +1,362 @@
+package templates
+
+import "strconv"
+
+// SettingsNav is the section list shared by the admin pages.
+templ SettingsNav(active string) {
+	<nav class="sidenav" aria-label="Settings sections">
+		@settingsTab(SettingsPath, "General", active == "general")
+		@settingsTab("/settings/users", "Users & roles", active == "users")
+		@settingsTab("/settings/categories", "Categories & fields", active == "categories")
+		@settingsTab(StorageAdminPath, "Storage", active == "storage")
+		@settingsTab(SyncAdminPath, "Sync sources", active == "sync")
+		@settingsTab(BackupsAdminPath, "Backups", active == "backups")
+		@settingsTab(InstanceExportPath, "Export", active == "export")
+	</nav>
+}
+
+templ settingsTab(href string, label string, current bool) {
+	<a
+		class="sidenav-item"
+		href={ templ.SafeURL(href) }
+		if current {
+			aria-current="page"
+		}
+	>{ label }</a>
+}
+
+// SettingsLayout is the frame of every admin page: heading, section list
+// on the left, the page's panels on the right.
+templ SettingsLayout(p Page, active string, heading string) {
+	@Layout(p.In("settings")) {
+		<div class="page-head">
+			<h1>{ heading }</h1>
+		</div>
+		<div class="settings">
+			@SettingsNav(active)
+			<div class="settings-body">
+				{ children... }
+			</div>
+		</div>
+	}
+}
+
+// CategoryRow is one category in the admin tree.
+type CategoryRow struct {
+	ID        int64
+	Name      string
+	URL       string
+	Rule      string // the category's own rule, e.g. "Members only"
+	Inherited string // stricter rule inherited from above, "" if none
+	Upload    string // the category's own upload rules, e.g. "Up to 500 MB · zip, png"
+	First     bool   // first among its siblings
+	Last      bool   // last among its siblings
+	Children  []CategoryRow
+}
+
+// CategoryOption is a selectable parent category.
+type CategoryOption struct {
+	ID       int64
+	Label    string // full name path, e.g. "Games / Minecraft"
+	Disabled bool   // the category itself and its subtree cannot be its parent
+}
+
+// CategoryForm carries the state of the create and edit forms.
+type CategoryForm struct {
+	ID          int64 // 0 when creating
+	ParentID    int64 // 0 = top level
+	Name        string
+	Slug        string
+	Description string
+	Visibility  string
+	Roles       map[string]bool
+	// UploadLimit and UploadTypes are the category's own upload rules as
+	// typed; empty = same as the parent.
+	UploadLimit string
+	UploadTypes string
+	// TextContents is "inherit", "on" or "off" (empty: inherit).
+	TextContents string
+	Errors       map[string]string
+}
+
+// CategoriesAdmin is the data of the categories admin page.
+type CategoriesAdmin struct {
+	Tree    []CategoryRow
+	Parents []CategoryOption
+	Roles   []RoleOption
+	Form    CategoryForm
+	// ImportMaxBytes is the largest export the import form takes.
+	ImportMaxBytes int64
+}
+
+// CategoryEdit is the data of the edit page of one category.
+type CategoryEdit struct {
+	Name        string // current name, for the heading
+	URL         string
+	Parents     []CategoryOption
+	Roles       []RoleOption
+	Form        CategoryForm
+	HasChildren bool
+	// Fields are the category's own fields, InheritedFields the ones that
+	// apply from the categories above.
+	Fields          []FieldRow
+	InheritedFields []FieldRow
+	FieldTypes      []FieldTypeOption
+	FieldForm       FieldForm
+}
+
+func categoryAction(id int64, action string) templ.SafeURL {
+	target := "/settings/categories/" + strconv.FormatInt(id, 10)
+	if action != "" {
+		target += "/" + action
+	}
+	return templ.SafeURL(target)
+}
+
+// CategoriesAdminPage lists the tree and offers the form for a new category.
+templ CategoriesAdminPage(p Page, d CategoriesAdmin) {
+	@SettingsLayout(p, "categories", "Categories") {
+		if p.User != nil && p.User.OpenSuggestions > 0 {
+			<div class="notice notice-action">
+				<p class="notice-title">{ suggestionsWaiting(p.User.OpenSuggestions) }</p>
+				<a class="btn btn-secondary" href={ SuggestionsPath }>Review suggestions</a>
+			</div>
+		}
+		<section class="panel" aria-labelledby="tree-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="tree-h">Category tree</h2>
+				if len(d.Tree) > 0 {
+					<p class="panel-desc">The order here is the order visitors see. Rules apply to everything below a category.</p>
+				}
+			</div>
+			if len(d.Tree) == 0 {
+				<div class="empty">
+					<h3>No categories yet</h3>
+					<p>Entries are filed in categories. Create the first one with the form below.</p>
+				</div>
+			} else {
+				@categoryList(p, d.Tree)
+			}
+		</section>
+		<section class="panel" aria-labelledby="new-h">
+			<h2 class="panel-title" id="new-h">New category</h2>
+			<form class="form" method="post" action="/settings/categories">
+				@CSRFField(p)
+				@categoryFields(d.Form, d.Parents, d.Roles)
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Create category</button>
+				</div>
+			</form>
+		</section>
+		@categoryImportPanel(p, d.Parents, d.ImportMaxBytes)
+	}
+}
+
+templ categoryList(p Page, rows []CategoryRow) {
+	<ul class="tree">
+		for _, row := range rows {
+			<li>
+				<div class="tree-row">
+					<div class="tree-main">
+						<a class="tree-name" href={ categoryAction(row.ID, "") }>{ row.Name }</a>
+						<span class="tree-path">{ row.URL }</span>
+					</div>
+					<div class="tree-meta">
+						if row.Rule != "" {
+							<span class="badge badge-dark">{ row.Rule }</span>
+						}
+						if row.Inherited != "" {
+							<span class="badge">Inherited: { row.Inherited }</span>
+						}
+						if row.Upload != "" {
+							<span class="badge">{ row.Upload }</span>
+						}
+					</div>
+					<div class="tree-actions">
+						<form method="post" action={ categoryAction(row.ID, "up") }>
+							@CSRFField(p)
+							<button class="btn btn-ghost btn-icon" type="submit" disabled?={ row.First } aria-label={ "Move " + row.Name + " up" } title="Move up">
+								@IconArrowUp()
+							</button>
+						</form>
+						<form method="post" action={ categoryAction(row.ID, "down") }>
+							@CSRFField(p)
+							<button class="btn btn-ghost btn-icon" type="submit" disabled?={ row.Last } aria-label={ "Move " + row.Name + " down" } title="Move down">
+								@IconArrowDown()
+							</button>
+						</form>
+						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(row.URL) } aria-label={ "View " + row.Name }>View</a>
+						<a class="btn btn-ghost btn-sm" href={ categoryAction(row.ID, "") } aria-label={ "Edit " + row.Name }>Edit</a>
+					</div>
+				</div>
+				if len(row.Children) > 0 {
+					@categoryList(p, row.Children)
+				}
+			</li>
+		}
+	</ul>
+}
+
+// categoryFields are the inputs shared by the create and the edit form.
+templ categoryFields(f CategoryForm, parents []CategoryOption, roles []RoleOption) {
+	<div class="form-cols">
+		<div class="form-col">
+			@Field(FieldProps{Label: "Name", Name: "name", Value: f.Name, Error: f.Errors["name"], Required: true, MaxLength: 80})
+			<div class={ "field", templ.KV("has-error", f.Errors["parent"] != "") }>
+				<label for="f-parent">Parent category</label>
+				<select class="select" id="f-parent" name="parent">
+					<option value="" selected?={ f.ParentID == 0 }>None (top level)</option>
+					for _, opt := range parents {
+						<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.ParentID } disabled?={ opt.Disabled }>{ opt.Label }</option>
+					}
+				</select>
+				if f.Errors["parent"] != "" {
+					<span class="field-error">{ f.Errors["parent"] }</span>
+				}
+			</div>
+			@Field(FieldProps{Label: "Address", Name: "slug", Value: f.Slug, Error: f.Errors["slug"], Optional: true, MaxLength: 64,
+				Hint: "Part of the link, e.g. \"minecraft\". Leave empty to derive it from the name."})
+			@Field(FieldProps{Label: "Description", Name: "description", Value: f.Description, Error: f.Errors["description"], Optional: true, MaxLength: 500})
+		</div>
+		<fieldset class={ "field", "visibility", templ.KV("has-error", f.Errors["visibility"] != "" || f.Errors["roles"] != "") }>
+			<legend class="label">Who can see it</legend>
+			<div class="choices">
+				<label class="choice">
+					<input type="radio" name="visibility" value="inherit" checked?={ f.Visibility == "inherit" || f.Visibility == "" }/>
+					<span class="choice-text">
+						<span class="choice-title">Same as parent</span>
+						<span class="choice-desc">No rule of its own. At the top level: everyone who can browse.</span>
+					</span>
+				</label>
+				<label class="choice">
+					<input type="radio" name="visibility" value="members" checked?={ f.Visibility == "members" }/>
+					<span class="choice-text">
+						<span class="choice-title">Members only</span>
+						<span class="choice-desc">Hidden from visitors without an account, also in public mode.</span>
+					</span>
+				</label>
+				<label class="choice">
+					<input type="radio" name="visibility" value="roles" checked?={ f.Visibility == "roles" }/>
+					<span class="choice-text">
+						<span class="choice-title">Selected roles</span>
+						<span class="choice-desc">Only the roles ticked below. Admins always have access.</span>
+					</span>
+				</label>
+				<div class="checks" role="group" aria-label="Roles with access">
+					for _, role := range roles {
+						if !role.IsAdmin {
+							<label class="check">
+								<input type="checkbox" name="roles" value={ role.Key } checked?={ f.Roles[role.Key] }/>
+								<span>{ role.Name }</span>
+							</label>
+						}
+					}
+				</div>
+			</div>
+			<span class="hint">Subcategories and entries can be stricter than this, never more open.</span>
+			if f.Errors["visibility"] != "" {
+				<span class="field-error">{ f.Errors["visibility"] }</span>
+			}
+			if f.Errors["roles"] != "" {
+				<span class="field-error">{ f.Errors["roles"] }</span>
+			}
+		</fieldset>
+	</div>
+	<fieldset class="fieldset">
+		<legend>Upload rules</legend>
+		<div class="fieldset-grid">
+			@Field(FieldProps{Label: "Size limit per file", Name: "upload_limit", Value: f.UploadLimit, Error: f.Errors["upload_limit"], Optional: true, MaxLength: 20,
+				Hint: "For example 500 MB or 20 GB. Empty: same as the parent category, at the top level the instance limit."})
+			@Field(FieldProps{Label: "Allowed file types", Name: "upload_types", Value: f.UploadTypes, Error: f.Errors["upload_types"], Optional: true, MaxLength: 1000,
+				Hint: "File endings separated by commas, for example zip, png. Empty: same as the parent category, at the top level the instance list."})
+		</div>
+	</fieldset>
+	<fieldset class={ "fieldset", templ.KV("has-error", f.Errors["text_contents"] != "") }>
+		<legend>Text contents</legend>
+		<p class="hint">Texts that members copy with one click, such as Factorio blueprint strings, next to the files of an entry.</p>
+		<div class="choices">
+			<label class="choice">
+				<input type="radio" name="text_contents" value="inherit" checked?={ f.TextContents == "inherit" || f.TextContents == "" }/>
+				<span class="choice-text">
+					<span class="choice-title">Same as parent</span>
+					<span class="choice-desc">At the top level: not allowed.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="text_contents" value="on" checked?={ f.TextContents == "on" }/>
+				<span class="choice-text">
+					<span class="choice-title">Allowed</span>
+					<span class="choice-desc">Entries here and in subcategories can have text contents.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="text_contents" value="off" checked?={ f.TextContents == "off" }/>
+				<span class="choice-text">
+					<span class="choice-title">Not allowed</span>
+					<span class="choice-desc">Texts already added stay, but no new ones can be added.</span>
+				</span>
+			</label>
+		</div>
+		if f.Errors["text_contents"] != "" {
+			<span class="field-error">{ f.Errors["text_contents"] }</span>
+		}
+	</fieldset>
+}
+
+// CategoryEditPage changes or deletes one category.
+templ CategoryEditPage(p Page, d CategoryEdit) {
+	@SettingsLayout(p, "categories", "Edit "+d.Name) {
+		<section class="panel" aria-labelledby="edit-h">
+			<div class="panel-split">
+				<h2 class="panel-title" id="edit-h">Details</h2>
+				<div class="panel-links">
+					<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(CategoryExportURL(d.Form.ID)) } hx-boost="false" download>Export as ZIP</a>
+					<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(d.URL) }>View category</a>
+				</div>
+			</div>
+			<form class="form" method="post" action={ categoryAction(d.Form.ID, "") }>
+				@CSRFField(p)
+				@categoryFields(d.Form, d.Parents, d.Roles)
+				<p class="hint">Changing the address or the parent changes the links of this category and everything below it.</p>
+				<div class="actions">
+					<a class="btn btn-secondary" href="/settings/categories">Discard changes</a>
+					<button class="btn btn-primary" type="submit">Save category</button>
+				</div>
+			</form>
+		</section>
+		@FieldsPanel(p, d.Form.ID, d)
+		<section class="panel panel-danger panel-split" aria-labelledby="delete-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="delete-h">Delete category</h2>
+				if d.HasChildren {
+					<p class="panel-desc">This category has subcategories. Move or delete them first.</p>
+				} else {
+					<p class="panel-desc">Only an empty category can be deleted. Entries are never deleted along with it.</p>
+				}
+			</div>
+			<form method="post" action={ categoryAction(d.Form.ID, "delete") }>
+				@CSRFField(p)
+				<button class="btn btn-danger" type="submit" disabled?={ d.HasChildren }>Delete category</button>
+			</form>
+		</section>
+	}
+}
+
+// Crumb is one step of a breadcrumb trail.
+type Crumb struct {
+	Name string
+	URL  string
+}
+
+// Breadcrumb shows where a page sits in the category tree.
+templ Breadcrumb(crumbs []Crumb, current string) {
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<ol>
+			<li><a href="/">Home</a></li>
+			for _, c := range crumbs {
+				<li><a href={ templ.SafeURL(c.URL) }>{ c.Name }</a></li>
+			}
+			<li aria-current="page">{ current }</li>
+		</ol>
+	</nav>
+}

@@ -1,0 +1,244 @@
+package templates
+
+import "strconv"
+
+// ReportPage asks a member what is wrong with an entry or a comment.
+templ ReportPage(p Page, v ReportView) {
+	@Layout(p) {
+		@Breadcrumb([]Crumb{{Name: v.EntryTitle, URL: v.EntryURL}}, "Report")
+		<div class="page-head">
+			<h1>Report { v.What() }</h1>
+		</div>
+		<section class="panel panel-narrow">
+			<form class="form" method="post" action={ templ.SafeURL(v.Action) } hx-boost="true" hx-push-url="false" hx-disabled-elt=".actions .btn">
+				@CSRFField(p)
+				<div class="report-about">
+					<span class="report-about-label">
+						if v.Comment {
+							Comment by { v.AuthorName }
+						} else {
+							Entry by { v.AuthorName }
+						}
+					</span>
+					<span class="report-about-text">{ v.Label }</span>
+				</div>
+				<fieldset class={ "field", templ.KV("has-error", v.Errors["reason"] != "") } aria-describedby={ describedBy("", "reason-error", v.Errors["reason"] != "") }>
+					<legend class="label">What is wrong?</legend>
+					<div class="choices">
+						for i, reason := range v.Reasons {
+							<label class="choice">
+								<input type="radio" name="reason" value={ reason.Value } checked?={ reason.Checked } required autofocus?={ i == 0 && v.Errors["reason"] != "" }/>
+								<span class="choice-title">{ reason.Label }</span>
+							</label>
+						}
+					</div>
+					if v.Errors["reason"] != "" {
+						<span class="field-error" id="reason-error">{ v.Errors["reason"] }</span>
+					}
+				</fieldset>
+				<div class={ "field", templ.KV("has-error", v.Errors["note"] != "") }>
+					<label for="f-note">Details <span class="optional">(optional)</span></label>
+					<textarea
+						class="textarea textarea-sm"
+						id="f-note"
+						name="note"
+						rows="4"
+						maxlength={ strconv.Itoa(ReportNoteMax) }
+						{ invalid(v.Errors["note"] != "")... }
+						autofocus?={ v.Errors["note"] != "" && v.Errors["reason"] == "" }
+						aria-describedby={ describedBy("f-note-hint", "f-note-error", v.Errors["note"] != "") }
+					>{ v.Note }</textarea>
+					<span class="hint" id="f-note-hint">Needed for “Something else”. Only the moderators read this and see who sent it; the author does not.</span>
+					if v.Errors["note"] != "" {
+						<span class="field-error" id="f-note-error">{ v.Errors["note"] }</span>
+					}
+				</div>
+				<div class="actions">
+					<a class="btn btn-secondary" href={ templ.SafeURL(v.Back) }>Cancel</a>
+					<button class="btn btn-primary" type="submit">Send report</button>
+				</div>
+			</form>
+		</section>
+	}
+}
+
+// ModerationPage is the queue of reported content, or the record of what
+// was decided.
+templ ModerationPage(p Page, v ModerationView) {
+	@Layout(p.In("moderation")) {
+		<div class="page-head">
+			<h1>Moderation queue</h1>
+		</div>
+		<nav class="segmented moderation-tabs" aria-label="Reports">
+			<a
+				class="segment"
+				href={ ModerationPath }
+				if !v.Decided {
+					aria-current="page"
+				}
+			>
+				Open
+				if p.User != nil {
+					<span class="segment-count num">{ strconv.Itoa(p.User.OpenReports) }</span>
+				}
+			</a>
+			<a
+				class="segment"
+				href={ templ.SafeURL(ModerationDecidedURL()) }
+				if v.Decided {
+					aria-current="page"
+				}
+			>Decided</a>
+		</nav>
+		if v.Decided {
+			@moderationRecords(v.Records)
+		} else if len(v.Cases) == 0 {
+			<section class="panel empty">
+				<h2>Nothing to review</h2>
+				<p>Entries and comments that members report show up here.</p>
+				<p><a class="btn btn-secondary" href={ templ.SafeURL(ModerationDecidedURL()) }>View decided reports</a></p>
+			</section>
+		} else {
+			<div class="stack">
+				for _, c := range v.Cases {
+					@moderationCase(p, c)
+				}
+			</div>
+		}
+	}
+}
+
+// moderationCase is one piece of reported content with what members said
+// about it and the three things a moderator can do.
+templ moderationCase(p Page, c ModerationCase) {
+	<section class="panel case" id={ c.Anchor() } aria-labelledby={ c.Anchor() + "-h" }>
+		<div class="case-head">
+			<p class="case-kind">
+				<span class="badge">
+					if c.Comment {
+						Comment
+					} else {
+						Entry
+					}
+				</span>
+				if c.Hidden {
+					<span class="badge badge-warning">
+						if c.Comment {
+							Entry hidden
+						} else {
+							Hidden
+						}
+					</span>
+				}
+				<span class="case-count num">{ c.CountLabel() }</span>
+			</p>
+			<h2 class="case-title" id={ c.Anchor() + "-h" }>
+				if c.Comment {
+					<a href={ templ.SafeURL(c.URL()) }>“{ c.Excerpt }”</a>
+				} else {
+					<a href={ templ.SafeURL(c.URL()) }>{ c.EntryTitle }</a>
+				}
+			</h2>
+			<p class="case-by">
+				by{ " " }
+				<a href={ templ.SafeURL(ProfileURL(c.AuthorName)) }>{ c.AuthorName }</a>
+				if c.Comment {
+					{ " · on " }
+					<a href={ templ.SafeURL(EntryURL(c.EntryID)) }>{ c.EntryTitle }</a>
+				}
+			</p>
+		</div>
+		<ul class="case-reports">
+			for _, report := range c.Reports {
+				<li>
+					<p class="case-reason">
+						<span class="case-reason-label">{ report.Reason }</span>
+						<span class="case-reporter">
+							if report.ReporterName != "" {
+								<a href={ templ.SafeURL(ProfileURL(report.ReporterName)) }>{ report.ReporterName }</a>
+							} else {
+								deleted account
+							}
+							{ " · " }
+							<time datetime={ ISOTime(report.CreatedAt) } title={ FormatDateTime(report.CreatedAt) }>{ report.When() }</time>
+						</span>
+					</p>
+					if report.Note != "" {
+						<p class="case-note">{ report.Note }</p>
+					}
+				</li>
+			}
+		</ul>
+		<div class="case-actions">
+			if !c.Comment && !c.Hidden {
+				@caseAction(p, c, "hide", "btn btn-secondary", "Hide entry")
+			}
+			@caseAction(p, c, "dismiss", "btn btn-secondary", c.DismissLabel())
+			<details class="case-delete">
+				<summary class="btn btn-ghost-danger">Delete { c.What() }</summary>
+				<div class="case-confirm">
+					<span class="case-confirm-text">{ c.DeleteQuestion() }</span>
+					@caseAction(p, c, "delete", "btn btn-danger", "Delete "+c.What())
+				</div>
+			</details>
+		</div>
+	</section>
+}
+
+// caseAction is one decision as a form of its own. One press sends one
+// request: the button is locked while it is on its way.
+templ caseAction(p Page, c ModerationCase, action string, class string, label string) {
+	<form method="post" action={ ModerationResolvePath } hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
+		@CSRFField(p)
+		<input type="hidden" name="kind" value={ c.Kind() }/>
+		<input type="hidden" name="entry" value={ strconv.FormatInt(c.EntryID, 10) }/>
+		<input type="hidden" name="comment" value={ strconv.FormatInt(c.CommentID, 10) }/>
+		<input type="hidden" name="action" value={ action }/>
+		<button class={ class } type="submit">{ label }</button>
+	</form>
+}
+
+// moderationRecords lists what was decided, latest first.
+templ moderationRecords(records []ModerationRecord) {
+	if len(records) == 0 {
+		<section class="panel empty">
+			<h2>Nothing decided yet</h2>
+			<p>Reports that were closed are listed here with what happened to them.</p>
+			<p><a class="btn btn-secondary" href={ ModerationPath }>View open reports</a></p>
+		</section>
+	} else {
+		<section class="panel" aria-label="Decided reports">
+			<ul class="records">
+				for _, record := range records {
+					<li class="record">
+						<div class="record-main">
+							<p class="record-title">
+								if record.URL != "" {
+									<a href={ templ.SafeURL(record.URL) }>{ record.Label }</a>
+								} else {
+									<span>{ record.Label }</span>
+								}
+							</p>
+							<p class="record-line">{ record.Line() }</p>
+							if record.Note != "" {
+								<p class="record-note">{ record.Note }</p>
+							}
+						</div>
+						<div class="record-outcome">
+							<span class={ record.OutcomeClass() }>{ record.Outcome() }</span>
+							if record.Hidden && record.Resolution != "hidden" {
+								<span class="badge badge-warning">Hidden now</span>
+							}
+							<span class="record-when">
+								if record.ResolverName != "" {
+									{ record.ResolverName + " · " }
+								}
+								<time datetime={ ISOTime(record.At) } title={ FormatDateTime(record.At) }>{ record.When() }</time>
+							</span>
+						</div>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

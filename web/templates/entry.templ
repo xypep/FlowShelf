@@ -1,0 +1,363 @@
+package templates
+
+import "strconv"
+
+// EntryPage shows one entry: what there is to look at beside the download
+// box, below them what it is, with similar entries at the side.
+templ EntryPage(p Page, v EntryView) {
+	@Layout(p) {
+		@Breadcrumb(v.Crumbs, v.Title)
+		if v.Hidden {
+			@Notice("warning", "Hidden by a moderator", v.HiddenNote())
+		}
+		<article class={ "entry", templ.KV("entry-plain", !v.Gallery.Any()) }>
+			if v.Gallery.Any() {
+				@entryGallery(v)
+			}
+			@downloadBox(p, v)
+			<div class="entry-content">
+				if len(v.Texts) > 0 {
+					@entryTexts(v)
+				}
+				<section class="panel" aria-labelledby="desc-h">
+					<h2 class="panel-title" id="desc-h">Description</h2>
+					if v.DescriptionHTML != "" {
+						<div class="prose">
+							@templ.Raw(v.DescriptionHTML)
+						</div>
+					} else {
+						<p class="muted">No description.</p>
+					}
+				</section>
+				if len(v.Details) > 0 || len(v.Tags) > 0 {
+					<section class="panel" aria-labelledby="details-h">
+						<h2 class="panel-title" id="details-h">Details</h2>
+						if len(v.Details) > 0 {
+							<dl class="facts">
+								for _, detail := range v.Details {
+									<div>
+										<dt>{ detail.Label }</dt>
+										<dd>
+											if detail.URL != "" {
+												<a href={ templ.SafeURL(detail.URL) } target="_blank" rel="nofollow noopener noreferrer">
+													{ detail.Value }
+													<span class="visually-hidden">(opens in a new tab)</span>
+												</a>
+											} else {
+												{ detail.Value }
+											}
+										</dd>
+									</div>
+								}
+							</dl>
+						}
+						@TagLinks(v.Tags)
+					</section>
+				}
+				@CommentsSection(p, v.Comments)
+			</div>
+			if len(v.Similar) > 0 {
+				<aside class="entry-similar" aria-labelledby="similar-h">
+					<h2 class="panel-title" id="similar-h">Similar entries</h2>
+					<ul class="similar-list">
+						for _, similar := range v.Similar {
+							<li>
+								<a class="similar" href={ templ.SafeURL(similar.URL) }>
+									if similar.Picture != nil {
+										<picture class={ "similar-thumb", templ.KV("picture-whole", similar.Picture.Whole) }>
+											<source type="image/avif" srcset={ similar.Picture.AVIF } sizes={ similarSizes }/>
+											<source type="image/webp" srcset={ similar.Picture.WebP } sizes={ similarSizes }/>
+											<img src={ similar.Picture.Src } alt="" width="640" height="400" loading="lazy" decoding="async"/>
+										</picture>
+									} else {
+										<span class="similar-thumb"></span>
+									}
+									<span class="similar-body">
+										<span class="similar-title">{ similar.Title }</span>
+										<span class="similar-meta num">{ similar.OwnerName } · { FormatCount(similar.Views) } { pluralWord(similar.Views, "view", "views") }</span>
+									</span>
+								</a>
+							</li>
+						}
+					</ul>
+				</aside>
+			}
+		</article>
+	}
+}
+
+// entryGallery shows one picture large and the others as a strip to pick
+// from. Picking is a link to the same page, so it works without scripts;
+// with them only the gallery is replaced. Videos are pictures that open
+// YouTube, never a player.
+templ entryGallery(v EntryView) {
+	<section
+		class="gallery"
+		id="gallery"
+		aria-label="Pictures and videos"
+		hx-target="this"
+		hx-select="#gallery"
+		hx-swap="outerHTML"
+	>
+		if v.Gallery.Main != nil {
+			<a class={ "picture", "gallery-main", templ.KV("picture-whole", v.Gallery.Main.Whole) } href={ templ.SafeURL(v.Gallery.Main.Full) }>
+				<picture>
+					<source type="image/avif" srcset={ v.Gallery.Main.AVIF } sizes={ gallerySizes }/>
+					<source type="image/webp" srcset={ v.Gallery.Main.WebP } sizes={ gallerySizes }/>
+					<img
+						src={ v.Gallery.Main.Src }
+						alt={ "Picture " + strconv.Itoa(v.Gallery.Number) + " of " + v.Title }
+						width="640"
+						height="400"
+						decoding="async"
+					/>
+				</picture>
+				<span class="visually-hidden">(opens the full picture)</span>
+			</a>
+		}
+		if v.Gallery.Strip() {
+			<ul class="gallery-strip">
+				for _, thumb := range v.Gallery.Thumbs {
+					<li>
+						<a
+							class={ "gallery-thumb", templ.KV("picture-whole", thumb.Picture.Whole) }
+							id={ thumb.ID() }
+							href={ templ.SafeURL(thumb.URL + "#gallery") }
+							hx-get={ thumb.URL }
+							if thumb.Current {
+								aria-current="true"
+							}
+						>
+							<img src={ thumb.Picture.Thumb } alt="" width="320" height="200" loading="lazy" decoding="async"/>
+							<span class="visually-hidden">Show picture { strconv.Itoa(thumb.Number) }</span>
+						</a>
+					</li>
+				}
+				for i, video := range v.Gallery.Videos {
+					<li>
+						@videoLink(video, i+1)
+					</li>
+				}
+			</ul>
+		} else if len(v.Gallery.Videos) > 0 {
+			<ul class="video-grid">
+				for i, video := range v.Gallery.Videos {
+					<li>
+						@videoLink(video, i+1)
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+// videoLink is a linked video: its picture with a play mark. In the strip
+// of the gallery the words are left to screen readers.
+templ videoLink(video EntryVideo, number int) {
+	<a class="video" href={ templ.SafeURL(video.URL) } target="_blank" rel="noopener noreferrer">
+		<span class="video-thumb">
+			if video.Thumbnail != "" {
+				<img src={ video.Thumbnail } alt="" loading="lazy" width="320" height="200"/>
+			}
+			<span class="video-play">
+				@IconPlay()
+			</span>
+		</span>
+		<span class="video-label">
+			Watch video { strconv.Itoa(number) } on YouTube
+			@IconExternal()
+			<span class="visually-hidden">(opens in a new tab)</span>
+		</span>
+	</a>
+}
+
+// downloadBox is the panel beside the gallery: what the entry is called,
+// who uploaded it, its figures, the download and its versions.
+// switchForm is a button of staff that sets or removes a mark of the
+// entry. One press sends one request: further ones are dropped while it
+// is on its way. The button is not disabled for that, it would lose the
+// keyboard focus; its id lets HTMX put the focus back after the page is
+// swapped.
+templ switchForm(p Page, s EntrySwitch) {
+	<form
+		class="switch-form"
+		method="post"
+		action={ templ.SafeURL(s.URL) }
+		hx-boost="true"
+		hx-push-url="false"
+		hx-sync="this:drop"
+	>
+		@CSRFField(p)
+		<input type="hidden" name="on" value={ onValue(!s.On) }/>
+		<button class="btn btn-secondary btn-block" id={ s.ID } type="submit">
+			@s.Icon
+			{ s.Label() }
+		</button>
+	</form>
+}
+
+templ downloadBox(p Page, v EntryView) {
+	<section class="panel download-box">
+		if v.Badges.Any() {
+			<div class="download-badges">
+				@EntryBadgeList(v.Badges)
+			</div>
+		}
+		<div class="download-head">
+			<h1>{ v.Title }</h1>
+			<p class="byline">
+				<a class="byline-who" href={ templ.SafeURL(ProfileURL(v.OwnerName)) }>
+					<span class="avatar avatar-byline" aria-hidden="true">{ initialOf(v.OwnerName) }</span>
+					<span class="byline-name">{ v.OwnerName }</span>
+				</a>
+				<time class="subtle" datetime={ ISOTime(v.UpdatedAt) } title={ FormatDateTime(v.UpdatedAt) }>{ updatedLabel(v.UpdatedAt) }</time>
+			</p>
+		</div>
+		<dl class="stat-bar">
+			for _, stat := range v.Stats() {
+				<div>
+					<dt>{ stat.Label }</dt>
+					<dd
+						class="num"
+						if stat.ID != "" {
+							id={ stat.ID }
+						}
+						if stat.Title != "" {
+							title={ stat.Title }
+						}
+					>{ stat.Value }</dd>
+				</div>
+			}
+		</dl>
+		if v.HasFiles() && !v.CanDownload {
+			<div class="download-action">
+				<a class="btn btn-primary btn-lg btn-block" href={ templ.SafeURL(LoginURL(EntryURL(v.ID))) }>Sign in to download</a>
+				<p class="download-note">Downloading these files needs an account.</p>
+			</div>
+		} else if v.Download() != nil {
+			<div class="download-action">
+				<div class="download-row">
+					<a class="btn btn-primary btn-lg btn-block" href={ templ.SafeURL(v.Download().URL) } hx-boost="false" rel="nofollow" download>
+						@IconDownload()
+						{ v.Download().Label }
+					</a>
+					@downloadIcons(p, v)
+				</div>
+				<p class="download-note num">{ v.Download().Note }</p>
+			</div>
+		} else if v.Keep != nil || v.CanDownload {
+			<div class="download-row">
+				@downloadIcons(p, v)
+			</div>
+		}
+		if len(v.Versions) > 0 {
+			<div class="download-versions">
+				<h2 class="download-label" id="versions-h">Versions <span class="count">{ strconv.Itoa(len(v.Versions)) }</span></h2>
+				<ul class="version-picks" aria-labelledby="versions-h">
+					for _, version := range v.Versions {
+						<li>
+							<details
+								class={ "disclosure", "version-fold", templ.KV("version-current", version.Current) }
+								if version.Open() {
+									open
+								}
+							>
+								<summary>
+									<span class="version-main">
+										<span class="version-name">{ version.Label }</span>
+										<span class="file-note num">
+											{ version.Summary() }
+											if version.Current {
+												<span class="visually-hidden">, current version</span>
+											}
+										</span>
+									</span>
+								</summary>
+								<div class="version-body">
+									if version.ChangelogHTML != "" {
+										<div class="prose changelog">
+											@templ.Raw(version.ChangelogHTML)
+										</div>
+									}
+									if len(version.Files) > 0 || len(version.Texts) > 0 {
+										@versionFileRows(version, v.CanDownload)
+									} else {
+										<p class="muted">This version has no files.</p>
+									}
+								</div>
+							</details>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+		if v.Sync != nil {
+			<p class="sync-hint">
+				@IconSync()
+				<span>{ v.Sync.Line() }</span>
+			</p>
+			if v.Sync.Problem != "" {
+				<p class="sync-problem" role="status"><span class="sync-problem-title">The last check did not work.</span> { v.Sync.Problem }</p>
+			}
+		}
+		if v.CanEdit || v.SyncURL != "" || v.Verify != nil || v.Pin != nil || v.Hide != nil {
+			<div class="download-manage">
+				if v.CanEdit {
+					<a class="btn btn-secondary" href={ templ.SafeURL(EntryEditURL(v.ID)) }>Edit entry</a>
+					<a class="btn btn-secondary" href={ templ.SafeURL(NewVersionURL(v.ID)) }>Add version</a>
+				}
+				if v.SyncURL != "" {
+					if v.Sync != nil {
+						<a class="btn btn-secondary" href={ templ.SafeURL(v.SyncURL) }>Sync settings</a>
+					} else {
+						<a class="btn btn-secondary" href={ templ.SafeURL(v.SyncURL) }>Sync from repository</a>
+					}
+				}
+				if v.Verify != nil {
+					@switchForm(p, *v.Verify)
+				}
+				if v.Pin != nil {
+					@switchForm(p, *v.Pin)
+				}
+				if v.Hide != nil {
+					@switchForm(p, *v.Hide)
+				}
+			</div>
+		}
+		if v.CanReport {
+			<p class="download-report">
+				<a class="btn btn-link btn-sm" href={ templ.SafeURL(EntryReportURL(v.ID)) }>
+					@IconFlag()
+					Report entry
+				</a>
+			</p>
+		}
+	</section>
+}
+
+// downloadIcons sit beside the large button: favourite, collection and
+// the export of the entry in the native format (for whoever may download).
+templ downloadIcons(p Page, v EntryView) {
+	<div class="download-icons">
+		@downloadIconButtons(p, v)
+	</div>
+}
+
+templ downloadIconButtons(p Page, v EntryView) {
+	if v.Keep != nil {
+		@entryKeep(p, *v.Keep)
+	}
+	if v.CanDownload {
+		<a
+			class="btn btn-secondary btn-lg btn-icon"
+			href={ templ.SafeURL(EntryExportURL(v.ID)) }
+			hx-boost="false"
+			rel="nofollow"
+			download
+			title="Export as ZIP (to import into FlowShelf)"
+			aria-label="Export as ZIP"
+		>
+			@IconExport()
+		</a>
+	}
+}

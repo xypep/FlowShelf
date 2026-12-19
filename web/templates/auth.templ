@@ -1,0 +1,142 @@
+package templates
+
+// SetupForm carries the first-run form state.
+type SetupForm struct {
+	Username string
+	Email    string
+	Errors   map[string]string
+	// RestoreError is why an instance export could not be restored;
+	// RestoreMaxBytes the largest file the restore form takes.
+	RestoreError    string
+	RestoreMaxBytes int64
+}
+
+// SetupPage is shown until the first admin account exists.
+templ SetupPage(p Page, f SetupForm) {
+	@Layout(p.WithoutSignIn()) {
+		<div class="narrow">
+			<div class="stack-sm">
+				<h1>Set up FlowShelf</h1>
+				<p class="muted">Create the first admin account. It manages users, categories and settings.</p>
+			</div>
+			<form class="panel form" method="post" action="/setup">
+				@CSRFField(p)
+				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username, Error: f.Errors["username"],
+					Hint:         "3 to 32 characters: letters, digits, dot, dash or underscore.",
+					Autocomplete: "username", Required: true, Autofocus: true, MinLength: 3, MaxLength: 32})
+				@Field(FieldProps{Label: "E-mail", Name: "email", Type: "email", Value: f.Email, Error: f.Errors["email"],
+					Autocomplete: "email", Optional: true})
+				@Field(FieldProps{Label: "Password", Name: "password", Type: "password", Error: f.Errors["password"],
+					Hint: "At least 10 characters.", Autocomplete: "new-password", Required: true, MinLength: 10})
+				@Field(FieldProps{Label: "Repeat password", Name: "password_confirm", Type: "password", Error: f.Errors["password_confirm"],
+					Autocomplete: "new-password", Required: true})
+				<button class="btn btn-primary btn-block" type="submit">Create admin account</button>
+			</form>
+			@restorePanel(p, f.RestoreError, f.RestoreMaxBytes)
+		</div>
+	}
+}
+
+// LoginForm carries the sign-in form state.
+type LoginForm struct {
+	Username     string
+	Next         string // local path to return to after signing in
+	Error        string
+	Notice       string // neutral information, e.g. after registering
+	ShowRegister bool   // link to the sign-up form
+}
+
+// LoginPage is the sign-in page.
+templ LoginPage(p Page, f LoginForm) {
+	@Layout(p.WithoutSignIn()) {
+		<div class="narrow">
+			<h1>Sign in</h1>
+			<form class="panel form" method="post" action="/login">
+				@CSRFField(p)
+				<input type="hidden" name="next" value={ f.Next }/>
+				if f.Notice != "" {
+					@Notice("success", f.Notice, "")
+				}
+				if f.Error != "" {
+					@Notice("danger", f.Error, "")
+				}
+				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username,
+					Autocomplete: "username", Required: true, Autofocus: true})
+				@Field(FieldProps{Label: "Password", Name: "password", Type: "password",
+					Autocomplete: "current-password", Required: true})
+				<button class="btn btn-primary btn-block" type="submit">Sign in</button>
+			</form>
+			if f.ShowRegister {
+				<p class="muted">No account yet? <a href="/register">Create account</a></p>
+			}
+		</div>
+	}
+}
+
+// RegisterForm carries the sign-up form state.
+type RegisterForm struct {
+	Username    string
+	Email       string
+	InviteToken string // set when the form was opened through an invite link
+	RoleName    string // role the invite grants, shown to the invitee
+	Approval    bool   // true when an admin has to approve the account
+	Error       string // problem that is not tied to one field
+	Errors      map[string]string
+}
+
+// RegisterPage is the sign-up form, used with and without an invite.
+templ RegisterPage(p Page, f RegisterForm) {
+	@Layout(p) {
+		<div class="narrow">
+			<div class="stack-sm">
+				if f.InviteToken != "" {
+					<h1>Accept invite</h1>
+					<p class="muted">You have been invited to join as { f.RoleName }. Choose a username and a password.</p>
+				} else {
+					<h1>Create account</h1>
+				}
+			</div>
+			<form class="panel form" method="post" action="/register">
+				@CSRFField(p)
+				<input type="hidden" name="invite" value={ f.InviteToken }/>
+				if f.Error != "" {
+					@Notice("danger", f.Error, "")
+				}
+				if f.Approval {
+					@Notice("", "An admin has to approve new accounts.", "You can sign in once your account has been approved.")
+				}
+				@Field(FieldProps{Label: "Username", Name: "username", Value: f.Username, Error: f.Errors["username"],
+					Hint:         "3 to 32 characters: letters, digits, dot, dash or underscore.",
+					Autocomplete: "username", Required: true, Autofocus: true, MinLength: 3, MaxLength: 32})
+				@Field(FieldProps{Label: "E-mail", Name: "email", Type: "email", Value: f.Email, Error: f.Errors["email"],
+					Autocomplete: "email", Optional: true})
+				@Field(FieldProps{Label: "Password", Name: "password", Type: "password", Error: f.Errors["password"],
+					Hint: "At least 10 characters.", Autocomplete: "new-password", Required: true, MinLength: 10})
+				@Field(FieldProps{Label: "Repeat password", Name: "password_confirm", Type: "password", Error: f.Errors["password_confirm"],
+					Autocomplete: "new-password", Required: true})
+				<div class="hp-field" aria-hidden="true">
+					<label for="f-website">Website</label>
+					<input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"/>
+				</div>
+				<button class="btn btn-primary btn-block" type="submit">Create account</button>
+			</form>
+			<p class="muted">Already have an account? <a href="/login">Sign in</a></p>
+		</div>
+	}
+}
+
+// MessagePage is a small page with a heading, an explanation and one action.
+// It is used for "registration closed", invalid invite links and similar.
+templ MessagePage(p Page, heading string, text string, actionLabel string, actionHref string) {
+	@Layout(messageLayout(p, actionHref)) {
+		<div class="narrow">
+			<div class="panel stack-sm">
+				<h1>{ heading }</h1>
+				<p class="muted">{ text }</p>
+				if actionLabel != "" {
+					<p><a class="btn btn-primary" href={ templ.SafeURL(actionHref) }>{ actionLabel }</a></p>
+				}
+			</div>
+		</div>
+	}
+}

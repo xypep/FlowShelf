@@ -1,0 +1,95 @@
+package templates
+
+// ProfilePage shows a member: who they are, what they have published for
+// everybody, and under tabs their uploads and collections. Everybody who
+// may see the same categories gets the same page.
+templ ProfilePage(p Page, v ProfileView) {
+	@Layout(p) {
+		<section class="panel profile-head" aria-labelledby="profile-h">
+			<span class="avatar avatar-xl" aria-hidden="true">{ v.Initial() }</span>
+			<div class="profile-who">
+				<div class="profile-name">
+					<h1 id="profile-h">{ v.Username }</h1>
+					if v.RoleName != "" {
+						<span class="badge badge-dark">{ v.RoleName }</span>
+					}
+				</div>
+				<p class="profile-since">{ v.Joined() }</p>
+			</div>
+			if v.Own && v.CanCreate {
+				<a class="btn btn-secondary" href={ LibraryPath }>Manage uploads</a>
+			}
+			<dl class="profile-stats">
+				for _, stat := range v.Stats() {
+					<div>
+						<dt>{ stat.Label }</dt>
+						<dd
+							class="num"
+							if stat.Title != "" {
+								title={ stat.Title }
+							}
+						>{ stat.Value }</dd>
+					</div>
+				}
+			</dl>
+		</section>
+		<nav class="tabs" aria-label="Profile sections">
+			for _, tab := range v.Tabs() {
+				<a
+					class="tab"
+					href={ templ.SafeURL(tab.URL) }
+					if tab.Current {
+						aria-current="page"
+					}
+				>{ tab.Label }</a>
+			}
+		</nav>
+		if v.Tab == ProfileTabCollections {
+			@profileCollections(v)
+		} else {
+			@profileUploads(v)
+		}
+	}
+}
+
+templ profileUploads(v ProfileView) {
+	if len(v.Cards) == 0 {
+		<section class="panel empty">
+			<h2>{ v.EmptyHeading() }</h2>
+			<p>{ v.EmptyReason() }</p>
+			if v.Own && v.CanCreate {
+				<p><a class="btn btn-primary" href={ NewEntryPath }>Upload your first entry</a></p>
+			} else {
+				<p><a class="btn btn-secondary" href="/">Browse categories</a></p>
+			}
+		</section>
+	} else {
+		<div class="grid-cards">
+			for i, card := range v.Cards {
+				@Card(card, i >= 4)
+			}
+		</div>
+		@PagerNav(v.Pager)
+	}
+}
+
+// profileCollections lists the collections a member shares with everybody.
+templ profileCollections(v ProfileView) {
+	if len(v.Collections) > 0 {
+		<section class="panel" aria-label={ "Collections of " + v.Username }>
+			@collectionRows(v.Collections, false)
+		</section>
+	} else {
+		<section class="panel empty">
+			if v.Own {
+				<h2>No public collections yet</h2>
+				<p>Collections you share with everybody appear here.</p>
+				<p><a class="btn btn-secondary" href={ CollectionsPath }>Open collections</a></p>
+			} else {
+				<h2>No public collections</h2>
+				<p>Collections { v.Username } shares with everybody appear here.</p>
+				<p><a class="btn btn-secondary" href="/">Browse categories</a></p>
+			}
+		</section>
+	}
+}

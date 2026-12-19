@@ -1,0 +1,269 @@
+package templates
+
+// EntryMethodTabs switches between the ways to make a new entry. The
+// repository tab is only there for members who may set up a sync.
+templ EntryMethodTabs(current string, sync bool) {
+	<nav class="segmented" aria-label="How to add the entry">
+		@methodTab(NewEntryPath, "Upload", current == "upload")
+		@methodTab(SmartImportPath, "Smart import", current == "smart")
+		if sync {
+			@methodTab(SyncNewPath, "From repository", current == "repository")
+		}
+		@methodTab(EntryImportPath, "From ZIP", current == "zip")
+	</nav>
+}
+
+templ methodTab(path, label string, current bool) {
+	<a
+		class="segment"
+		href={ templ.SafeURL(path) }
+		if current {
+			aria-current="page"
+		}
+	>{ label }</a>
+}
+
+// SyncBadge shows a sync state as text plus colour.
+templ SyncBadge(state string) {
+	switch state {
+		case SyncOK:
+			<span class="badge badge-success">{ SyncLabel(state) }</span>
+		case SyncFound, SyncPaused:
+			<span class="badge badge-warning">{ SyncLabel(state) }</span>
+		case SyncFailed:
+			<span class="badge badge-danger">{ SyncLabel(state) }</span>
+		default:
+			<span class="badge">{ SyncLabel(state) }</span>
+	}
+}
+
+// SyncNewPage is the "From repository" tab of the new-entry page: it
+// makes a draft whose files come from a repository.
+templ SyncNewPage(p Page, f SyncForm) {
+	@Layout(p) {
+		<div class="entry-edit stack">
+			<div class="page-head">
+				<h1>New entry</h1>
+				@EntryMethodTabs("repository", true)
+			</div>
+			if len(f.Categories) == 0 {
+				<section class="panel empty">
+					<h2>No categories yet</h2>
+					if p.User != nil && p.User.CanManageUsers {
+						<p>Every entry is filed in a category. Create the first one to get started.</p>
+						<p><a class="btn btn-primary" href="/settings/categories">Create category</a></p>
+					} else {
+						<p>Every entry is filed in a category. An admin has to set them up first.</p>
+						<p><a class="btn btn-secondary" href="/">Back to home</a></p>
+					}
+				</section>
+			} else if len(f.Sources) == 0 {
+				<section class="panel empty">
+					<h2>No sync sources</h2>
+					if p.User != nil && p.User.CanManageSettings {
+						<p>Entries can only follow repositories on services you have listed.</p>
+						<p><a class="btn btn-primary" href={ templ.SafeURL(SyncAdminPath) }>Add source</a></p>
+					} else {
+						<p>An admin has not listed any service to sync from. You can still upload files yourself.</p>
+						<p><a class="btn btn-secondary" href={ templ.SafeURL(NewEntryPath) }>Upload files</a></p>
+					}
+				</section>
+			} else {
+				if f.Paused {
+					@Notice("warning", "Sync is paused on this server", "You can set everything up now. The files are fetched once an admin resumes sync.")
+				}
+				if f.NotSaved {
+					@Notice("danger", "The draft was not created", "Check the marked fields and try again.")
+				}
+				<form class="panel form" method="post" action={ f.action() } hx-boost="true" hx-push-url="false" hx-disabled-elt="find .btn-primary">
+					@CSRFField(p)
+					<div class="panel-head">
+						<h2 class="panel-title">Follow a repository</h2>
+						<p class="panel-desc">This creates a private draft with the name, description and license of the repository. Its files are fetched in the background and kept up to date; you fill in the rest and publish when you are ready.</p>
+					</div>
+					<div class={ "field", templ.KV("has-error", f.Errors["category"] != "") }>
+						<label for="sync-category">Category</label>
+						<select class="select" id="sync-category" name="category" required { invalid(f.Errors["category"] != "")... }>
+							if f.CategoryID == 0 {
+								<option value="" selected>Choose a category</option>
+							}
+							for _, opt := range f.Categories {
+								<option value={ categoryValue(opt.ID) } selected?={ opt.ID == f.CategoryID }>{ opt.Label }</option>
+							}
+						</select>
+						if f.Errors["category"] != "" {
+							<span class="field-error">{ f.Errors["category"] }</span>
+						}
+					</div>
+					@syncFields(f)
+					<div class="actions">
+						<button class="btn btn-primary" type="submit">{ f.submitLabel() }</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// EntrySyncPage shows how the sync of an entry is doing and changes it.
+templ EntrySyncPage(p Page, f SyncForm) {
+	@Layout(p) {
+		<div class="entry-edit stack">
+			<div class="page-head">
+				<div class="page-head-text">
+					<h1>Sync settings</h1>
+					<p class="page-sub">{ f.EntryTitle }</p>
+				</div>
+				<a class="btn btn-ghost" href={ templ.SafeURL(EntryURL(f.EntryID)) }>View entry</a>
+			</div>
+			if f.Paused {
+				@Notice("warning", "Sync is paused on this server", "Nothing is fetched until an admin resumes sync. Your settings are kept.")
+			}
+			if f.State != nil {
+				@syncStatePanel(p, f)
+			}
+			if f.NotSaved {
+				@Notice("danger", "The settings were not saved", "Check the marked fields and try again.")
+			}
+			if len(f.Sources) == 0 {
+				<section class="panel empty">
+					<h2>No sync sources</h2>
+					<p>An admin has not listed any service to sync from.</p>
+					<p><a class="btn btn-secondary" href={ templ.SafeURL(EntryURL(f.EntryID)) }>Back to the entry</a></p>
+				</section>
+			} else {
+				<form class="panel form" method="post" action={ f.action() } hx-boost="true" hx-push-url="false" hx-disabled-elt="find .btn-primary">
+					@CSRFField(p)
+					<div class="panel-head">
+						if f.State == nil {
+							<h2 class="panel-title">Follow a repository</h2>
+							<p class="panel-desc">The files of this entry then come from the repository: each new release or change becomes a new version, with only the files found there.</p>
+						} else {
+							<h2 class="panel-title">Repository</h2>
+							<p class="panel-desc">Pointing the entry to another repository starts over: the next check brings a new version from there.</p>
+						}
+					</div>
+					@syncFields(f)
+					<div class="actions">
+						<button class="btn btn-primary" type="submit">{ f.submitLabel() }</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+templ syncStatePanel(p Page, f SyncForm) {
+	<section class="panel" aria-labelledby="sync-state-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="sync-state-h">Status</h2>
+		</div>
+		<dl class="details">
+			<div>
+				<dt>State</dt>
+				<dd>
+					@SyncBadge(f.State.State)
+				</dd>
+			</div>
+			<div>
+				<dt>Last check</dt>
+				<dd>{ f.State.when(f.State.CheckedAt, "Not yet") }</dd>
+			</div>
+			<div>
+				<dt>Last new version</dt>
+				<dd>{ f.State.when(f.State.ChangedAt, "None yet") }</dd>
+			</div>
+			<div>
+				<dt>Next check</dt>
+				<dd>{ f.State.nextText(f.Paused) }</dd>
+			</div>
+		</dl>
+		if f.State.Message != "" {
+			if f.State.Failed {
+				@Notice("danger", "The last check did not work", f.State.Message)
+			} else {
+				<p class="hint">{ f.State.Message }</p>
+			}
+		}
+		<div class="actions actions-apart">
+			if !f.Paused {
+				<form method="post" action={ templ.SafeURL(EntrySyncCheckPath(f.EntryID)) } hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
+					@CSRFField(p)
+					<button class="btn btn-secondary" type="submit">Check now</button>
+				</form>
+			}
+			<form method="post" action={ templ.SafeURL(EntrySyncStopPath(f.EntryID)) }>
+				@CSRFField(p)
+				<button class="btn btn-ghost-danger" type="submit">Stop syncing</button>
+			</form>
+		</div>
+		<p class="hint">Stopping keeps every version the entry has. It only ends the checks and forgets the access token.</p>
+	</section>
+}
+
+// syncFields are the controls both sync forms share.
+templ syncFields(f SyncForm) {
+	<div class="field-row">
+		<div class={ "field", templ.KV("has-error", f.Errors["source"] != "") }>
+			<label for="sync-source">Hosted on</label>
+			<select class="select" id="sync-source" name="source" required { invalid(f.Errors["source"] != "")... }>
+				for _, opt := range f.Sources {
+					<option value={ opt.Value } selected?={ optionSelected(opt.Value, f.SourceID) }>{ opt.Label }</option>
+				}
+			</select>
+			if f.Errors["source"] != "" {
+				<span class="field-error">{ f.Errors["source"] }</span>
+			}
+		</div>
+		@Field(FieldProps{Label: "Repository", Name: "repo", Value: f.Repo, Error: f.Errors["repo"], Required: true, MaxLength: 300,
+			Placeholder: "owner/name", Hint: "Its name, or its address copied from the browser.", Autocomplete: "off", IDPrefix: "sync-"})
+	</div>
+	<fieldset class={ "field", "sync-mode", templ.KV("has-error", f.Errors["mode"] != "") }>
+		<legend class="label">Follow</legend>
+		<div class="segmented">
+			for _, mode := range syncModes {
+				<label class="segment-option">
+					<input class="visually-hidden" type="radio" name="mode" value={ mode.Value } checked?={ f.Mode == mode.Value }/>
+					<span class="segment">{ mode.Label }</span>
+				</label>
+			}
+		</div>
+		<ul class="choice-hints hint">
+			for _, mode := range syncModes {
+				<li data-for={ mode.Value }><span class="choice-hint-name">{ mode.Label }: </span>{ mode.Hint }</li>
+			}
+		</ul>
+		if f.Errors["mode"] != "" {
+			<span class="field-error">{ f.Errors["mode"] }</span>
+		}
+	</fieldset>
+	<div class="field-row sync-files-only">
+		@Field(FieldProps{Label: "Path", Name: "path", Value: f.Path, Error: f.Errors["path"], Optional: true, MaxLength: 400,
+			Placeholder: "dist/plugin.zip", Hint: "For Files: a file or a folder. Empty is the top folder; subfolders are not included.", Autocomplete: "off", IDPrefix: "sync-"})
+		@Field(FieldProps{Label: "Branch or tag", Name: "ref", Value: f.Ref, Error: f.Errors["ref"], Optional: true, MaxLength: 200,
+			Placeholder: "main", Hint: "For Files. Empty is the default branch.", Autocomplete: "off", IDPrefix: "sync-"})
+	</div>
+	<div class="field-row">
+		<div class={ "field", templ.KV("has-error", f.Errors["interval"] != "") }>
+			<label for="sync-interval">Check for updates</label>
+			<select class="select" id="sync-interval" name="interval" { invalid(f.Errors["interval"] != "")... }>
+				for _, opt := range f.Intervals {
+					<option value={ opt.Value } selected?={ optionSelected(opt.Value, f.Interval) }>{ opt.Label }</option>
+				}
+			</select>
+			if f.Errors["interval"] != "" {
+				<span class="field-error">{ f.Errors["interval"] }</span>
+			}
+		</div>
+		@Field(FieldProps{Label: f.tokenLabel(), Name: "token", Type: "password", Error: f.Errors["token"], Optional: true, MaxLength: 500,
+			Hint: f.tokenHint(), Autocomplete: "new-password", IDPrefix: "sync-"})
+	</div>
+	if f.HasToken {
+		<div class="field">
+			<label class="check">
+				<input type="checkbox" name="clear_token" value="1" checked?={ f.ClearToken }/>
+				<span>Remove the stored access token</span>
+			</label>
+		</div>
+	}
+}

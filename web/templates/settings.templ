@@ -1,0 +1,72 @@
+package templates
+
+// GeneralSettingsPage is where Settings opens: how the instance is set up
+// and where each part is changed.
+templ GeneralSettingsPage(p Page, g GeneralSettings) {
+	@SettingsLayout(p, "general", "Settings") {
+		<section class="panel" aria-labelledby="access-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="access-h">Access</h2>
+				<p class="panel-desc">{ g.AccessSummary() }</p>
+			</div>
+			<dl class="details">
+				<div>
+					<dt>Access mode</dt>
+					<dd>{ g.AccessName() }</dd>
+				</div>
+			</dl>
+			<p class="hint">Set with <code>access_mode</code> in the config file. A change takes effect after a restart.</p>
+		</section>
+		<section class="panel" aria-labelledby="registration-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="registration-h">Registration</h2>
+				<p class="panel-desc">{ registrationSummary(g.Registration) }</p>
+			</div>
+			<dl class="details">
+				<div>
+					<dt>New accounts</dt>
+					<dd>{ g.RegistrationName() }</dd>
+				</div>
+				<div>
+					<dt>Waiting for approval</dt>
+					<dd>{ g.PendingText() }</dd>
+				</div>
+			</dl>
+			<p class="hint">Set with <code>registration</code> in the config file. A change takes effect after a restart.</p>
+			<div class="actions">
+				if g.Pending > 0 {
+					<a class="btn btn-primary" href="/settings/users">Review accounts</a>
+				} else {
+					<a class="btn btn-secondary" href="/settings/users">Manage users and invites</a>
+				}
+			</div>
+		</section>
+		<section class="panel" aria-labelledby="uploads-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="uploads-h">Uploads</h2>
+				<p class="panel-desc">These apply everywhere. A category can set its own limit and file types.</p>
+			</div>
+			<dl class="details">
+				<div>
+					<dt>Size limit per file</dt>
+					<dd class="num">{ FormatBytes(g.UploadLimit) }</dd>
+				</div>
+				<div>
+					<dt>Allowed file types</dt>
+					<dd>{ g.TypesText() }</dd>
+				</div>
+			</dl>
+			<p class="hint">The size limit is set with <code>upload_max_bytes</code> in the config file.</p>
+			<div class="actions">
+				<a class="btn btn-secondary" href={ StorageAdminPath }>Change file types and quotas</a>
+			</div>
+		</section>
+		<section class="panel" aria-labelledby="appearance-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="appearance-h">Appearance</h2>
+				<p class="panel-desc">Kept in this browser. Every member chooses their own theme; System follows the device.</p>
+			</div>
+			@themeSwitch(p, "settings-theme")
+		</section>
+	}
+}

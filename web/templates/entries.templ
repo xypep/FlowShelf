@@ -1,0 +1,629 @@
+package templates
+
+import (
+	"github.com/xypep/flowshelf/web/static"
+	"strconv"
+)
+
+// ---- Form -------------------------------------------------------------------
+
+// EntryFormPage creates or changes an entry.
+templ EntryFormPage(p Page, f EntryForm) {
+	@Layout(p) {
+		<div class={ "entry-edit", "stack", templ.KV("smart-edit", f.Smart != nil) }>
+			<div class="page-head">
+				if f.ID == 0 {
+					<h1>New entry</h1>
+					@EntryMethodTabs(f.Method(), p.User != nil && p.User.CanSync)
+				} else {
+					<h1>Edit entry</h1>
+					<a class="btn btn-ghost" href={ templ.SafeURL(EntryURL(f.ID)) }>View entry</a>
+				}
+			</div>
+			if len(f.Categories) == 0 {
+				<section class="panel empty">
+					<h2>No categories yet</h2>
+					if p.User != nil && p.User.CanManageUsers {
+						<p>Every entry is filed in a category. Create the first one to get started.</p>
+						<p><a class="btn btn-primary" href="/settings/categories">Create category</a></p>
+					} else {
+						<p>Every entry is filed in a category. An admin has to set them up first.</p>
+						<p><a class="btn btn-secondary" href="/">Back to home</a></p>
+					}
+				</section>
+			} else {
+				if f.NotSaved {
+					@Notice("danger", "The entry was not saved", "Check the marked fields and try again.")
+				}
+				if f.Smart != nil {
+					<div class="smart-layout">
+						@smartSource(f.Smart)
+						@entryForm(p, f)
+					</div>
+				} else {
+					@entryForm(p, f)
+				}
+				if len(f.Versions) > 0 {
+					@entryVersions(p, f)
+				}
+				if f.ID != 0 {
+					@entryDelete(p, f)
+				}
+			}
+		</div>
+	}
+}
+
+templ entryForm(p Page, f EntryForm) {
+	<form
+		class="panel form"
+		id="entry-form"
+		method="post"
+		action={ f.Action() }
+		hx-boost="true"
+		hx-push-url="false"
+		hx-disabled-elt=".entry-actions .btn"
+	>
+		@CSRFField(p)
+		if f.ID != 0 {
+			<input type="hidden" name="entry_id" value={ strconv.FormatInt(f.ID, 10) }/>
+		}
+		if f.Smart != nil {
+			<input type="hidden" name="smart" value="1"/>
+		}
+		<div class={ "field", templ.KV("has-error", f.Errors["category"] != "") }>
+			<label for="f-category">Category</label>
+			<div class="row">
+				<select
+					class="select grow"
+					id="f-category"
+					name="category"
+					required
+					{ invalid(f.Errors["category"] != "")... }
+					if f.Errors["category"] != "" {
+						aria-describedby="f-category-error"
+					}
+					hx-post={ EntryFieldsPath }
+					hx-trigger="change"
+					hx-target="#entry-fields"
+					hx-swap="outerHTML"
+					hx-disabled-elt="this"
+				>
+					if f.CategoryID == 0 {
+						<option value="" selected>Choose a category</option>
+					}
+					for _, opt := range f.Categories {
+						<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.CategoryID }>{ opt.Label }</option>
+					}
+				</select>
+				<noscript>
+					<button class="btn btn-secondary" type="submit" name="action" value="fields" formnovalidate>Load fields</button>
+				</noscript>
+			</div>
+			if f.Errors["category"] != "" {
+				<span class="field-error" id="f-category-error">{ f.Errors["category"] }</span>
+			}
+		</div>
+		@Field(FieldProps{Label: "Title", Name: "title", Value: f.Title, Error: f.Errors["title"], Required: true, MaxLength: 120})
+		<div class={ "field", templ.KV("has-error", f.Errors["description"] != "") }>
+			<label for="f-description">Description <span class="optional">(optional)</span></label>
+			<textarea
+				class="textarea textarea-lg"
+				id="f-description"
+				name="description"
+				rows="8"
+				{ invalid(f.Errors["description"] != "")... }
+				if f.Errors["description"] != "" {
+					aria-describedby="f-description-hint f-description-error"
+				} else {
+					aria-describedby="f-description-hint"
+				}
+			>{ f.Description }</textarea>
+			<span class="hint" id="f-description-hint">Markdown works: **bold**, lists, links, tables. HTML is shown as text.</span>
+			if f.Errors["description"] != "" {
+				<span class="field-error" id="f-description-error">{ f.Errors["description"] }</span>
+			}
+		</div>
+		@EntryFieldset(f.FieldsLegend, f.Fields)
+		@TagsField(f.Tags)
+		@entryFiles(f)
+		@EntryTextsPart(f.Texts, false)
+		@entryVersion(f)
+		@entryImages(f)
+		<div class={ "field", templ.KV("has-error", f.Errors["videos"] != "") }>
+			<label for="f-videos">YouTube links <span class="optional">(optional)</span></label>
+			<textarea
+				class="textarea textarea-sm"
+				id="f-videos"
+				name="videos"
+				rows="2"
+				spellcheck="false"
+				placeholder="https://www.youtube.com/watch?v=…"
+				{ invalid(f.Errors["videos"] != "")... }
+				if f.Errors["videos"] != "" {
+					aria-describedby="f-videos-hint f-videos-error"
+				} else {
+					aria-describedby="f-videos-hint"
+				}
+			>{ f.Videos }</textarea>
+			<span class="hint" id="f-videos-hint">One link per line. Shown as a picture that opens YouTube, never as a player.</span>
+			if f.Errors["videos"] != "" {
+				<span class="field-error" id="f-videos-error">{ f.Errors["videos"] }</span>
+			}
+		</div>
+		<fieldset class="fieldset">
+			<legend>Credits</legend>
+			<div class="fieldset-grid">
+				@Field(FieldProps{Label: "Original author", Name: "original_author", Value: f.OriginalAuthor, Error: f.Errors["original_author"], Optional: true, MaxLength: 100})
+				@Field(FieldProps{Label: "Source", Name: "source_url", Type: "url", Value: f.SourceURL, Error: f.Errors["source_url"], Optional: true, MaxLength: 500, Placeholder: "https://…"})
+				<div class={ "field", templ.KV("has-error", f.Errors["license"] != "") }>
+					<label for="f-license">License <span class="optional">(optional)</span></label>
+					<input
+						class="input"
+						id="f-license"
+						name="license"
+						type="text"
+						value={ f.License }
+						list="license-suggestions"
+						maxlength="80"
+						{ invalid(f.Errors["license"] != "")... }
+						if f.Errors["license"] != "" {
+							aria-describedby="f-license-error"
+						}
+					/>
+					<datalist id="license-suggestions">
+						for _, license := range Licenses {
+							<option value={ license }></option>
+						}
+					</datalist>
+					if f.Errors["license"] != "" {
+						<span class="field-error" id="f-license-error">{ f.Errors["license"] }</span>
+					}
+				</div>
+			</div>
+		</fieldset>
+		<fieldset class={ "field", "visibility-field", templ.KV("has-error", f.Errors["visibility"] != "") }>
+			<legend class="label">Visibility</legend>
+			<div class="segmented">
+				for _, choice := range visibilityChoices {
+					<label class="segment-option">
+						<input class="visually-hidden" type="radio" name="visibility" value={ choice.Value } checked?={ f.Visibility == choice.Value }/>
+						<span class="segment">{ choice.Label }</span>
+					</label>
+				}
+			</div>
+			<ul class="visibility-hints hint">
+				for _, choice := range visibilityChoices {
+					<li data-for={ choice.Value }><span class="visibility-hint-name">{ choice.Label }: </span>{ choice.Hint }</li>
+				}
+			</ul>
+			if f.Errors["visibility"] != "" {
+				<span class="field-error">{ f.Errors["visibility"] }</span>
+			}
+		</fieldset>
+		if f.OffersAnonymousDownload {
+			<div class="field">
+				<input type="hidden" name="anonymous_download_offered" value="1"/>
+				<label class="check">
+					<input type="checkbox" name="anonymous_download" value="1" checked?={ f.AnonymousDownload } aria-describedby="f-anonymous-hint"/>
+					<span>Allow downloads without an account</span>
+				</label>
+				<span class="hint" id="f-anonymous-hint">Visitors who are not signed in can download the files of this entry.</span>
+			</div>
+		}
+		<div class="actions entry-actions">
+			if f.Published {
+				<button class="btn btn-secondary" type="submit" name="action" value="draft">Move to drafts</button>
+				<button class="btn btn-primary" type="submit" name="action" value="publish">Save changes</button>
+			} else {
+				<button class="btn btn-secondary" type="submit" name="action" value="draft">Save draft</button>
+				<button class="btn btn-primary" type="submit" name="action" value="publish">Publish entry</button>
+			}
+		</div>
+	</form>
+}
+
+// entryFiles is the files part of the entry form: the files the entry has
+// (each with a "Remove" checkbox), finished uploads waiting to be saved,
+// and the dropzone. Adding files needs JavaScript (resumable uploads);
+// everything else works without.
+templ entryFiles(f EntryForm) {
+	<div class={ "field", templ.KV("has-error", f.Errors["files"] != "") } role="group" aria-labelledby="f-files-label">
+		<span class="label" id="f-files-label">Files <span class="optional">(optional)</span></span>
+		if f.CurrentVersion != "" && f.OlderVersions() > 0 {
+			<span class="hint">These are the files of the current version, { f.CurrentVersion }.</span>
+		}
+		if len(f.Files) > 0 {
+			<ul class="file-list">
+				for _, file := range f.Files {
+					<li class="file-row file-row-done">
+						<div class="file-row-main">
+							<span class="file-name">{ file.Name }</span>
+							<span class="file-note num">{ FormatBytes(file.Size) } · { f.CurrentVersion }</span>
+						</div>
+						<label class="check">
+							<input type="checkbox" name="remove_file" value={ strconv.FormatInt(file.ID, 10) } checked?={ file.Remove }/>
+							<span>Remove<span class="visually-hidden">{ " " + file.Name }</span></span>
+						</label>
+					</li>
+				}
+			</ul>
+		}
+		<ul class="file-list" id="f-upload-list" hidden?={ len(f.Uploads) == 0 }>
+			for _, upload := range f.Uploads {
+				<li class="file-row file-row-done">
+					<div class="file-row-main">
+						<span class="file-name">{ upload.Name }</span>
+						<span class="file-note num">{ FormatBytes(upload.Size) } · Uploaded</span>
+					</div>
+					<input type="hidden" name="upload" value={ upload.ID }/>
+					<button class="btn btn-secondary btn-sm" type="button" data-upload-remove={ upload.ID } hidden>Remove file</button>
+				</li>
+			}
+		</ul>
+		<div
+			class="dropzone"
+			data-dropzone
+			data-endpoint={ UploadsPath }
+			data-list="f-upload-list"
+			data-status="f-files-status"
+			data-rules="f-files-hint"
+			hidden
+		>
+			<p class="dropzone-text">
+				Drop files here or
+				<label class="dropzone-browse" for="f-files">browse</label>
+			</p>
+			<input class="visually-hidden" type="file" id="f-files" multiple aria-describedby="f-files-hint"/>
+			@UploadHint(f.Upload, false)
+		</div>
+		if f.Storage != "" {
+			<p class="hint" id="f-files-storage">{ f.Storage }</p>
+		}
+		<noscript>
+			<p class="hint">Adding files and pictures needs JavaScript. Everything else on this page works without.</p>
+		</noscript>
+		<p class="hint" id="f-files-status" role="status"></p>
+		if f.Errors["files"] != "" {
+			<span class="field-error" id="f-files-error">{ f.Errors["files"] }</span>
+		}
+	</div>
+}
+
+// entryImages is the pictures part of the entry form: the pictures the
+// entry shows (each with "Remove", and a choice of the cover), finished
+// picture uploads waiting to be saved, and a dropzone of their own.
+templ entryImages(f EntryForm) {
+	<div class={ "field", templ.KV("has-error", f.Errors["images"] != "") } role="group" aria-labelledby="f-images-label">
+		<span class="label" id="f-images-label">Preview images <span class="optional">(optional)</span></span>
+		if len(f.Images) > 0 {
+			<ul class="file-list">
+				for i, image := range f.Images {
+					<li class="file-row file-row-done">
+						@pictureThumb(image.Thumbnail)
+						<div class="file-row-main">
+							<span class="file-name">Picture { strconv.Itoa(i + 1) }</span>
+							<span class="file-note num">{ image.Measurements() }</span>
+						</div>
+						if len(f.Images) > 1 {
+							<label class="check">
+								<input type="radio" name="cover" value={ strconv.FormatInt(image.ID, 10) } checked?={ image.Cover }/>
+								<span>Cover<span class="visually-hidden">{ ": picture " + strconv.Itoa(i+1) }</span></span>
+							</label>
+						}
+						<label class="check">
+							<input type="checkbox" name="remove_image" value={ strconv.FormatInt(image.ID, 10) } checked?={ image.Remove }/>
+							<span>Remove<span class="visually-hidden">{ " picture " + strconv.Itoa(i+1) }</span></span>
+						</label>
+					</li>
+				}
+			</ul>
+		}
+		<ul class="file-list" id="f-image-list" hidden?={ len(f.ImageUploads) == 0 }>
+			for _, upload := range f.ImageUploads {
+				<li class="file-row file-row-done">
+					<div class="file-row-main">
+						<span class="file-name">{ upload.Name }</span>
+						<span class="file-note num">{ FormatBytes(upload.Size) } · Uploaded</span>
+					</div>
+					<input type="hidden" name="image" value={ upload.ID }/>
+					<button class="btn btn-secondary btn-sm" type="button" data-upload-remove={ upload.ID } hidden>Remove picture</button>
+				</li>
+			}
+		</ul>
+		<div
+			class="dropzone dropzone-compact"
+			data-dropzone
+			data-endpoint={ UploadsPath }
+			data-list="f-image-list"
+			data-status="f-images-status"
+			data-rules="f-images-hint"
+			data-field="image"
+			data-purpose="image"
+			data-noun="picture"
+			data-paste
+			hidden
+		>
+			<p class="dropzone-text">
+				Drop pictures here or
+				<label class="dropzone-browse" for="f-images">browse</label>
+			</p>
+			<p class="dropzone-paste">Paste a screenshot with <kbd>Ctrl</kbd>+<kbd>V</kbd></p>
+			<input
+				class="visually-hidden"
+				type="file"
+				id="f-images"
+				multiple
+				accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+				aria-describedby="f-images-hint"
+			/>
+			<p
+				class="hint"
+				id="f-images-hint"
+				data-max-bytes={ strconv.FormatInt(f.ImageRules.MaxBytes, 10) }
+				data-max-label={ FormatBytes(f.ImageRules.MaxBytes) }
+			>
+				JPEG, PNG, WebP, GIF or AVIF, up to { FormatBytes(f.ImageRules.MaxBytes) } each. The first picture is the cover.
+			</p>
+		</div>
+		<p class="hint" id="f-images-status" role="status"></p>
+		if f.Errors["images"] != "" {
+			<span class="field-error" id="f-images-error">{ f.Errors["images"] }</span>
+		}
+		<script src={ static.URL("js/upload.js") } defer></script>
+	</div>
+}
+
+// pictureThumb is a small picture of an entry in a list row.
+templ pictureThumb(p Picture) {
+	<picture class={ "picture-thumb", templ.KV("picture-whole", p.Whole) }>
+		<source type="image/avif" srcset={ p.AVIF } sizes="96px"/>
+		<source type="image/webp" srcset={ p.WebP } sizes="96px"/>
+		<img src={ p.Src } alt="" width="96" height="60" loading="lazy" decoding="async"/>
+	</picture>
+}
+
+// UploadHint tells the rules for files in the chosen category. The script
+// of the dropzone reads the size limit from it. With swap it replaces the
+// hint on the page when it arrives next to other content (the category
+// was changed).
+templ UploadHint(h UploadHintData, swap bool) {
+	<p
+		class="hint"
+		id="f-files-hint"
+		data-max-bytes={ strconv.FormatInt(h.MaxBytes, 10) }
+		data-max-label={ FormatBytes(h.MaxBytes) }
+		if swap {
+			hx-swap-oob="true"
+		}
+	>
+		Up to { FormatBytes(h.MaxBytes) } per file.
+		if h.Types != "" {
+			{ " Allowed types: " + h.Types + "." }
+		}
+		{ " An interrupted upload continues where it stopped." }
+	</p>
+}
+
+// EntryCategoryParts is everything on the entry form that depends on the
+// chosen category: the field inputs (the swap target) and the upload rules.
+templ EntryCategoryParts(legend string, inputs []EntryFieldInput, hint UploadHintData, texts EntryTextsForm, smart []SmartTarget) {
+	@EntryFieldset(legend, inputs)
+	@UploadHint(hint, true)
+	@EntryTextsPart(texts, true)
+	if smart != nil {
+		@SmartToolbar(smart, true)
+	}
+}
+
+// EntryFieldset holds the inputs of the chosen category's fields. It is
+// replaced as a whole when another category is picked.
+templ EntryFieldset(legend string, inputs []EntryFieldInput) {
+	if len(inputs) == 0 {
+		<div id="entry-fields" hidden></div>
+	} else {
+		<fieldset class="fieldset" id="entry-fields">
+			<legend>{ legend }</legend>
+			<div class="fieldset-grid">
+				for _, input := range inputs {
+					@entryFieldInput(input)
+				}
+			</div>
+		</fieldset>
+	}
+}
+
+templ entryFieldInput(f EntryFieldInput) {
+	switch f.Kind {
+		case "multiselect":
+			<fieldset class={ "field", "field-wide", templ.KV("has-error", f.Error != "") }>
+				<legend class="label">
+					{ f.Caption() + " " }
+					@requiredMark(f.Required)
+				</legend>
+				<div class="checks checks-flat">
+					for _, opt := range f.Options {
+						<label class="check">
+							<input type="checkbox" name={ f.Name } value={ opt.Value } checked?={ opt.Selected }/>
+							<span>{ opt.Label }</span>
+						</label>
+					}
+				</div>
+				@entryFieldError(f)
+			</fieldset>
+		case "dimensions":
+			<fieldset class={ "field", templ.KV("has-error", f.Error != "") }>
+				<legend class="label">
+					{ f.Caption() + " " }
+					@requiredMark(f.Required)
+				</legend>
+				<div class="axes">
+					for i, axis := range f.Axes {
+						if i > 0 {
+							<span class="axes-times" aria-hidden="true">×</span>
+						}
+						<input
+							class="input"
+							name={ axis.Name }
+							type="text"
+							inputmode="decimal"
+							value={ axis.Value }
+							placeholder={ axis.Short() }
+							aria-label={ f.Label + ": " + axis.Label }
+							{ invalid(f.Error != "")... }
+						/>
+					}
+				</div>
+				@entryFieldError(f)
+			</fieldset>
+		default:
+			<div class={ "field", templ.KV("has-error", f.Error != "") }>
+				<label for={ f.ID() }>
+					{ f.Caption() + " " }
+					@requiredMark(f.Required)
+				</label>
+				switch f.Kind {
+					case "select":
+						<select class="select" id={ f.ID() } name={ f.Name } { invalid(f.Error != "")... }>
+							<option value="">–</option>
+							for _, opt := range f.Options {
+								<option value={ opt.Value } selected?={ opt.Selected }>{ opt.Label }</option>
+							}
+						</select>
+					case "bool":
+						<select class="select" id={ f.ID() } name={ f.Name } { invalid(f.Error != "")... }>
+							<option value="" selected?={ f.Value == "" }>–</option>
+							<option value="yes" selected?={ f.Value == "yes" }>Yes</option>
+							<option value="no" selected?={ f.Value == "no" }>No</option>
+						</select>
+					case "number":
+						<input class="input" id={ f.ID() } name={ f.Name } type="text" inputmode="decimal" value={ f.Value } { invalid(f.Error != "")... }/>
+					default:
+						<input class="input" id={ f.ID() } name={ f.Name } type="text" value={ f.Value } maxlength="200" { invalid(f.Error != "")... }/>
+				}
+				@entryFieldError(f)
+			</div>
+	}
+}
+
+// requiredMark tells which fields have to be filled in before publishing.
+templ requiredMark(required bool) {
+	if !required {
+		<span class="optional">(optional)</span>
+	}
+}
+
+templ entryFieldError(f EntryFieldInput) {
+	if f.Error != "" {
+		<span class="field-error">{ f.Error }</span>
+	}
+}
+
+// entryDelete is the danger zone of the edit page. The tick box is the
+// confirmation: without it the browser does not send the form.
+templ entryDelete(p Page, f EntryForm) {
+	<section class="panel panel-danger" aria-labelledby="delete-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="delete-h">Delete entry</h2>
+			<p class="panel-desc">The entry is removed for good, with its details, tags and files.</p>
+		</div>
+		<form class="panel-split" method="post" action={ templ.SafeURL(EntryURL(f.ID) + "/delete") }>
+			@CSRFField(p)
+			<label class="check">
+				<input type="checkbox" name="confirm" value="yes" required/>
+				<span>Yes, delete this entry</span>
+			</label>
+			<button class="btn btn-danger" type="submit">Delete entry</button>
+		</form>
+	</section>
+}
+
+// ---- Lists ------------------------------------------------------------------
+
+// EntryBadgeList shows the state of an entry. Status is never colour alone.
+templ EntryBadgeList(b EntryBadges) {
+	if b.Hidden {
+		<span class="badge badge-warning">Hidden</span>
+	}
+	if b.Pinned {
+		@badgePinned()
+	}
+	if b.Verified {
+		@badgeVerified()
+	}
+	if b.Draft {
+		<span class="badge badge-dashed">Draft</span>
+	}
+	switch b.Visibility {
+		case "private":
+			<span class="badge badge-dark">Private</span>
+		case "unlisted":
+			<span class="badge">Unlisted</span>
+	}
+}
+
+// EntryRows lists entries as rows. withCategory names the category of each
+// entry, for lists that span categories.
+templ EntryRows(rows []EntryRow, withCategory bool) {
+	<ul class="rows">
+		for _, row := range rows {
+			<li>
+				<a class="row-link" href={ templ.SafeURL(EntryURL(row.ID)) }>
+					<span class="row-link-main">
+						<span class="row-link-head">
+							<span class="row-link-title">{ row.Title }</span>
+							@EntryBadgeList(row.Badges)
+						</span>
+						if len(row.Snippet) > 0 {
+							<span class="row-link-desc clamp-2">
+								for _, piece := range row.Snippet {
+									if piece.Hit {
+										<mark>{ piece.Text }</mark>
+									} else {
+										{ piece.Text }
+									}
+								}
+							</span>
+						} else if row.Excerpt != "" {
+							<span class="row-link-desc clamp-2">{ row.Excerpt }</span>
+						}
+						if withCategory {
+							<span class="row-link-context">{ row.Category }</span>
+						}
+					</span>
+					<span class="row-link-count">{ row.OwnerName } · <time datetime={ ISOTime(row.UpdatedAt) }>{ FormatDate(row.UpdatedAt) }</time></span>
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+// PagerNav moves between the pages of a list.
+templ PagerNav(p Pager) {
+	if p.Pages > 1 {
+		<nav class="pager" aria-label="Pages">
+			if p.Page > 1 {
+				<a class="btn btn-secondary" href={ p.URL(p.Page - 1) } rel="prev">Previous page</a>
+			} else {
+				<span class="btn btn-secondary" aria-disabled="true">Previous page</span>
+			}
+			<ol class="pager-pages">
+				for _, link := range p.Links() {
+					if link.Gap {
+						<li class="pager-gap" aria-hidden="true">…</li>
+					} else if link.Current {
+						<li><a class="pager-page num" href={ p.URL(link.Page) } aria-label={ pageLabel(link.Page) } aria-current="page">{ strconv.Itoa(link.Page) }</a></li>
+					} else {
+						<li><a class="pager-page num" href={ p.URL(link.Page) } aria-label={ pageLabel(link.Page) }>{ strconv.Itoa(link.Page) }</a></li>
+					}
+				}
+			</ol>
+			<span class="pager-status num">Page { strconv.Itoa(p.Page) } of { strconv.Itoa(p.Pages) }</span>
+			if p.Page < p.Pages {
+				<a class="btn btn-secondary" href={ p.URL(p.Page + 1) } rel="next">Next page</a>
+			} else {
+				<span class="btn btn-secondary" aria-disabled="true">Next page</span>
+			}
+		</nav>
+	}
+}

@@ -1,0 +1,100 @@
+package templates
+
+// StorageAdminPath is the settings page for upload rules and quotas.
+const StorageAdminPath = "/settings/storage"
+
+// StorageTypesPath receives the instance-wide list of allowed file types.
+const StorageTypesPath = StorageAdminPath + "/types"
+
+// StorageQuotasPath receives the storage quotas of the roles.
+const StorageQuotasPath = StorageAdminPath + "/quotas"
+
+// StorageAdmin is the data of the storage settings page.
+type StorageAdmin struct {
+	// InstanceLimit is the size limit per file from the config file.
+	InstanceLimit int64
+	// Files and Bytes say what the disk holds.
+	Files int64
+	Bytes int64
+	// Types is the instance-wide list of allowed file types as typed.
+	Types      string
+	TypesError string
+	Quotas     []QuotaRow
+}
+
+// QuotaRow is the storage quota of one role that may upload.
+type QuotaRow struct {
+	Key   string
+	Name  string
+	Value string // as typed, "" = unlimited
+	Error string
+}
+
+func (d StorageAdmin) quotaErrors() bool {
+	for _, row := range d.Quotas {
+		if row.Error != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func storedSummary(files, bytes int64) string {
+	if files == 0 {
+		return "Nothing is stored yet."
+	}
+	noun := " files"
+	if files == 1 {
+		noun = " file"
+	}
+	return FormatBytes(bytes) + " on disk in " + FormatCount(files) + noun + ". Identical files are stored once."
+}
+
+// StorageAdminPage sets what may be uploaded and how much each role may keep.
+templ StorageAdminPage(p Page, d StorageAdmin) {
+	@SettingsLayout(p, "storage", "Storage") {
+		<section class="panel" aria-labelledby="rules-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="rules-h">Upload rules</h2>
+				<p class="panel-desc">These apply everywhere. A category can set its own limit and file types on its page under Categories.</p>
+			</div>
+			<dl class="details">
+				<div>
+					<dt>Size limit per file</dt>
+					<dd class="num">{ FormatBytes(d.InstanceLimit) }</dd>
+				</div>
+				<div>
+					<dt>In use</dt>
+					<dd>{ storedSummary(d.Files, d.Bytes) }</dd>
+				</div>
+			</dl>
+			<p class="hint">The size limit is set with <code>upload_max_bytes</code> in the config file.</p>
+			<form class="form" method="post" action={ templ.SafeURL(StorageTypesPath) }>
+				@CSRFField(p)
+				@Field(FieldProps{Label: "Allowed file types", Name: "upload_types", Value: d.Types, Error: d.TypesError, Optional: true, MaxLength: 1000,
+					Hint: "File endings separated by commas, for example zip, png, pdf. Empty allows every type."})
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Save file types</button>
+				</div>
+			</form>
+		</section>
+		<section class="panel" aria-labelledby="quotas-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="quotas-h">Storage per member</h2>
+				<p class="panel-desc">How much one member may keep in total, by role: the files of their entries plus uploads on the way. Lowering a quota never deletes anything, it only stops new uploads.</p>
+			</div>
+			<form class="form" method="post" action={ templ.SafeURL(StorageQuotasPath) }>
+				@CSRFField(p)
+				<div class="fieldset-grid">
+					for _, row := range d.Quotas {
+						@Field(FieldProps{Label: row.Name, Name: "quota_" + row.Key, Value: row.Value, Error: row.Error, MaxLength: 20, Placeholder: "Unlimited"})
+					}
+				</div>
+				<p class="hint">For example 20 GB. Empty means unlimited.</p>
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Save quotas</button>
+				</div>
+			</form>
+		</section>
+	}
+}

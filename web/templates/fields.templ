@@ -1,0 +1,246 @@
+package templates
+
+import "strconv"
+
+// FieldTypeOption is one entry of the field type select.
+type FieldTypeOption struct {
+	Value string
+	Name  string
+}
+
+// FieldRow is one field in the lists of the category edit page.
+type FieldRow struct {
+	ID       int64
+	Label    string
+	Type     string // display name of the type
+	Detail   string // options or unit, "" if neither
+	Required bool
+	First    bool // first of the category's own fields
+	Last     bool
+	From     string // name of the category an inherited field comes from
+	FromURL  string
+}
+
+// FieldForm carries the state of the add and edit forms of a field.
+type FieldForm struct {
+	Label    string
+	Type     string
+	Unit     string
+	Options  string // textarea: options to add, one per line
+	Required bool
+	Renamed  map[int64]string // edit form: submitted option names
+	Errors   map[string]string
+}
+
+// FieldOptionInput is the input of one existing option on the edit page.
+type FieldOptionInput struct {
+	InputName string
+	Label     string // what the input shows
+	Stored    string // the saved name, for the accessible label
+}
+
+// FieldEdit is the data of the edit page of one field.
+type FieldEdit struct {
+	ID           int64
+	Name         string // saved label, for headings
+	TypeName     string
+	HasUnit      bool
+	HasOptions   bool
+	CategoryName string
+	CategoryURL  string
+	Usage        int64 // entries that store a value for the field
+	Options      []FieldOptionInput
+	Form         FieldForm
+}
+
+func fieldAction(id int64, action string) templ.SafeURL {
+	target := "/settings/fields/" + strconv.FormatInt(id, 10)
+	if action != "" {
+		target += "/" + action
+	}
+	return templ.SafeURL(target)
+}
+
+func fieldsAction(categoryID int64) templ.SafeURL {
+	return templ.SafeURL("/settings/categories/" + strconv.FormatInt(categoryID, 10) + "/fields")
+}
+
+// fieldMeta is the quiet line under a field name: type, then options or unit.
+func fieldMeta(row FieldRow) string {
+	if row.Detail == "" {
+		return row.Type
+	}
+	return row.Type + " · " + row.Detail
+}
+
+// FieldsPanel lists the fields of a category and offers the form for a new one.
+templ FieldsPanel(p Page, categoryID int64, d CategoryEdit) {
+	<section class="panel" id="fields" aria-labelledby="fields-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="fields-h">Fields</h2>
+			<p class="panel-desc">Details every entry here can carry and visitors can filter by, such as a version or a size. They also apply to all subcategories.</p>
+		</div>
+		if len(d.Fields) == 0 && len(d.InheritedFields) == 0 {
+			<p class="muted">No fields yet.</p>
+		} else {
+			<ul class="tree">
+				for _, row := range d.InheritedFields {
+					<li>
+						<div class="tree-row">
+							<div class="tree-main">
+								<span class="tree-name">{ row.Label }</span>
+								<span class="tree-sub">{ fieldMeta(row) }</span>
+							</div>
+							<div class="tree-meta">
+								if row.Required {
+									<span class="badge">Required</span>
+								}
+							</div>
+							<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(row.FromURL + "#fields") }>From { row.From }</a>
+						</div>
+					</li>
+				}
+				for _, row := range d.Fields {
+					<li>
+						<div class="tree-row">
+							<div class="tree-main">
+								<a class="tree-name" href={ fieldAction(row.ID, "") }>{ row.Label }</a>
+								<span class="tree-sub">{ fieldMeta(row) }</span>
+							</div>
+							<div class="tree-meta">
+								if row.Required {
+									<span class="badge">Required</span>
+								}
+							</div>
+							<div class="tree-actions">
+								<form method="post" action={ fieldAction(row.ID, "up") }>
+									@CSRFField(p)
+									<button class="btn btn-ghost btn-icon" type="submit" disabled?={ row.First } aria-label={ "Move field " + row.Label + " up" } title="Move up">
+										@IconArrowUp()
+									</button>
+								</form>
+								<form method="post" action={ fieldAction(row.ID, "down") }>
+									@CSRFField(p)
+									<button class="btn btn-ghost btn-icon" type="submit" disabled?={ row.Last } aria-label={ "Move field " + row.Label + " down" } title="Move down">
+										@IconArrowDown()
+									</button>
+								</form>
+								<a class="btn btn-ghost btn-sm" href={ fieldAction(row.ID, "") } aria-label={ "Edit field " + row.Label }>Edit</a>
+							</div>
+						</div>
+					</li>
+				}
+			</ul>
+		}
+		<details class="disclosure" open?={ len(d.FieldForm.Errors) > 0 }>
+			<summary class="btn btn-secondary">Add field</summary>
+			<form class="form field-form" method="post" action={ fieldsAction(categoryID) }>
+				@CSRFField(p)
+				<div class="field-row">
+					@Field(FieldProps{Label: "Name", Name: "label", IDPrefix: "nf-", Value: d.FieldForm.Label, Error: d.FieldForm.Errors["label"],
+						Required: true, MaxLength: 40, Placeholder: "MC version"})
+					<div class={ "field", templ.KV("has-error", d.FieldForm.Errors["type"] != "") }>
+						<label for="nf-type">Type</label>
+						<select class="select" id="nf-type" name="type" aria-describedby="nf-type-hint">
+							for _, t := range d.FieldTypes {
+								<option value={ t.Value } selected?={ t.Value == d.FieldForm.Type }>{ t.Name }</option>
+							}
+						</select>
+						<span class="hint" id="nf-type-hint">The type cannot be changed later.</span>
+						if d.FieldForm.Errors["type"] != "" {
+							<span class="field-error">{ d.FieldForm.Errors["type"] }</span>
+						}
+					</div>
+				</div>
+				<div class={ "field only-options", templ.KV("has-error", d.FieldForm.Errors["options"] != "") }>
+					<label for="nf-options">Options</label>
+					<textarea class="textarea" id="nf-options" name="options" rows="4" aria-describedby="nf-options-hint">{ d.FieldForm.Options }</textarea>
+					<span class="hint" id="nf-options-hint">One per line. Needed for single and multiple choice.</span>
+					if d.FieldForm.Errors["options"] != "" {
+						<span class="field-error">{ d.FieldForm.Errors["options"] }</span>
+					}
+				</div>
+				<div class="only-unit">
+					@Field(FieldProps{Label: "Unit", Name: "unit", IDPrefix: "nf-", Value: d.FieldForm.Unit, Error: d.FieldForm.Errors["unit"],
+						Optional: true, MaxLength: 16, Placeholder: "blocks", Hint: "Shown after the value, for numbers and sizes."})
+				</div>
+				<label class="check">
+					<input type="checkbox" name="required" value="1" checked?={ d.FieldForm.Required }/>
+					<span>Entries must fill this in before they are published</span>
+				</label>
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Add field</button>
+				</div>
+			</form>
+		</details>
+	</section>
+}
+
+// FieldEditPage changes or deletes one field.
+templ FieldEditPage(p Page, d FieldEdit) {
+	@SettingsLayout(p, "categories", "Edit field " + d.Name) {
+		<section class="panel" aria-labelledby="field-h">
+			<div class="panel-split">
+				<div class="panel-head">
+					<h2 class="panel-title" id="field-h">Details</h2>
+					<p class="panel-desc">{ d.TypeName } field of { d.CategoryName }. The type is fixed.</p>
+				</div>
+				<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(d.CategoryURL + "#fields") }>Back to { d.CategoryName }</a>
+			</div>
+			<form class="form" method="post" action={ fieldAction(d.ID, "") }>
+				@CSRFField(p)
+				<div class="field-row">
+					@Field(FieldProps{Label: "Name", Name: "label", Value: d.Form.Label, Error: d.Form.Errors["label"], Required: true, MaxLength: 40})
+					if d.HasUnit {
+						@Field(FieldProps{Label: "Unit", Name: "unit", Value: d.Form.Unit, Error: d.Form.Errors["unit"],
+							Optional: true, MaxLength: 16, Hint: "Shown after the value."})
+					}
+				</div>
+				if d.HasOptions {
+					<fieldset class={ "field", templ.KV("has-error", d.Form.Errors["options"] != "") }>
+						<legend class="label">Options</legend>
+						<div class="option-list">
+							for _, o := range d.Options {
+								<div>
+									<label class="visually-hidden" for={ o.InputName }>Option { o.Stored }</label>
+									<input class="input" id={ o.InputName } name={ o.InputName } value={ o.Label } maxlength="60"/>
+								</div>
+							}
+						</div>
+						<span class="hint">Rename an option here. Clear its name to remove it; entries then lose that choice.</span>
+						if d.Form.Errors["options"] != "" {
+							<span class="field-error">{ d.Form.Errors["options"] }</span>
+						}
+					</fieldset>
+					<div class="field">
+						<label for="f-options">Add options <span class="optional">(optional)</span></label>
+						<textarea class="textarea" id="f-options" name="options" rows="3" aria-describedby="f-options-hint">{ d.Form.Options }</textarea>
+						<span class="hint" id="f-options-hint">One per line.</span>
+					</div>
+				}
+				<label class="check">
+					<input type="checkbox" name="required" value="1" checked?={ d.Form.Required }/>
+					<span>Entries must fill this in before they are published</span>
+				</label>
+				<div class="actions">
+					<a class="btn btn-secondary" href={ templ.SafeURL(d.CategoryURL + "#fields") }>Discard changes</a>
+					<button class="btn btn-primary" type="submit">Save field</button>
+				</div>
+			</form>
+		</section>
+		<section class="panel panel-danger panel-split" aria-labelledby="delete-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="delete-h">Delete field</h2>
+				if d.Usage == 0 {
+					<p class="panel-desc">No entry has a value for this field yet.</p>
+				} else {
+					<p class="panel-desc">{ plural(int(d.Usage), "entry has", "entries have") } a value for this field. Deleting it removes those values; the entries themselves stay.</p>
+				}
+			</div>
+			<form method="post" action={ fieldAction(d.ID, "delete") }>
+				@CSRFField(p)
+				<button class="btn btn-danger" type="submit">Delete field</button>
+			</form>
+		</section>
+	}
+}

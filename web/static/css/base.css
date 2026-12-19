@@ -1,0 +1,467 @@
+/* FlowShelf – design tokens, reset and page layout.
+   Source of truth for all values: docs/design-guide.md */
+
+:root {
+  /* Colours: light (default) */
+  --bg:            #F7F3EA;
+  --surface:       #FFFDF8;
+  --surface-sunk:  #FBF8F1;
+  --tonal:         #EFE9DC;
+  --tonal-soft:    #F3EEE3;
+  --thumb:         #E3DDD0;
+  --text:          #1C1B19;
+  --text-body:     #2E2C28;
+  --text-muted:    #4A463E;
+  --text-subtle:   #6B665C;
+  --border:        rgba(28,27,25,0.08);
+  --border-strong: rgba(28,27,25,0.14);
+  --border-dashed: rgba(28,27,25,0.22);
+  --accent:        #1C1B19;
+  --on-accent:     #FFFDF8;
+
+  /* Meaning colours */
+  --verified-bg:   #DCEBFA;  --verified-fg: #1D5C99;
+  --pinned-bg:     #F3E6C4;  --pinned-fg:   #7A5A12;
+  --success:       #3E8A4B;  --success-fg:  #2F6B3A;
+  --warning:       #C98A1B;  --warning-fg:  #8A5A0B;
+  --danger:        #A33A2E;
+  --selection:     #9CC3EB;
+
+  /* Type */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-xs: 12px;  --fs-sm: 13px;  --fs-base: 15px;  --fs-md: 16px;
+  --fs-lg: 18px;  --fs-xl: 24px;  --fs-2xl: 28px;   --fs-3xl: 32px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --lh-tight: 1.2;  --lh-body: 1.55;
+  --tracking-heading: -0.02em;
+
+  /* Spacing (4px grid) */
+  --space-1: 4px;   --space-2: 8px;   --space-3: 12px;  --space-4: 16px;
+  --space-5: 20px;  --space-6: 24px;  --space-7: 28px;  --space-8: 32px;
+  --space-10: 40px; --space-12: 48px; --space-20: 80px;
+
+  /* Radii */
+  --radius-badge: 6px;
+  --radius-chip:  8px;
+  --radius-item:  10px;
+  --radius-ctrl:  12px;
+  --radius-card:  14px;
+  --radius-panel: 16px;
+  --radius-pill:  999px;
+
+  /* Shadows */
+  --shadow-xs:   0 1px 2px rgba(28,27,25,0.08);
+  --shadow-card: 0 1px 2px rgba(28,27,25,0.06), 0 8px 24px rgba(28,27,25,0.09);
+  --shadow-card-hover: 0 2px 4px rgba(28,27,25,0.07), 0 12px 32px rgba(28,27,25,0.12);
+  --shadow-pop:  0 1px 2px rgba(28,27,25,0.08), 0 12px 32px rgba(28,27,25,0.14);
+
+  /* Breakpoints (reference only; media queries need literal numbers) */
+  --bp-sm: 640px; --bp-md: 900px; --bp-lg: 1200px;
+
+  /* Layout & motion */
+  --page-max: 1200px;
+  --tap-min: 44px;
+  --panel-pad: var(--space-6);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms; --dur-base: 180ms;
+
+  color-scheme: light;
+}
+
+/* Dark mode: depth through lighter surfaces instead of shadows */
+:root[data-theme="dark"] {
+  --bg: #1A1917;  --surface: #24221F;  --surface-sunk: #201E1B;
+  --tonal: #34312C;  --tonal-soft: #2C2A26;  --thumb: #3A3631;
+  --text: #F2EEE6;  --text-body: #E2DDD3;  --text-muted: #C9C2B5;  --text-subtle: #A39C8F;
+  --border: rgba(255,255,255,0.08);  --border-strong: rgba(255,255,255,0.14);
+  --border-dashed: rgba(255,255,255,0.22);
+  --accent: #F2EEE6;  --on-accent: #1A1917;
+  --verified-bg: #1E3A57;  --verified-fg: #A9CDF2;
+  --pinned-bg: #4A3B17;    --pinned-fg: #E8CE8A;
+  --success: #6DB37A;  --success-fg: #8FCB9A;
+  --warning: #E0A84A;  --warning-fg: #EBC07A;
+  --danger: #E08A7E;
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-card-hover: 0 2px 6px rgba(0,0,0,0.35);
+  --shadow-pop: 0 8px 24px rgba(0,0,0,0.45);
+
+  color-scheme: dark;
+}
+
+/* ---------- Reset ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, fieldset, legend, blockquote, pre { margin: 0; padding: 0; }
+ul[class], ol[class] { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+img, svg, video { display: block; max-width: 100%; }
+img { height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; }
+[hidden] { display: none !important; }
+
+/* ---------- Type ---------- */
+
+h1, h2, h3, h4 {
+  color: var(--text);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-heading);
+}
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li, .hint { text-wrap: pretty; }
+h1 { font-size: var(--fs-2xl); }
+h2 { font-size: var(--fs-xl); }
+h3 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
+h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+
+a { color: inherit; text-underline-offset: 3px; }
+code, kbd, pre { font-family: var(--font-mono); font-size: 0.93em; }
+
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-muted); }
+.subtle { color: var(--text-subtle); }
+.small { font-size: var(--fs-sm); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Focus ---------- */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 100;
+  padding: var(--space-3) var(--space-4);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-ctrl);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.skip-link:focus { top: var(--space-4); }
+
+/* ---------- Page layout ---------- */
+
+.page {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-20);
+}
+
+.page > * + * { margin-top: var(--space-6); }
+
+.stack > * + * { margin-top: var(--space-6); }
+.stack-sm > * + * { margin-top: var(--space-3); }
+.stack-lg > * + * { margin-top: var(--space-10); }
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: var(--space-6);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.row-between { justify-content: space-between; }
+.grow { flex: 1 1 auto; min-width: 0; }
+
+/* ---------- Navbar (pill, in the content flow, not sticky) ---------- */
+
+.navbar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6);
+  min-height: 60px;
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-card);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  margin-right: var(--space-4);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-heading);
+  text-decoration: none;
+}
+
+/* Navbar items: pills next to the wordmark, the current one filled */
+.nav-items { display: flex; flex-wrap: wrap; gap: 2px; }
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.nav-item[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: var(--fw-semibold); }
+/* Search, upload and account sit at the right end */
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+/* Icon-only navbar control (search, menu): a full-size round tap target */
+.nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.nav-icon[aria-current] { background: var(--accent); color: var(--on-accent); }
+/* The one pill-shaped button: the navbar's "Upload" */
+.btn.nav-new { border-radius: var(--radius-pill); }
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
+  .nav-item[aria-current]:hover { color: var(--on-accent); }
+  .nav-icon:not([aria-current]):hover { background: var(--tonal-soft); color: var(--text); }
+}
+
+/* ---------- Navbar menus: <details>, so they open without a script ---------- */
+
+.account { position: relative; }
+.account > summary, .nav-toggle > summary { list-style: none; cursor: pointer; }
+.account > summary::-webkit-details-marker, .nav-toggle > summary::-webkit-details-marker { display: none; }
+.account > summary { user-select: none; transition: box-shadow var(--dur-fast) var(--ease-out); }
+.account[open] > summary { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* While a menu is open its button reaches over the whole page: a click
+   anywhere outside the menu lands on it and closes the menu again. */
+.account[open] > summary::before, .nav-toggle[open] > summary::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  cursor: default;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-3));
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-2);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+}
+/* On dark pages a shadow alone does not lift the menu off a panel of the
+   same colour; a hairline does. */
+:root[data-theme="dark"] .menu { box-shadow: var(--shadow-pop), 0 0 0 1px var(--border-strong); }
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 10px 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.menu-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.menu-name { color: var(--text); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.menu-role { color: var(--text-subtle); font-size: var(--fs-sm); }
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-item);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.menu-item-danger { color: var(--danger); }
+.menu-rule { height: 1px; margin: 6px var(--space-1); border: 0; background: var(--border); }
+.menu-theme { padding: var(--space-2) var(--space-3) var(--space-3); }
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover { background: var(--tonal-soft); }
+}
+
+/* Theme switch: label above, three segments of equal width */
+.theme-switch { display: flex; flex-direction: column; gap: var(--space-2); }
+.theme-switch-label { color: var(--text-subtle); font-size: var(--fs-sm); }
+.theme-switch .segmented { display: flex; flex-wrap: nowrap; }
+.theme-switch .segment { flex: 1 1 0; justify-content: center; padding: 0 var(--space-2); }
+
+/* Menu button of the folded navbar: hidden while the links fit */
+.nav-toggle { display: none; }
+.nav-toggle .icon-close, .nav-toggle[open] .icon-menu { display: none; }
+.nav-toggle[open] .icon-close { display: block; }
+.nav-toggle[open] > summary { background: var(--tonal); color: var(--text); }
+
+/* Below --bp-md the links leave the bar and open as a menu under it. */
+@media (max-width: 899px) {
+  .navbar { padding-left: var(--space-2); }
+  .navbar > .wordmark:first-child { margin-left: var(--space-3); }
+  .nav-toggle { display: block; }
+  .nav-items-fold { display: none; }
+  .nav-toggle[open] ~ .nav-items-fold {
+    position: absolute;
+    top: calc(100% + var(--space-3));
+    left: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    width: 240px;
+    max-width: 100%;
+    padding: var(--space-2);
+    background: var(--surface);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-pop);
+  }
+  :root[data-theme="dark"] .nav-toggle[open] ~ .nav-items-fold { box-shadow: var(--shadow-pop), 0 0 0 1px var(--border-strong); }
+  .nav-items-fold .nav-item { padding: 0 var(--space-3); border-radius: var(--radius-item); color: var(--text); }
+  .nav-items-fold .nav-item[aria-current] { color: var(--on-accent); }
+}
+
+/* ---------- Settings: section list on the left, panels on the right ---------- */
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+.sidenav {
+  flex: 1 1 220px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sidenav-item {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 14px;
+  border-radius: var(--radius-item);
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.sidenav-item[aria-current="page"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--shadow-xs);
+}
+.settings-body {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sidenav-item:not([aria-current="page"]):hover { background: var(--tonal-soft); color: var(--text); }
+}
+/* Once the list sits above the panels it runs sideways instead of down. */
+@media (max-width: 880px) {
+  .sidenav { flex-direction: row; flex-wrap: wrap; gap: var(--space-1); }
+}
+
+/* ---------- HTMX request indicator (htmx's own inline styles are disabled) ---------- */
+
+.htmx-indicator { opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 640px) {
+  :root { --panel-pad: var(--space-5); }
+  .page { padding-left: var(--space-4); padding-right: var(--space-4); }
+  /* The wordmark already leads home. */
+  .wordmark { margin-right: 0; }
+  .nav-items:not(.nav-items-fold) { display: none; }
+  /* "Upload" shrinks to its plus icon; the link keeps its name. */
+  .btn.nav-new { width: var(--tap-min); padding: 0; }
+  .nav-new-label {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The narrowest phones: everything still has to fit on one line. */
+@media (max-width: 359px) {
+  .navbar { gap: var(--space-1); padding: var(--space-2) var(--space-1); }
+  .nav-actions { gap: var(--space-1); }
+  .wordmark { font-size: var(--fs-md); }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

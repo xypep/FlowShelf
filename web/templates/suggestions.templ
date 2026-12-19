@@ -1,0 +1,321 @@
+package templates
+
+import "strconv"
+
+// SuggestionsPage lists the category suggestions: waiting or decided.
+templ SuggestionsPage(p Page, v SuggestionsView) {
+	@Layout(p) {
+		<div class="page-head">
+			<h1>Category suggestions</h1>
+			if v.Decided || len(v.Rows) > 0 {
+				<a class="btn btn-primary" href={ SuggestionNewPath }>Suggest category</a>
+			}
+		</div>
+		<nav class="segmented moderation-tabs" aria-label="Suggestions">
+			<a
+				class="segment"
+				href={ SuggestionsPath }
+				if !v.Decided {
+					aria-current="page"
+				}
+			>Open</a>
+			<a
+				class="segment"
+				href={ templ.SafeURL(SuggestionsDecidedURL()) }
+				if v.Decided {
+					aria-current="page"
+				}
+			>Decided</a>
+		</nav>
+		if len(v.Rows) == 0 && v.Decided {
+			<section class="panel empty">
+				<h2>Nothing decided yet</h2>
+				<p>Suggestions that were accepted or declined are listed here.</p>
+				<p><a class="btn btn-secondary" href={ SuggestionsPath }>View open suggestions</a></p>
+			</section>
+		} else if len(v.Rows) == 0 {
+			<section class="panel empty">
+				<h2>No open suggestions</h2>
+				<p>Missing a category? Suggest it here, and the others can say what they think before an admin decides.</p>
+				<p><a class="btn btn-primary" href={ SuggestionNewPath }>Suggest category</a></p>
+			</section>
+		} else {
+			<section class="panel" aria-label={ suggestionListLabel(v.Decided) }>
+				<ul class="records">
+					for _, row := range v.Rows {
+						<li class="record">
+							<div class="record-main">
+								<p class="record-title"><a href={ templ.SafeURL(row.URL()) }>{ row.Name }</a></p>
+								<p class="record-line">{ row.Line() }</p>
+							</div>
+							<div class="record-outcome">
+								if v.Decided {
+									<span class={ row.StatusClass() }>{ row.StatusLabel() }</span>
+								}
+								<span class="record-when">
+									{ row.RepliesLabel() + " · " }
+									<time datetime={ ISOTime(row.At()) } title={ FormatDateTime(row.At()) }>{ row.When() }</time>
+								</span>
+							</div>
+						</li>
+					}
+				</ul>
+			</section>
+		}
+	}
+}
+
+func suggestionListLabel(decided bool) string {
+	if decided {
+		return "Decided suggestions"
+	}
+	return "Open suggestions"
+}
+
+// placeSelect chooses where a suggested category goes.
+templ placeSelect(f SuggestionForm, id string, label string) {
+	<div class={ "field", templ.KV("has-error", f.Errors["parent"] != "") }>
+		<label for={ id }>{ label }</label>
+		<select
+			class="select"
+			id={ id }
+			name="parent"
+			{ invalid(f.Errors["parent"] != "")... }
+			if f.Errors["parent"] != "" {
+				aria-describedby={ id + "-error" }
+			}
+		>
+			<option value="" selected?={ f.ParentID == 0 }>Top level</option>
+			for _, opt := range f.Places {
+				<option value={ strconv.FormatInt(opt.ID, 10) } selected?={ opt.ID == f.ParentID }>{ opt.Label }</option>
+			}
+		</select>
+		if f.Errors["parent"] != "" {
+			<span class="field-error" id={ id + "-error" }>{ f.Errors["parent"] }</span>
+		}
+	</div>
+}
+
+// SuggestionNewPage is the form for a new suggestion.
+templ SuggestionNewPage(p Page, f SuggestionForm) {
+	@Layout(p) {
+		@Breadcrumb([]Crumb{{Name: "Category suggestions", URL: SuggestionsPath}}, "New")
+		<div class="page-head">
+			<h1>Suggest category</h1>
+		</div>
+		<section class="panel panel-narrow">
+			<form class="form" method="post" action={ SuggestionsPath } hx-boost="true" hx-push-url="false" hx-disabled-elt=".actions .btn">
+				@CSRFField(p)
+				@Field(FieldProps{Label: "Name", Name: "name", Value: f.Name, Error: f.Errors["name"], Required: true, MaxLength: 80,
+					Autofocus: f.Errors["name"] != ""})
+				@placeSelect(f, "f-parent", "Where does it go?")
+				<div class={ "field", templ.KV("has-error", f.Errors["reason"] != "") }>
+					<label for="f-reason">What would go in there?</label>
+					<textarea
+						class="textarea textarea-sm"
+						id="f-reason"
+						name="reason"
+						rows="4"
+						required
+						maxlength={ strconv.Itoa(SuggestionReasonMax) }
+						{ invalid(f.Errors["reason"] != "")... }
+						autofocus?={ f.Errors["reason"] != "" && f.Errors["name"] == "" }
+						aria-describedby={ describedBy("f-reason-hint", "f-reason-error", f.Errors["reason"] != "") }
+					>{ f.Reason }</textarea>
+					<span class="hint" id="f-reason-hint">Everybody with an account can read and discuss this. An admin decides.</span>
+					if f.Errors["reason"] != "" {
+						<span class="field-error" id="f-reason-error">{ f.Errors["reason"] }</span>
+					}
+				</div>
+				<div class="actions">
+					<a class="btn btn-secondary" href={ SuggestionsPath }>Cancel</a>
+					<button class="btn btn-primary" type="submit">Send suggestion</button>
+				</div>
+			</form>
+		</section>
+	}
+}
+
+// SuggestionPage is one suggestion with its discussion and, for admins,
+// the decision.
+templ SuggestionPage(p Page, v SuggestionView) {
+	@Layout(p) {
+		@Breadcrumb([]Crumb{{Name: "Category suggestions", URL: SuggestionsPath}}, v.Name)
+		<div class="suggestion">
+			<section class="panel" aria-labelledby="suggestion-h">
+				<p class="suggestion-kind">
+					<span class={ v.StatusClass() }>{ v.StatusLabel() }</span>
+					<span class="suggestion-place">{ v.PlaceLabel() }</span>
+				</p>
+				<h1 class="suggestion-title" id="suggestion-h">{ v.Name }</h1>
+				<p class="suggestion-by">
+					Suggested by{ " " }
+					if v.HasProfile {
+						<a href={ templ.SafeURL(ProfileURL(v.AuthorName)) }>{ v.AuthorName }</a>
+					} else {
+						{ v.AuthorName }
+					}
+					{ " · " }
+					<time datetime={ ISOTime(v.CreatedAt) } title={ FormatDateTime(v.CreatedAt) }>{ v.When() }</time>
+				</p>
+				<p class="suggestion-text">{ v.Reason }</p>
+				if v.Status == "accepted" {
+					<div class="notice notice-success" role="status">
+						<p class="notice-title">Accepted { v.DecisionLine() }</p>
+						if v.CategoryURL != "" {
+							<p><a href={ templ.SafeURL(v.CategoryURL) }>Open the category</a></p>
+						}
+					</div>
+				} else if v.Status == "declined" {
+					<div class="notice" role="status">
+						<p class="notice-title">Declined { v.DecisionLine() }</p>
+						if v.Note != "" {
+							<p>{ v.Note }</p>
+						}
+					</div>
+				}
+			</section>
+			<section class="panel" id="discussion" aria-labelledby="discussion-h">
+				<h2 class="panel-title" id="discussion-h">
+					Discussion
+					if len(v.Replies) > 0 {
+						{ " " }
+						<span class="count num">{ v.RepliesLabel() }</span>
+					}
+				</h2>
+				if len(v.Replies) == 0 {
+					<p class="muted">
+						if v.Open() {
+							No replies yet. Say what you think of it.
+						} else {
+							Nobody replied.
+						}
+					</p>
+				} else {
+					<ol class="comment-list">
+						for _, reply := range v.Replies {
+							@suggestionReply(p, reply)
+						}
+					</ol>
+				}
+				if v.Open() {
+					<form
+						class="comment-form comment-new"
+						method="post"
+						action={ templ.SafeURL(SuggestionActionURL(v.ID, "replies")) }
+						hx-boost="true"
+						hx-push-url="false"
+						hx-disabled-elt="find button"
+					>
+						@CSRFField(p)
+						<div class={ "field", templ.KV("has-error", v.ReplyError != "") }>
+							<label for={ SuggestionReplyID }>Your reply</label>
+							<textarea
+								class="textarea"
+								id={ SuggestionReplyID }
+								name="body"
+								rows="3"
+								required
+								maxlength={ strconv.Itoa(SuggestionReplyMax) }
+								{ invalid(v.ReplyError != "")... }
+								autofocus?={ v.ReplyError != "" }
+								if v.ReplyError != "" {
+									aria-describedby="f-reply-error"
+								}
+							>{ v.Reply }</textarea>
+							if v.ReplyError != "" {
+								<span class="field-error" id="f-reply-error">{ v.ReplyError }</span>
+							}
+						</div>
+						<div class="actions">
+							<button class={ "btn", templ.KV("btn-primary", !v.CanDecide), templ.KV("btn-secondary", v.CanDecide) } type="submit">Post reply</button>
+						</div>
+					</form>
+				} else {
+					<p class="muted suggestion-closed">The discussion is closed.</p>
+				}
+			</section>
+			if v.CanDecide {
+				@suggestionDecision(p, v)
+			}
+		</div>
+	}
+}
+
+templ suggestionReply(p Page, r SuggestionReply) {
+	<li class="comment" id={ r.Anchor() }>
+		<span class="avatar avatar-sm" aria-hidden="true">{ initialOf(r.AuthorName) }</span>
+		<div class="comment-main">
+			<p class="comment-head">
+				if r.HasProfile {
+					<a class="comment-author" href={ templ.SafeURL(ProfileURL(r.AuthorName)) }>{ r.AuthorName }</a>
+				} else {
+					<span class="comment-author">{ r.AuthorName }</span>
+				}
+				<time class="comment-time" datetime={ ISOTime(r.CreatedAt) } title={ FormatDateTime(r.CreatedAt) }>{ r.When() }</time>
+			</p>
+			<p class="comment-body suggestion-text">{ r.Body }</p>
+			if r.DeleteURL != "" {
+				<div class="comment-actions">
+					<details class="comment-delete">
+						<summary class="btn btn-link btn-sm">Delete<span class="visually-hidden">{ " reply" }</span></summary>
+						<form class="comment-confirm" method="post" action={ templ.SafeURL(r.DeleteURL) } hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
+							@CSRFField(p)
+							<span class="comment-confirm-text">Remove this reply for good?</span>
+							<button class="btn btn-danger btn-sm" type="submit">Delete reply</button>
+						</form>
+					</details>
+				</div>
+			}
+		</div>
+	</li>
+}
+
+// suggestionDecision is the admin's part: accept with name and place as
+// they will be created, decline with a word, or remove the suggestion.
+templ suggestionDecision(p Page, v SuggestionView) {
+	<section class="panel" id="decision" aria-labelledby="decision-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="decision-h">Decision</h2>
+			if v.Open() {
+				<p class="panel-desc">Accepting creates the category with the rules of the one above it. Everything else can be set under Settings afterwards.</p>
+			}
+		</div>
+		if v.Open() {
+			<form class="form" method="post" action={ templ.SafeURL(SuggestionActionURL(v.ID, "accept")) } hx-boost="true" hx-push-url="false" hx-disabled-elt="find .actions .btn">
+				@CSRFField(p)
+				<div class="form-cols">
+					@Field(FieldProps{Label: "Name", Name: "name", Value: v.Accept.Name, Error: v.Accept.Errors["name"], Required: true, MaxLength: 80,
+						IDPrefix: "accept-", Autofocus: v.Accept.Errors["name"] != ""})
+					@placeSelect(v.Accept, "accept-parent", "Place")
+				</div>
+				<div class="actions">
+					<button class="btn btn-primary" type="submit">Accept suggestion</button>
+				</div>
+			</form>
+		}
+		<div class="suggestion-others">
+			if v.Open() {
+				<details class="suggestion-other" open?={ v.DeclineError != "" }>
+					<summary class="btn btn-secondary">Decline suggestion</summary>
+					<form class="form suggestion-confirm" method="post" action={ templ.SafeURL(SuggestionActionURL(v.ID, "decline")) } hx-boost="true" hx-push-url="false" hx-disabled-elt="find .btn">
+						@CSRFField(p)
+						@Field(FieldProps{Label: "Why not?", Name: "note", Value: v.DeclineNote, Error: v.DeclineError, Optional: true, MaxLength: SuggestionNoteMax,
+							IDPrefix: "decline-", Hint: "Shown with the declined suggestion.", Autofocus: v.DeclineError != ""})
+						<div class="actions">
+							<button class="btn btn-secondary" type="submit">Decline suggestion</button>
+						</div>
+					</form>
+				</details>
+			}
+			<details class="suggestion-other suggestion-delete">
+				<summary class="btn btn-ghost-danger">Delete suggestion</summary>
+				<form class="suggestion-confirm case-confirm" method="post" action={ templ.SafeURL(SuggestionActionURL(v.ID, "delete")) } hx-boost="true" hx-push-url="false" hx-disabled-elt="find .btn">
+					@CSRFField(p)
+					<span class="case-confirm-text">Remove this suggestion and its discussion for good?</span>
+					<button class="btn btn-danger" type="submit">Delete suggestion</button>
+				</form>
+			</details>
+		</div>
+	</section>
+}

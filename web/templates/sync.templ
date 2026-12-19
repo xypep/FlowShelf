@@ -1,0 +1,117 @@
+package templates
+
+// SyncAdminPage switches repository sync on and off and lists the
+// services members can sync from.
+templ SyncAdminPage(p Page, d SyncAdmin) {
+	@SettingsLayout(p, "sync", "Sync sources") {
+		<section class="panel" aria-labelledby="sync-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="sync-h">Repository sync</h2>
+				<p class="panel-desc">{ d.summary() }</p>
+			</div>
+			<dl class="details">
+				<div>
+					<dt>Status</dt>
+					<dd>
+						if d.Enabled {
+							<span class="badge badge-success">On</span>
+						} else {
+							<span class="badge badge-warning">Paused</span>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>Synced entries</dt>
+					<dd class="num">{ d.EntriesText() }</dd>
+				</div>
+				if d.Entries > 0 {
+					<div>
+						<dt>Last check failed</dt>
+						<dd class="num">{ d.FailedText() }</dd>
+					</div>
+				}
+			</dl>
+			<p class="hint">Until this switch is used, <code>sync_enabled</code> in the config file decides.</p>
+			<form class="actions" method="post" action={ templ.SafeURL(SyncSwitchPath) }>
+				@CSRFField(p)
+				if d.Enabled {
+					<input type="hidden" name="enabled" value="0"/>
+					<button class="btn btn-secondary" type="submit">Pause sync</button>
+				} else {
+					<input type="hidden" name="enabled" value="1"/>
+					<button class="btn btn-primary" type="submit">Resume sync</button>
+				}
+			</form>
+		</section>
+		<section class="panel panel-flush" aria-labelledby="sources-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="sources-h">Sources</h2>
+				<p class="panel-desc">Members can sync entries only from the services listed here. Add your own Forgejo, Gitea or GitLab, or a GitHub Enterprise server.</p>
+			</div>
+			if len(d.Sources) > 0 {
+				<div class="table-scroll">
+					<table class="table table-stack">
+						<thead>
+							<tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Address</th><th scope="col" class="num">Entries</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+						</thead>
+						<tbody>
+							for _, source := range d.Sources {
+								<tr>
+									<td data-label="Name">{ source.Name }</td>
+									<td data-label="Type">{ source.Kind }</td>
+									<td data-label="Address" class="cell-wrap">{ source.Address }</td>
+									<td data-label="Entries" class="num">{ source.entriesText() }</td>
+									<td class="cell-fit">
+										if source.Entries == 0 {
+											<div class="table-actions">
+												<form method="post" action={ templ.SafeURL(SyncSourceRemovePath(source.ID)) }>
+													@CSRFField(p)
+													<button class="btn btn-ghost-danger btn-sm" type="submit" aria-label={ "Remove source " + source.Name }>Remove source</button>
+												</form>
+											</div>
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<div class="panel-section">
+					<p class="hint">A source can be removed once no entry syncs from it.</p>
+				</div>
+			} else {
+				<div class="panel-section">
+					<p class="muted">No sources. Until you add one, nobody can sync an entry from a repository.</p>
+				</div>
+			}
+			<div class="panel-section">
+				<details class="disclosure" open?={ len(d.Errors) > 0 }>
+					<summary class="btn btn-secondary">Add source</summary>
+					<form class="form" method="post" action={ templ.SafeURL(SyncSourcesPath) }>
+						@CSRFField(p)
+						<div class="field-row">
+							<div class={ "field", templ.KV("has-error", d.Errors["kind"] != "") }>
+								<label for="source-kind">Type</label>
+								<select class="select" id="source-kind" name="kind">
+									for _, kind := range d.Kinds {
+										<option value={ kind.Value } selected?={ kind.Value == d.NewKind }>{ kind.Label }</option>
+									}
+								</select>
+								if d.Errors["kind"] != "" {
+									<span class="field-error">{ d.Errors["kind"] }</span>
+								}
+							</div>
+							@Field(FieldProps{Label: "Name", Name: "name", Value: d.NewName, Error: d.Errors["name"], Required: true, MaxLength: 40,
+								Hint: "What members see when they choose, for example Codeberg.", Autocomplete: "off", IDPrefix: "source-"})
+						</div>
+						@Field(FieldProps{Label: "Address", Name: "address", Type: "url", Value: d.NewAddress, Error: d.Errors["address"], Required: true, MaxLength: 200,
+							Placeholder: "https://codeberg.org", Hint: "The address of the service itself, not of one repository. Use https so access tokens travel encrypted.", Autocomplete: "off", IDPrefix: "source-"})
+						<div class="actions">
+							<button class="btn btn-primary" type="submit">Add source</button>
+						</div>
+					</form>
+				</details>
+			</div>
+		</section>
+	}
+}

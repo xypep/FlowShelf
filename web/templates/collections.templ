@@ -1,0 +1,410 @@
+package templates
+
+import "strconv"
+
+// entryKeep are the buttons beside the download: favourite and
+// collection, always as icons that carry their names in aria-label.
+templ entryKeep(p Page, k EntryKeep) {
+	@FavoriteButton(p, k.EntryID, k.Favorite)
+	<details class="collect" open?={ k.Open }>
+		<summary class="btn btn-secondary btn-lg btn-icon" title="Add to collection" aria-label="Add to collection">
+			@IconCollect()
+		</summary>
+		@CollectMenu(p, k)
+	</details>
+}
+
+// FavoriteButton marks the entry for the viewer or takes the mark away.
+// It is a form of its own, so it works without scripts; with HTMX the
+// answer replaces it. While the request runs the heart already shows the
+// new state (see .favorite.htmx-request in the stylesheet).
+templ FavoriteButton(p Page, entryID int64, on bool) {
+	<form
+		class="favorite"
+		id={ FavoriteID }
+		method="post"
+		action={ templ.SafeURL(FavoriteURL(entryID)) }
+		hx-post={ FavoriteURL(entryID) }
+		hx-target="this"
+		hx-swap="outerHTML"
+		hx-sync="this:drop"
+	>
+		@CSRFField(p)
+		<input type="hidden" name="on" value={ onValue(!on) }/>
+		<button
+			class="btn btn-secondary btn-lg btn-icon"
+			id="favorite-button"
+			type="submit"
+			aria-label="Favorite"
+			aria-pressed={ strconv.FormatBool(on) }
+			title={ favoriteHint(on) }
+		>
+			@IconHeart()
+		</button>
+	</form>
+}
+
+// FavoriteChanged answers an HTMX request of the favourite button: the
+// button in its new state and the number in the bar above it.
+templ FavoriteChanged(p Page, entryID int64, on bool, total int64) {
+	@FavoriteButton(p, entryID, on)
+	<dd
+		class="num"
+		id={ FavoriteCountID }
+		hx-swap-oob="true"
+		if exactCount(total) != "" {
+			title={ exactCount(total) }
+		}
+	>{ FormatCount(total) }</dd>
+}
+
+// CollectMenu lists the viewer's collections as switches for one entry,
+// with a short form that starts a new collection around it.
+templ CollectMenu(p Page, k EntryKeep) {
+	<div class="menu collect-menu" id={ CollectMenuID }>
+		<p class="menu-label" id="collect-h">Add to collection</p>
+		if k.Problem != "" {
+			<p class="field-error menu-problem" role="alert">{ k.Problem }</p>
+		}
+		if len(k.Collections) > 0 {
+			<ul class="collect-list" aria-labelledby="collect-h">
+				for _, option := range k.Collections {
+					<li>
+						<form
+							method="post"
+							action={ templ.SafeURL(CollectionEntriesURL(option.ID)) }
+							hx-post={ CollectionEntriesURL(option.ID) }
+							hx-target={ "#" + CollectMenuID }
+							hx-swap="outerHTML"
+							hx-sync="this:drop"
+						>
+							@CSRFField(p)
+							<input type="hidden" name="entry" value={ strconv.FormatInt(k.EntryID, 10) }/>
+							<input type="hidden" name="in" value={ onValue(!option.Holds) }/>
+							<input type="hidden" name="from" value="entry"/>
+							<button class="menu-item collect-item" id={ option.ButtonID() } type="submit" aria-pressed={ strconv.FormatBool(option.Holds) } title={ option.Hint() }>
+								<span class="collect-name">{ option.Name }</span>
+								@IconCheck()
+							</button>
+						</form>
+					</li>
+				}
+			</ul>
+		} else {
+			<p class="menu-note">You have no collections yet. Start one with this entry.</p>
+		}
+		<form
+			class={ "collect-new", templ.KV("has-error", k.Form.Error != "") }
+			method="post"
+			action={ CollectionsPath }
+			hx-post={ CollectionsPath }
+			hx-target={ "#" + CollectMenuID }
+			hx-swap="outerHTML"
+			hx-sync="this:drop"
+		>
+			@CSRFField(p)
+			<input type="hidden" name="entry" value={ strconv.FormatInt(k.EntryID, 10) }/>
+			<input type="hidden" name="from" value="entry"/>
+			<label class="label" for="collect-name">New collection</label>
+			<input
+				class="input"
+				id="collect-name"
+				name="name"
+				type="text"
+				value={ k.Form.Name }
+				maxlength={ strconv.Itoa(CollectionNameMax) }
+				required
+				autocomplete="off"
+				autofocus?={ k.Form.Error != "" }
+				{ invalid(k.Form.Error != "")... }
+				aria-describedby={ describedBy("collect-name-hint", "collect-name-error", k.Form.Error != "") }
+			/>
+			if k.Form.Error != "" {
+				<span class="field-error" id="collect-name-error">{ k.Form.Error }</span>
+			}
+			<span class="hint" id="collect-name-hint">Private until you share it.</span>
+			<button class="btn btn-secondary btn-sm" type="submit">Create collection</button>
+		</form>
+	</div>
+}
+
+// FavoritesPage lists the entries the viewer has marked for themselves.
+templ FavoritesPage(p Page, v FavoritesView) {
+	@Layout(p.In("favorites")) {
+		<div class="page-head">
+			<h1>Favorites</h1>
+			if v.Pager.Total > 0 {
+				<span class="category-count num">{ entryCount(v.Pager.Total) }</span>
+			}
+		</div>
+		if len(v.Cards) == 0 {
+			<section class="panel empty">
+				<h2>No favorites yet</h2>
+				<p>Entries you mark as a favorite are kept here, so you find them again without searching.</p>
+				<p><a class="btn btn-primary" href="/">Browse categories</a></p>
+			</section>
+		} else {
+			<div class="grid-cards">
+				for i, card := range v.Cards {
+					@Card(card, i >= 4)
+				}
+			</div>
+			@PagerNav(v.Pager)
+		}
+	}
+}
+
+// CollectionsPage lists the viewer's collections: entries, their own or
+// other people's, grouped under a name.
+templ CollectionsPage(p Page, v CollectionsView) {
+	@Layout(p.In("collections")) {
+		<div class="page-head">
+			<h1>Collections</h1>
+			if len(v.Rows) > 0 {
+				<a class="btn btn-primary" href={ NewCollectionPath }>New collection</a>
+			}
+		</div>
+		if len(v.Rows) == 0 {
+			<section class="panel empty">
+				<h2>No collections yet</h2>
+				<p>A collection groups entries under one name, yours or other people's, to keep for yourself or to share.</p>
+				<p><a class="btn btn-primary" href={ NewCollectionPath }>Create collection</a></p>
+			</section>
+		} else {
+			<section class="panel" aria-label="Your collections">
+				@collectionRows(v.Rows, true)
+			</section>
+		}
+	}
+}
+
+// collectionRows lists collections as links. own adds how each one is
+// shared, which only its owner needs to be told.
+templ collectionRows(rows []CollectionRow, own bool) {
+	<ul class="rows">
+		for _, row := range rows {
+			<li>
+				<a class="row-link" href={ templ.SafeURL(CollectionURL(row.ID)) }>
+					<span class="row-link-main">
+						<span class="row-link-head">
+							<span class="row-link-title">{ row.Name }</span>
+							if own {
+								@shareBadge(row.Public)
+							}
+						</span>
+						if row.Description != "" {
+							<span class="row-link-desc clamp-2">{ row.Description }</span>
+						}
+					</span>
+					<span class="row-link-count">{ row.CountLabel() }</span>
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+// shareBadge tells the owner how a collection is shared, in the words
+// and looks the library uses for entries.
+templ shareBadge(public bool) {
+	if public {
+		<span class="badge">Public</span>
+	} else {
+		<span class="badge badge-dark">Private</span>
+	}
+}
+
+// CollectionPage shows one collection: what it is and the entries in it
+// that the viewer may see.
+templ CollectionPage(p Page, v CollectionView) {
+	@Layout(p.In(collectionSection(v))) {
+		@Breadcrumb(v.Crumbs(), v.Name)
+		<div class="page-head">
+			<div class="collection-head">
+				<div class="collection-title">
+					<h1>{ v.Name }</h1>
+					if v.Own {
+						@shareBadge(v.Public)
+					}
+				</div>
+				<p class="collection-by num">
+					if !v.Own {
+						<a href={ templ.SafeURL(ProfileURL(v.OwnerName)) }>{ v.OwnerName }</a>
+						<span aria-hidden="true">·</span>
+					}
+					<span>{ v.CountLabel() }</span>
+					<span aria-hidden="true">·</span>
+					<time datetime={ ISOTime(v.UpdatedAt) } title={ FormatDateTime(v.UpdatedAt) }>{ v.Updated() }</time>
+				</p>
+			</div>
+			if v.Own {
+				<a class="btn btn-secondary" href={ templ.SafeURL(CollectionEditURL(v.ID)) }>Edit collection</a>
+			}
+		</div>
+		if v.Description != "" {
+			<p class="collection-desc">{ v.Description }</p>
+		}
+		if len(v.Cards) == 0 {
+			<section class="panel empty">
+				if v.Own {
+					<h2>Nothing in this collection yet</h2>
+					<p>Open an entry and choose “Add to collection” beside its download.</p>
+					<p><a class="btn btn-primary" href="/">Browse categories</a></p>
+				} else {
+					<h2>Nothing to see here</h2>
+					<p>This collection holds no entries you can open.</p>
+					<p><a class="btn btn-secondary" href="/">Browse categories</a></p>
+				}
+			</section>
+		} else {
+			<div class="grid-cards">
+				for i, card := range v.Cards {
+					@Card(card, i >= 4)
+				}
+			</div>
+			@PagerNav(v.Pager)
+		}
+		if v.CanDelete {
+			@collectionDelete(p, v.ID, "Removes the collection of "+v.OwnerName+" for everybody. The entries in it stay.")
+		}
+	}
+}
+
+// collectionDelete is the danger zone. The tick box is the confirmation:
+// without it the browser does not send the form.
+templ collectionDelete(p Page, id int64, consequence string) {
+	<section class="panel panel-danger" aria-labelledby="delete-h">
+		<div class="panel-head">
+			<h2 class="panel-title" id="delete-h">Delete collection</h2>
+			<p class="panel-desc">{ consequence }</p>
+		</div>
+		<form class="panel-split" method="post" action={ templ.SafeURL(CollectionDeleteURL(id)) }>
+			@CSRFField(p)
+			<label class="check">
+				<input type="checkbox" name="confirm" value="yes" required/>
+				<span>Yes, delete this collection</span>
+			</label>
+			<button class="btn btn-danger" type="submit">Delete collection</button>
+		</form>
+	</section>
+}
+
+// collectionFields are the inputs a collection is described with.
+templ collectionFields(f CollectionForm) {
+	@Field(FieldProps{Label: "Name", Name: "name", Value: f.Name, Error: f.Errors["name"], Required: true, MaxLength: CollectionNameMax, Autofocus: f.ID == 0 || f.Errors["name"] != ""})
+	<div class={ "field", templ.KV("has-error", f.Errors["description"] != "") }>
+		<label for="f-description">Description <span class="optional">(optional)</span></label>
+		<textarea
+			class="textarea textarea-sm"
+			id="f-description"
+			name="description"
+			rows="3"
+			maxlength={ strconv.Itoa(CollectionDescriptionMax) }
+			{ invalid(f.Errors["description"] != "")... }
+			aria-describedby={ describedBy("f-description-hint", "f-description-error", f.Errors["description"] != "") }
+		>{ f.Description }</textarea>
+		<span class="hint" id="f-description-hint">What the entries have in common, in a sentence or two.</span>
+		if f.Errors["description"] != "" {
+			<span class="field-error" id="f-description-error">{ f.Errors["description"] }</span>
+		}
+	</div>
+	<fieldset class="field">
+		<legend class="label">Who can see it</legend>
+		<div class="choices">
+			<label class="choice">
+				<input type="radio" name="public" value="0" checked?={ !f.Public }/>
+				<span class="choice-text">
+					<span class="choice-title">Only you</span>
+					<span class="choice-desc">Private. Nobody else sees that it exists.</span>
+				</span>
+			</label>
+			<label class="choice">
+				<input type="radio" name="public" value="1" checked?={ f.Public }/>
+				<span class="choice-text">
+					<span class="choice-title">Everybody</span>
+					<span class="choice-desc">Listed on your profile. Others only see the entries in it that they may open anyway.</span>
+				</span>
+			</label>
+		</div>
+	</fieldset>
+}
+
+// CollectionNewPage starts a collection.
+templ CollectionNewPage(p Page, f CollectionForm) {
+	@Layout(p.In("collections")) {
+		@Breadcrumb([]Crumb{{Name: "Collections", URL: CollectionsPath}}, "New collection")
+		<div class="page-head">
+			<h1>New collection</h1>
+		</div>
+		<section class="panel panel-narrow">
+			<form class="form" method="post" action={ templ.SafeURL(f.Action()) } hx-boost="true" hx-push-url="false" hx-disabled-elt=".actions .btn">
+				@CSRFField(p)
+				@collectionFields(f)
+				<div class="actions">
+					<a class="btn btn-secondary" href={ CollectionsPath }>Cancel</a>
+					<button class="btn btn-primary" type="submit">Create collection</button>
+				</div>
+			</form>
+		</section>
+	}
+}
+
+// CollectionEditPage changes a collection: its description, the entries
+// in it, and at the end the collection itself.
+templ CollectionEditPage(p Page, v CollectionEditView) {
+	@Layout(p.In("collections")) {
+		@Breadcrumb([]Crumb{{Name: "Collections", URL: CollectionsPath}, {Name: v.Name, URL: CollectionURL(v.Form.ID)}}, "Edit")
+		<div class="page-head">
+			<h1>Edit collection</h1>
+		</div>
+		<section class="panel panel-narrow" aria-labelledby="details-h">
+			<h2 class="panel-title" id="details-h">Details</h2>
+			<form class="form" method="post" action={ templ.SafeURL(v.Form.Action()) } hx-boost="true" hx-push-url="false" hx-disabled-elt=".actions .btn">
+				@CSRFField(p)
+				@collectionFields(v.Form)
+				<div class="actions">
+					<a class="btn btn-secondary" href={ templ.SafeURL(CollectionURL(v.Form.ID)) }>Discard changes</a>
+					<button class="btn btn-primary" type="submit">Save collection</button>
+				</div>
+			</form>
+		</section>
+		<section class="panel panel-narrow" id="entries" aria-labelledby="entries-h">
+			<h2 class="panel-title" id="entries-h">
+				Entries
+				<span class="count">{ strconv.Itoa(v.Pager.Total) }</span>
+			</h2>
+			if len(v.Rows) == 0 {
+				<p class="muted">Nothing in this collection yet. Open an entry and choose “Add to collection” beside its download.</p>
+			} else {
+				<ul class="rows collection-entries">
+					for _, row := range v.Rows {
+						<li>
+							<a class="library-entry" href={ templ.SafeURL(EntryURL(row.ID)) }>
+								if row.Picture != nil {
+									<span class={ "library-thumb", templ.KV("picture-whole", row.Picture.Whole) }>
+										<img src={ row.Picture.Thumb } alt="" width="320" height="200" loading="lazy" decoding="async"/>
+									</span>
+								} else {
+									<span class="library-thumb"></span>
+								}
+								<span class="library-entry-text">
+									<span class="cell-title">{ row.Title }</span>
+									<span class="cell-sub">{ row.Category }</span>
+								</span>
+							</a>
+							<form method="post" action={ templ.SafeURL(CollectionEntriesURL(v.Form.ID)) }>
+								@CSRFField(p)
+								<input type="hidden" name="entry" value={ strconv.FormatInt(row.ID, 10) }/>
+								<input type="hidden" name="in" value="0"/>
+								<button class="btn btn-ghost btn-sm" type="submit">Remove<span class="visually-hidden">{ " " + row.Title }</span></button>
+							</form>
+						</li>
+					}
+				</ul>
+				@PagerNav(v.Pager)
+			}
+		</section>
+		<div class="panel-narrow">
+			@collectionDelete(p, v.Form.ID, "Removes the collection for good. The entries in it stay where they are.")
+		</div>
+	}
+}

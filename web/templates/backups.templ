@@ -1,0 +1,92 @@
+package templates
+
+// BackupsAdminPage shows the automatic backups and how to restore one.
+templ BackupsAdminPage(p Page, d BackupsAdmin) {
+	@SettingsLayout(p, "backups", "Backups") {
+		<section class="panel" aria-labelledby="backups-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="backups-h">Automatic backups</h2>
+				<p class="panel-desc">{ d.summary() }</p>
+			</div>
+			<dl class="details">
+				<div>
+					<dt>Status</dt>
+					<dd>
+						if d.Interval > 0 {
+							<span class="badge badge-success">On</span>
+						} else {
+							<span class="badge badge-warning">Off</span>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>Last backup</dt>
+					<dd>
+						if len(d.Backups) > 0 {
+							<time datetime={ ISOTime(d.Backups[0].CreatedAt.Unix()) }>{ d.LastText() }</time>
+						} else {
+							{ d.LastText() }
+						}
+					</dd>
+				</div>
+				if d.Interval > 0 {
+					<div>
+						<dt>Next backup</dt>
+						<dd>{ d.NextText() }</dd>
+					</div>
+				}
+				<div>
+					<dt>Folder</dt>
+					<dd class="cell-wrap"><code>{ d.Folder }</code></dd>
+				</div>
+			</dl>
+			<p class="hint">A backup is a copy of the database and a list of the stored files it needs. The files stay in the data directory and are kept for as long as a backup needs them.</p>
+			<form class="actions" method="post" action={ templ.SafeURL(BackupsAdminPath) }>
+				@CSRFField(p)
+				<button class="btn btn-primary" type="submit">Back up now</button>
+			</form>
+		</section>
+		<section class="panel panel-flush" aria-labelledby="backup-list-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="backup-list-h">Kept backups</h2>
+				<p class="panel-desc">Newest first. The name is what the restore command needs.</p>
+			</div>
+			if len(d.Backups) > 0 {
+				<div class="table-scroll">
+					<table class="table table-stack">
+						<thead>
+							<tr><th scope="col">Made</th><th scope="col">Name</th><th scope="col">Reason</th><th scope="col">Holds</th><th scope="col" class="num">Database</th></tr>
+						</thead>
+						<tbody>
+							for _, b := range d.Backups {
+								<tr>
+									<td data-label="Made"><time datetime={ ISOTime(b.CreatedAt.Unix()) }>{ FormatDateTime(b.CreatedAt.Unix()) }</time></td>
+									<td data-label="Name"><code>{ b.Name }</code></td>
+									<td data-label="Reason">{ b.ReasonText() }</td>
+									<td data-label="Holds">{ b.ContentText() }</td>
+									<td data-label="Database" class="num">{ FormatBytes(b.DatabaseBytes) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			} else {
+				<div class="panel-section">
+					<p class="hint">No backup yet.</p>
+				</div>
+			}
+		</section>
+		<section class="panel" aria-labelledby="restore-backup-h">
+			<div class="panel-head">
+				<h2 class="panel-title" id="restore-backup-h">Restore a backup</h2>
+				<p class="panel-desc">A restore runs on the server while FlowShelf is stopped. It first backs up the current state, so it can be undone the same way. Everyone is signed out.</p>
+			</div>
+			<div class="prose">
+				<p>In the folder with the docker-compose.yml:</p>
+				<pre tabindex="0" aria-label="Restore commands"><code>{ d.RestoreSteps() }</code></pre>
+			</div>
+			@Notice("", "Keep the secret key", "Saved sync tokens can only be read with the secret key the backup was made with: secret.key in the data directory, or secret_key in the config. A restore on the same server keeps it.")
+			<p class="hint">These backups live on the same disk as everything else. For a copy elsewhere, copy the whole data directory while the server is stopped, or download the instance export under Export.</p>
+		</section>
+	}
+}

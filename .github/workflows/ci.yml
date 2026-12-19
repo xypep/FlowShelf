@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SQLC_VERSION: "1.29.0"
+
+jobs:
+  check:
+    name: Vet, test, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Image tests call the libvips command line; the aomenc plugin provides AVIF output.
+      - name: Install libvips
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvips-tools libheif-plugin-aomenc libheif-plugin-dav1d
+
+      - name: Install sqlc
+        uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: ${{ env.SQLC_VERSION }}
+
+      - name: Generated code is up to date (templ, sqlc)
+        run: |
+          make generate
+          git diff --exit-code
+
+      - name: Lint (go vet, gofmt)
+        run: make lint
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: make build
+
+      # The built binary, two fresh instances, driven with curl.
+      - name: Smoke test
+        run: scripts/smoke.sh

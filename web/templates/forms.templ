@@ -1,0 +1,63 @@
+package templates
+
+import "strconv"
+
+// Field renders a label, an input, an optional hint and an optional error.
+templ Field(f FieldProps) {
+	<div class={ "field", templ.KV("has-error", f.Error != "") }>
+		<label for={ f.ID() }>
+			{ f.Label }
+			if f.Optional {
+				<span class="optional">(optional)</span>
+			}
+		</label>
+		<input
+			class="input"
+			id={ f.ID() }
+			name={ f.Name }
+			type={ f.InputType() }
+			value={ f.ShownValue() }
+			required?={ f.Required }
+			autofocus?={ f.Autofocus }
+			{ invalid(f.Error != "")... }
+			if f.Autocomplete != "" {
+				autocomplete={ f.Autocomplete }
+			}
+			if f.Placeholder != "" {
+				placeholder={ f.Placeholder }
+			}
+			if f.MinLength > 0 {
+				minlength={ strconv.Itoa(f.MinLength) }
+			}
+			if f.MaxLength > 0 {
+				maxlength={ strconv.Itoa(f.MaxLength) }
+			}
+			if f.DescribedBy() != "" {
+				aria-describedby={ f.DescribedBy() }
+			}
+		/>
+		if f.Hint != "" {
+			<span class="hint" id={ f.ID() + "-hint" }>{ f.Hint }</span>
+		}
+		if f.Error != "" {
+			<span class="field-error" id={ f.ID() + "-error" }>{ f.Error }</span>
+		}
+	</div>
+}
+
+// Notice is an inline message box. kind is "", "success", "warning" or "danger".
+templ Notice(kind string, title string, text string) {
+	<div class={ "notice", templ.KV("notice-"+kind, kind != "") } role={ noticeRole(kind) }>
+		if title != "" {
+			<p class="notice-title">{ title }</p>
+		}
+		if text != "" {
+			<p>{ text }</p>
+		}
+	</div>
+}
+
+// CSRFField is the hidden token input every POST form must contain.
+templ CSRFField(p Page) {
+	<input type="hidden" name="csrf_token" value={ p.CSRF }/>
+}
